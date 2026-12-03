@@ -120,6 +120,82 @@ function applyPhoneMode(on) {
   });
 })();
 
+// ----------------------------------------------------------------- seasonal logo ✨
+// A little festive decoration around the logo on a few special dates. Purely
+// cosmetic, client-side, and date-gated. (?season=xmas|nye|starwars forces one.)
+function currentSeason() {
+  try {
+    const q = new URLSearchParams(location.search).get('season');
+    if (q && ['xmas', 'nye', 'starwars'].includes(q)) return q;
+  } catch { /* ignore */ }
+  const d = new Date(), m = d.getMonth() + 1, day = d.getDate();
+  if (m === 12 && day >= 11 && day <= 26) return 'xmas';          // Christmas + the two weeks before
+  if ((m === 12 && day === 31) || (m === 1 && day === 1)) return 'nye'; // New Year's Eve / Day
+  if (m === 5 && day === 4) return 'starwars';                    // May the 4th
+  return null;
+}
+function buildXmas(fx) {
+  const flakes = ['❄', '❅', '•', '·'];
+  for (let i = 0; i < 20; i++) {
+    const f = document.createElement('span');
+    f.className = 'snowflake';
+    f.textContent = flakes[i % flakes.length];
+    f.style.left = (Math.random() * 100) + '%';
+    f.style.animationDuration = (3 + Math.random() * 4).toFixed(2) + 's';
+    f.style.animationDelay = (-Math.random() * 6).toFixed(2) + 's';
+    f.style.fontSize = (6 + Math.random() * 8).toFixed(0) + 'px';
+    f.style.opacity = (0.5 + Math.random() * 0.5).toFixed(2);
+    fx.appendChild(f);
+  }
+  const sleigh = document.createElement('div');
+  sleigh.className = 'sleigh';
+  sleigh.textContent = '🦌🦌🛷🎅';
+  fx.appendChild(sleigh);
+}
+function buildNye(fx) {
+  const colors = ['#ffd54a', '#ff5a5a', '#5ad1ff', '#b67bff', '#7dff9e'];
+  const spots = [20, 46, 70, 88];
+  spots.forEach((left, idx) => {
+    const fw = document.createElement('div');
+    fw.className = 'firework';
+    fw.style.left = left + '%';
+    fw.style.setProperty('--c', colors[idx % colors.length]);
+    fw.style.setProperty('--delay', (idx * 1.1).toFixed(2) + 's');
+    const rocket = document.createElement('span');
+    rocket.className = 'fw-rocket';
+    fw.appendChild(rocket);
+    const burst = document.createElement('span');
+    burst.className = 'fw-burst';
+    for (let p = 0; p < 12; p++) {
+      const particle = document.createElement('i');
+      particle.style.setProperty('--a', (p * 30) + 'deg');
+      burst.appendChild(particle);
+    }
+    fw.appendChild(burst);
+    fx.appendChild(fw);
+  });
+}
+function buildStarwars(brand) {
+  const saber = document.createElement('span');
+  saber.className = 'brand-decor saber';
+  saber.innerHTML = '<span class="saber-hilt"></span><span class="saber-blade"></span>';
+  brand.appendChild(saber);
+}
+function applySeasonalDecor() {
+  const fx = $('#season-fx'), brand = $('#brand');
+  if (!fx || !brand) return;
+  document.body.classList.remove('season-xmas', 'season-nye', 'season-starwars');
+  fx.innerHTML = '';
+  brand.querySelectorAll('.brand-decor').forEach((n) => n.remove());
+  const s = currentSeason();
+  if (!s) return;
+  document.body.classList.add('season-' + s);
+  if (s === 'xmas') buildXmas(fx);
+  else if (s === 'nye') buildNye(fx);
+  else if (s === 'starwars') buildStarwars(brand);
+}
+applySeasonalDecor();
+
 // ----------------------------------------------------------------- auth (public / private split)
 state.auth = { passwordSet: false, authenticated: false };
 const isAuthed = () => !!state.auth.authenticated;
@@ -340,7 +416,7 @@ function refreshLayersBtn() {
   const anyOn = $('#weather-toggle').checked || $('#freq-toggle').checked || $('#rings-toggle').checked
     || $('#range-toggle').checked || $('#arrivals-toggle').checked || $('#space-toggle').checked
     || $('#heatmap-toggle').checked || $('#airspace-toggle').checked || $('#metar-toggle').checked
-    || $('#webcam-toggle').checked;
+    || $('#webcam-toggle').checked || $('#tz-toggle').checked;
   $('#layers-btn').classList.toggle('has-active', anyOn);
 }
 $('#layers-btn').addEventListener('click', (e) => {
@@ -1169,7 +1245,69 @@ $('#metar-toggle').addEventListener('change', (e) => {
 });
 map.on('moveend', () => { if (state.metarOn) loadMetar(); });
 
-// ----------------------------------------------------------------- frequencies layer
+// ----------------------------------------------------------------- time-zone layer
+// Nautical/theoretical UTC time-zone bands: a boundary line every 15° of
+// longitude (= 1 hour), with a label per band showing the UTC offset and the
+// current clock time there. These are the idealised 15° bands — real zones
+// follow political borders and DST — so it's a rough guide, labelled as such.
+const tzLineLayer = L.layerGroup();   // the static meridian boundaries
+const tzLabelLayer = L.layerGroup();  // offset/time labels, repositioned on pan
+const tzLayer = L.layerGroup([tzLineLayer, tzLabelLayer]);
+
+function buildTzLines() {
+  tzLineLayer.clearLayers();
+  // boundaries sit halfway between band centres: …,-7.5, 7.5, 22.5,… and ±180
+  for (let b = -180; b <= 180; b += 15) {
+    const lon = b === -180 || b === 180 ? b : b - 7.5;
+    const dateLine = Math.abs(lon) > 179;
+    L.polyline([[-85, lon], [85, lon]], {
+      color: dateLine ? '#f59e0b' : '#38bdf8',
+      weight: dateLine ? 1.6 : 1,
+      opacity: dateLine ? 0.6 : 0.3,
+      dashArray: '3 7', interactive: false
+    }).addTo(tzLineLayer);
+  }
+}
+
+function tzOffsetLabel(off) {
+  const sign = off > 0 ? '+' : off < 0 ? '−' : '±';
+  return `UTC${sign}${Math.abs(off)}`;
+}
+function rebuildTzLabels() {
+  tzLabelLayer.clearLayers();
+  const b = map.getBounds();
+  const labelLat = b.getNorth() - (b.getNorth() - b.getSouth()) * 0.14; // below the top edge, clear of the toolbar
+  const utcNow = Date.now() + new Date().getTimezoneOffset() * 60000;
+  const west = b.getWest(), east = b.getEast();
+  for (let lon = -180; lon <= 180; lon += 15) {
+    if (lon < west - 7.5 || lon > east + 7.5) continue; // only what's in view
+    const off = Math.round(lon / 15);
+    const t = new Date(utcNow + off * 3600000);
+    const hhmm = `${String(t.getHours()).padStart(2, '0')}:${String(t.getMinutes()).padStart(2, '0')}`;
+    L.marker([labelLat, lon], {
+      interactive: false,
+      icon: L.divIcon({ className: 'tz-label', html: `<b>${tzOffsetLabel(off)}</b><span>${hhmm}</span>`, iconSize: [54, 30], iconAnchor: [27, 0] })
+    }).addTo(tzLabelLayer);
+  }
+}
+let tzClock = null;
+$('#tz-toggle').addEventListener('change', (e) => {
+  state.tzOn = e.target.checked;
+  if (state.tzOn) {
+    buildTzLines();
+    rebuildTzLabels();
+    tzLayer.addTo(map);
+    if (tzClock) clearInterval(tzClock);
+    tzClock = setInterval(() => { if (state.tzOn) rebuildTzLabels(); }, 30000); // keep the clocks fresh
+  } else {
+    map.removeLayer(tzLayer);
+    if (tzClock) { clearInterval(tzClock); tzClock = null; }
+  }
+  refreshLayersBtn();
+});
+map.on('moveend', () => { if (state.tzOn) rebuildTzLabels(); });
+
+
 const freqLayer = L.layerGroup();
 let freqLoadToken = 0;
 

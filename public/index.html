@@ -11,7 +11,8 @@
 </head>
 <body>
   <header id="topbar">
-    <div class="brand">✈ <strong>Vliegmasjien</strong>PRO</div>
+    <div class="brand" id="brand">✈ <strong>Vliegmasjien</strong>PRO</div>
+    <div id="season-fx" aria-hidden="true"></div>
     <nav id="tabs">
       <button data-tab="map" class="active">Map</button>
       <button data-tab="arrivals">Arrivals</button>
@@ -78,6 +79,7 @@
           </div>
           <label class="menu-item"><input type="checkbox" id="airspace-toggle" /> <span>🛫 Airspace (OpenAIP)</span></label>
           <label class="menu-item"><input type="checkbox" id="metar-toggle" /> <span>🌬 Aviation weather (METAR)</span></label>
+          <label class="menu-item"><input type="checkbox" id="tz-toggle" /> <span>🕑 Time zones (UTC)</span></label>
           <label class="menu-item"><input type="checkbox" id="space-toggle" /> <span>🛰 Aerospace (ISS, Hubble)</span></label>
           <label class="menu-item auth-only"><input type="checkbox" id="heatmap-toggle" /> <span>🔥 Heatmap</span></label>
           <div id="heatmap-opts" class="menu-sub hidden auth-only">

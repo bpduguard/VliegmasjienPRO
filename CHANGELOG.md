@@ -2,6 +2,13 @@
 
 The app version is shown in **Settings** and reported by `GET /api/status`.
 
+## 1.37.0
+- **Time zones map layer.** A new **🕑 Time zones (UTC)** overlay in the map's **Layers** menu draws the
+  theoretical UTC time-zone bands — a boundary line every 15° of longitude (= 1 hour) — with a label per
+  band showing the UTC offset and the **current clock time** there (the labels stay pinned near the top
+  and refresh every 30 s). These are the idealised 15° bands, not political borders or DST, so it's a
+  quick visual guide rather than an authoritative zone map; the International Date Line is highlighted.
+
 ## 1.36.0
 - **In-app changelog in Settings.** The empty space next to the password/2FA card is now filled with a
   **scrollable Changelog** panel (rendered from `CHANGELOG.md` via the new public `GET /api/changelog`),
