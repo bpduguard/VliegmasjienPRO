@@ -3,6 +3,7 @@
 import { getConfig } from './config.js';
 import { logAlert } from './db.js';
 import { reverseGeocode } from './enrich.js';
+import { publishMqtt } from './mqtt.js';
 
 const cooldowns = new Map(); // key -> last sent ts
 
@@ -92,6 +93,12 @@ export async function notify({ key, title, message, kind, aircraft, url }) {
 
   const jobs = [];
   if (!quiet) {
+    const alertPayload = {
+      ts: Date.now(), kind, title, message, place, coords,
+      lat: aircraft?.lat ?? null, lon: aircraft?.lon ?? null, mapUrl: mapUrl || null,
+      hex: aircraft?.hex ?? null, callsign: aircraft?.flight ?? null,
+      registration: aircraft?.registration ?? null
+    };
     if (cfg.pushover.enabled && cfg.pushover.token && cfg.pushover.user) {
       jobs.push(sendPushover(cfg.pushover, title, message, linkUrl, linkTitle));
     }
@@ -102,13 +109,10 @@ export async function notify({ key, title, message, kind, aircraft, url }) {
       jobs.push(sendTelegram(cfg.telegram, title, message, linkUrl));
     }
     if (cfg.webhookOut?.enabled && cfg.webhookOut.url) {
-      jobs.push(sendWebhook(cfg.webhookOut.url, {
-        ts: Date.now(), kind, title, message, place, coords,
-        lat: aircraft?.lat ?? null, lon: aircraft?.lon ?? null, mapUrl: mapUrl || null,
-        hex: aircraft?.hex ?? null, callsign: aircraft?.flight ?? null,
-        registration: aircraft?.registration ?? null
-      }));
+      jobs.push(sendWebhook(cfg.webhookOut.url, alertPayload));
     }
+    // MQTT is fire-and-forget (non-blocking, no-op unless connected).
+    if (cfg.mqtt?.enabled) publishMqtt(alertPayload);
   }
   await Promise.allSettled(jobs);
   return true;

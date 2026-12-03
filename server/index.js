@@ -19,6 +19,7 @@ import { recentDetectionList } from './detect.js';
 import { webcamsInBounds, normalizeEmbed, isEmbeddableHost } from './webcams.js';
 import { createBackup, restoreBackup, readManifest } from './backup.js';
 import { startAutoBackup, autoBackupStatus } from './autobackup.js';
+import { startMqtt, applyMqttConfig, mqttStatus } from './mqtt.js';
 import { icaoToCountry } from './country.js';
 import { rangeOutline, clearRange } from './range.js';
 import { getTles, startPassNotifier } from './space.js';
@@ -518,7 +519,8 @@ app.get('/api/health', requireAuth, (req, res) => {
     memory: { rssBytes: mem.rss, heapUsedBytes: mem.heapUsed },
     db: { bytes: sizeOf(dbPath), walBytes: sizeOf(`${dbPath}-wal`) },
     tracker: trackerStatus(),
-    autoBackup: autoBackupStatus()
+    autoBackup: autoBackupStatus(),
+    mqtt: mqttStatus()
   });
 });
 
@@ -672,7 +674,7 @@ app.get('/api/config', (req, res) => {
 app.post('/api/config', requireAuth, (req, res) => {
   const patch = req.body || {};
   // Don't let masked secrets ('••••') overwrite real ones.
-  for (const sect of ['pushover', 'discord', 'telegram', 'webhookOut']) {
+  for (const sect of ['pushover', 'discord', 'telegram', 'webhookOut', 'mqtt']) {
     if (patch[sect]) {
       for (const [k, v] of Object.entries(patch[sect])) {
         if (typeof v === 'string' && v.includes('••')) delete patch[sect][k];
@@ -680,6 +682,8 @@ app.post('/api/config', requireAuth, (req, res) => {
     }
   }
   saveConfig(patch);
+  // MQTT keeps a live connection, so re-apply when its settings may have changed.
+  if (patch.mqtt) { try { applyMqttConfig(); } catch (e) { console.warn('[mqtt] reconfigure failed:', e.message); } }
   res.json(publicConfig());
 });
 
@@ -1133,4 +1137,5 @@ app.listen(PORT, () => {
   startPassNotifier();
   startWeatherNotifier();
   startAutoBackup();
+  startMqtt();
 });

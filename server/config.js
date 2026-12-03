@@ -44,6 +44,9 @@ const DEFAULTS = {
   // Generic outbound webhook: POST a JSON payload on every notification — works
   // with Home Assistant webhook triggers, n8n, Node-RED, your own endpoint, etc.
   webhookOut: { enabled: false, url: '' },
+  // MQTT: publish each alert's JSON to a broker topic — for Home Assistant (MQTT
+  // sensor), Node-RED, etc. Connects only when enabled; password is a secret.
+  mqtt: { enabled: false, url: '', username: '', password: '', topic: 'vliegmasjienpro/alerts', qos: 0, retain: false },
   browserNotifications: { enabled: true },
   // Quiet hours: within this local-time window, still log + show in-app, but don't
   // send "loud" notifications (Pushover/Discord/Telegram/webhook/OS popups).
@@ -179,6 +182,7 @@ export function publicConfig() {
     discord: { ...c.discord, webhookUrl: c.discord.webhookUrl ? '••••' : '' },
     telegram: { ...c.telegram, botToken: c.telegram?.botToken ? '••••' : '' },
     webhookOut: { ...c.webhookOut, url: c.webhookOut?.url ? '••••' : '' },
+    mqtt: { ...c.mqtt, password: c.mqtt?.password ? '••••' : '' },
     weather: { hasOwmKey: !!c.weather.openWeatherMapKey },
     openAip: { hasKey: !!c.openAip?.apiKey },
     basemap: { hasKey: !!c.basemap?.cartoKey },

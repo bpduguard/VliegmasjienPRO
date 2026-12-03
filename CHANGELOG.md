@@ -2,6 +2,15 @@
 
 The app version is shown in **Settings** and reported by `GET /api/status`.
 
+## 1.40.0
+- **MQTT notification channel.** Publishes each alert's JSON to a broker topic (Settings → Notifications),
+  so Home Assistant (MQTT sensor), Node-RED, etc. can consume it — the pub/sub counterpart to the generic
+  webhook. Configurable broker URL (`mqtt://` or `mqtts://` for TLS), username/password, topic and the
+  retain flag. It connects **only when enabled**, auto-reconnects, publishes **non-blocking** (and never
+  queues when the broker is down, so a broker problem can't affect the app), respects **quiet hours**, and
+  its live connection state is shown in the Settings → System health panel. The broker password is masked
+  in `/api/config`. Adds the `mqtt` dependency (audited: 0 vulnerabilities).
+
 ## 1.39.0
 - **Spotting experience.** Three additions to make spotting nicer:
   - **Altitude-profile sparkline** in the aircraft detail panel — a compact climb/cruise/descent chart

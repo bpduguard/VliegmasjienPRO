@@ -677,6 +677,17 @@
             <span class="muted">POSTs a JSON payload per alert — works with Home Assistant, n8n, Node-RED…</span>
           </div>
           <div class="row wrap">
+            <label class="toggle"><input type="checkbox" id="s-mqtt-enabled" /> MQTT</label>
+            <label>Broker <input id="s-mqtt-url" size="26" placeholder="mqtt://192.168.x.x:1883" /></label>
+            <label>Topic <input id="s-mqtt-topic" size="20" placeholder="vliegmasjienpro/alerts" /></label>
+            <label class="toggle"><input type="checkbox" id="s-mqtt-retain" /> Retain</label>
+          </div>
+          <div class="row wrap">
+            <label>MQTT user <input id="s-mqtt-user" size="14" /></label>
+            <label>MQTT password <input id="s-mqtt-pass" type="password" size="14" /></label>
+            <span class="muted">Publishes each alert's JSON to the topic — e.g. a Home Assistant MQTT sensor. <code>mqtts://</code> for TLS.</span>
+          </div>
+          <div class="row wrap">
             <label class="toggle"><input type="checkbox" id="s-browser-enabled" /> Browser notifications</label>
             <button id="s-browser-perm">Allow in this browser</button>
             <label>Cooldown (min) <input id="s-cooldown" type="number" min="1" size="5" /></label>

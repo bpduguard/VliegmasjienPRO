@@ -3047,6 +3047,8 @@ async function loadHealth() {
     const dur = (s) => { const d = Math.floor(s / 86400), hh = Math.floor((s % 86400) / 3600), mm = Math.floor((s % 3600) / 60); return (d ? d + 'd ' : '') + (hh ? hh + 'h ' : '') + mm + 'm'; };
     const t = h.tracker || {};
     const feed = (t.lastPollError || t.lastPollOk === false) ? `⚠ ${esc(t.lastPollError || 'feed error')}` : '● connected';
+    const mq = h.mqtt || {};
+    const mqStr = !mq.enabled ? 'off' : (mq.connected ? '● connected' : (mq.error ? '⚠ ' + mq.error : '… connecting'));
     el.innerHTML = '<div class="health-grid">' +
       hItem('App', 'v' + esc(h.version || '?') + ' · Node ' + esc(h.node || '')) +
       hItem('Uptime', esc(dur(h.uptimeSec || 0))) +
@@ -3054,6 +3056,7 @@ async function loadHealth() {
       hItem('Database', esc(mb(h.db?.bytes || 0) + (h.db?.walBytes ? ` (+${mb(h.db.walBytes)} WAL)` : ''))) +
       hItem('Feed', feed) +
       hItem('Aircraft now', esc(String(t.aircraftCount ?? '—'))) +
+      hItem('MQTT', esc(mqStr)) +
       '</div>';
     const ab = h.autoBackup || {};
     if (abEl) {
@@ -3104,6 +3107,12 @@ async function loadSettings() {
   $('#s-tg-chat').value = c.telegram?.chatId || '';
   $('#s-wh-enabled').checked = c.webhookOut?.enabled || false;
   $('#s-wh-url').value = c.webhookOut?.url || '';
+  $('#s-mqtt-enabled').checked = c.mqtt?.enabled || false;
+  $('#s-mqtt-url').value = c.mqtt?.url || '';
+  $('#s-mqtt-topic').value = c.mqtt?.topic || 'vliegmasjienpro/alerts';
+  $('#s-mqtt-retain').checked = c.mqtt?.retain || false;
+  $('#s-mqtt-user').value = c.mqtt?.username || '';
+  $('#s-mqtt-pass').value = c.mqtt?.password || '';
   $('#s-browser-enabled').checked = c.browserNotifications.enabled;
   $('#s-cooldown').value = c.notifyCooldownMin;
   $('#s-speak').checked = !!c.speakAlerts;
@@ -3295,6 +3304,14 @@ $('#s-save').addEventListener('click', async () => {
     discord: { enabled: $('#s-dc-enabled').checked, webhookUrl: $('#s-dc-url').value.trim() },
     telegram: { enabled: $('#s-tg-enabled').checked, botToken: $('#s-tg-token').value.trim(), chatId: $('#s-tg-chat').value.trim() },
     webhookOut: { enabled: $('#s-wh-enabled').checked, url: $('#s-wh-url').value.trim() },
+    mqtt: {
+      enabled: $('#s-mqtt-enabled').checked,
+      url: $('#s-mqtt-url').value.trim(),
+      topic: $('#s-mqtt-topic').value.trim() || 'vliegmasjienpro/alerts',
+      retain: $('#s-mqtt-retain').checked,
+      username: $('#s-mqtt-user').value.trim(),
+      password: $('#s-mqtt-pass').value
+    },
     browserNotifications: { enabled: $('#s-browser-enabled').checked },
     notifyCooldownMin: Math.max(1, parseInt($('#s-cooldown').value, 10) || 15),
     speakAlerts: $('#s-speak').checked,
