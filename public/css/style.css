@@ -55,6 +55,10 @@ code { background: var(--bg2); padding: 1px 5px; border-radius: 4px; }
 #tabs button.active { color: #fff; background: rgba(56,189,248,0.18); }
 .conn { color: var(--danger); font-size: 1.1rem; }
 .conn.ok { color: var(--ok); }
+.icon-btn { background: var(--bg2); border: 1px solid var(--border); color: var(--text); border-radius: 8px;
+  padding: 5px 9px; font-size: 1rem; line-height: 1; cursor: pointer; }
+.icon-btn:hover { border-color: var(--accent); }
+.icon-btn.active { border-color: var(--accent); background: rgba(56,189,248,0.18); }
 
 /* top-bar weather widget */
 .wx { display: flex; align-items: center; gap: 12px; font-size: 0.88rem; color: var(--text); }
@@ -655,6 +659,27 @@ button.danger:hover { background: rgba(239,68,68,0.12); border-color: var(--dang
   .stats-grid { grid-template-columns: 1fr; }
 }
 
+/* phone-friendly view — a manual toggle (📱 next to the status LED) that forces
+   the compact, touch-optimised layout on any device and is remembered per browser. */
+body.phone-mode #ac-list-panel { display: none; }
+body.phone-mode #detail { left: 10px; right: 10px; width: auto; top: auto; bottom: 10px; max-height: 55%; }
+body.phone-mode .stats-grid { grid-template-columns: 1fr; }
+body.phone-mode .wx-top { grid-template-columns: 1fr; }
+body.phone-mode .page { padding: 14px; }
+body.phone-mode .wx-page { padding: 14px; }
+body.phone-mode #topbar { gap: 8px; padding: 8px 12px; }
+body.phone-mode .brand { font-size: 1rem; }
+body.phone-mode #wx { display: none; }            /* top-bar weather widget: save room */
+body.phone-mode #tabs { flex-wrap: nowrap; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+body.phone-mode #tabs::-webkit-scrollbar { height: 0; }
+body.phone-mode #tabs button { padding: 9px 14px; font-size: 1rem; flex: 0 0 auto; }
+body.phone-mode button, body.phone-mode .btnlink { padding: 9px 14px; }
+body.phone-mode input, body.phone-mode select { padding: 9px 11px; font-size: 16px; } /* 16px avoids iOS zoom-on-focus */
+body.phone-mode .webcam-panel { right: 10px; left: 10px; width: auto; }
+body.phone-mode .fids-table .col-ac, body.phone-mode .fids-table .col-prog { display: none; }
+body.phone-mode #settings-top { gap: 12px; }
+body.phone-mode .wx-acts { grid-template-columns: 1fr 1fr; }
+
 /* ✦ easter egg: Space Invaders ✦ */
 #invaders { position: fixed; inset: 0; z-index: 5000; background: #04060d; opacity: 0; transition: opacity 0.35s ease; }
 #invaders.show { opacity: 1; }
@@ -687,7 +712,7 @@ button.danger:hover { background: rgba(239,68,68,0.12); border-color: var(--dang
 
 /* public / authenticated split */
 .mode-public .auth-only { display: none !important; }
-.mode-public #tab-settings .page > *:not(#auth-gate):not(h2) { display: none; }
+.mode-public #tab-settings .page > *:not(#settings-top):not(h2) { display: none; }
 #auth-btn { background: var(--bg2); border: 1px solid var(--border); color: var(--text); border-radius: 8px; padding: 6px 11px; font-size: 0.85rem; white-space: nowrap; }
 #auth-btn:hover { border-color: var(--accent); }
 #auth-gate { margin: 6px 0 18px; }
@@ -697,6 +722,27 @@ button.danger:hover { background: rgba(239,68,68,0.12); border-color: var(--dang
 .auth-msg { font-size: 0.85rem; margin-top: 8px; min-height: 1em; }
 .auth-msg.err { color: var(--danger); }
 .auth-msg.ok { color: var(--ok); }
+
+/* settings top row: auth/2FA on the left, scrollable changelog filling the space on the right */
+#settings-top { display: flex; flex-wrap: wrap; gap: 16px; align-items: stretch; margin: 6px 0 18px; }
+#settings-top #auth-gate { flex: 1 1 440px; min-width: 0; margin: 0; }
+#settings-top .auth-card { max-width: none; height: 100%; }
+.changelog-card { flex: 1 1 380px; min-width: 0; display: flex; flex-direction: column;
+  background: var(--bg2); border: 1px solid var(--border); border-radius: 12px; padding: 16px 18px;
+  min-height: 260px; max-height: 460px; }
+.changelog-card h3 { margin: 0 0 10px; color: var(--accent); font-size: 1rem; flex: 0 0 auto; }
+.changelog-body { overflow-y: auto; padding-right: 8px; font-size: 0.86rem; line-height: 1.5; color: var(--text); }
+.changelog-body .cl-ver { margin: 14px 0 4px; color: var(--accent); font-size: 0.92rem; font-weight: 700;
+  position: sticky; top: 0; background: var(--bg2); padding: 2px 0; }
+.changelog-body .cl-ver:first-child { margin-top: 0; }
+.changelog-body ul { margin: 4px 0 10px; padding-left: 18px; }
+.changelog-body li { margin: 3px 0; color: var(--muted); }
+.changelog-body li b, .changelog-body li strong { color: var(--text); }
+.changelog-body p { margin: 4px 0 10px; color: var(--muted); }
+.changelog-body code { background: rgba(255,255,255,0.07); border-radius: 4px; padding: 0 4px;
+  font-family: ui-monospace, monospace; font-size: 0.9em; color: var(--text); }
+.changelog-body a { color: var(--accent); text-decoration: none; }
+.changelog-body a:hover { text-decoration: underline; }
 #public-footer { display: none; }
 .mode-public #public-footer {
   display: block; position: absolute; bottom: 46px; left: 50%; transform: translateX(-50%);

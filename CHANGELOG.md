@@ -2,6 +2,16 @@
 
 The app version is shown in **Settings** and reported by `GET /api/status`.
 
+## 1.36.0
+- **In-app changelog in Settings.** The empty space next to the password/2FA card is now filled with a
+  **scrollable Changelog** panel (rendered from `CHANGELOG.md` via the new public `GET /api/changelog`),
+  so you can read the release history without leaving the app. The password/2FA card and the changelog
+  sit side by side and stack on narrow screens.
+- **Phone-friendly view toggle.** A 📱 button next to the connection LED (top-right) switches the app
+  into a compact, touch-optimised layout on any device — hides the aircraft side-list, turns the detail
+  panel into a full-width bottom sheet, enlarges tap targets, lets the tab bar scroll, and uses 16px
+  inputs (so iOS doesn't zoom on focus). The choice is remembered per browser.
+
 ## 1.35.0
 - **Activities in the Weather tab.** A new **Activities** card rates how good today is for
   **🚁 drone flying**, **🚴 biking**, **🔭 star gazing** and **🍖 BBQ**. Each shows a 0–100 comfort

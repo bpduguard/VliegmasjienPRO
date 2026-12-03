@@ -33,6 +33,7 @@
       <span class="wx-item" title="Humidity">💧 <span id="wx-hum">—</span></span>
       <span class="wx-item" title="Precipitation">🌧 <span id="wx-rain">—</span></span>
     </div>
+    <button id="phone-btn" class="icon-btn" title="Phone-friendly view" aria-pressed="false">📱</button>
     <div id="conn-status" class="conn" title="Connection to receiver">●</div>
   </header>
 
@@ -531,7 +532,13 @@
     <div class="page">
       <h2>Settings <span id="s-version" class="muted" style="font-size:0.7em">v—</span></h2>
 
-      <div id="auth-gate"></div>
+      <div id="settings-top">
+        <div id="auth-gate"></div>
+        <section id="changelog-card" class="changelog-card">
+          <h3>📜 Changelog <span id="cl-version" class="muted"></span></h3>
+          <div id="changelog-body" class="changelog-body"><div class="wx-loading">Loading…</div></div>
+        </section>
+      </div>
 
       <nav class="settings-nav" id="s-nav">
         <a href="#cat-connection">📡 Receiver &amp; sources</a>

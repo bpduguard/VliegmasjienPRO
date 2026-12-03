@@ -100,6 +100,26 @@ $$('#tabs button').forEach((btn) =>
 // Catch up the map view when the page becomes visible again after being hidden.
 document.addEventListener('visibilitychange', () => { if (mapVisible()) renderAircraft(); });
 
+// ----------------------------------------------------------------- phone-friendly view
+// A manual toggle (📱 in the top bar, next to the status LED) that forces the
+// compact, touch-optimised layout on any device. Remembered per browser.
+function applyPhoneMode(on) {
+  document.body.classList.toggle('phone-mode', on);
+  const btn = $('#phone-btn');
+  if (btn) { btn.classList.toggle('active', on); btn.setAttribute('aria-pressed', on ? 'true' : 'false'); }
+  try { if (map) setTimeout(() => map.invalidateSize(), 60); } catch { /* map not created yet */ }
+}
+(function initPhoneMode() {
+  let on = false;
+  try { on = localStorage.getItem('vmp-phone') === '1'; } catch { /* storage blocked */ }
+  applyPhoneMode(on);
+  $('#phone-btn')?.addEventListener('click', () => {
+    const next = !document.body.classList.contains('phone-mode');
+    applyPhoneMode(next);
+    try { localStorage.setItem('vmp-phone', next ? '1' : '0'); } catch { /* storage blocked */ }
+  });
+})();
+
 // ----------------------------------------------------------------- auth (public / private split)
 state.auth = { passwordSet: false, authenticated: false };
 const isAuthed = () => !!state.auth.authenticated;
@@ -2716,7 +2736,56 @@ $$('#spotted-table th[data-sort]').forEach((th) =>
 );
 
 // ----------------------------------------------------------------- settings
+// ----------------------------------------------------------------- settings
+// In-app changelog (rendered in the Settings page next to the auth/2FA card).
+// Markdown comes from the server's CHANGELOG.md; we render a safe subset only.
+function clInline(s) {
+  let h = esc(s); // escape first — then layer a safe markdown subset on top
+  h = h.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, (m, t, u) => `<a href="${u}" target="_blank" rel="noopener">${t}</a>`);
+  h = h.replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>');
+  h = h.replace(/`([^`]+)`/g, '<code>$1</code>');
+  h = h.replace(/(^|[^*])\*([^*]+)\*(?!\*)/g, '$1<i>$2</i>');
+  return h;
+}
+function renderChangelog(md) {
+  const lines = md.split('\n');
+  let html = '', latest = null, inList = false, curLi = null;
+  const closeLi = () => { if (curLi != null) { html += `<li>${curLi}</li>`; curLi = null; } };
+  const closeList = () => { closeLi(); if (inList) { html += '</ul>'; inList = false; } };
+  for (const raw of lines) {
+    const line = raw.replace(/\s+$/, '');
+    if (/^#\s/.test(line)) continue;                      // top "# Changelog" title
+    const ver = line.match(/^##\s+(.+)$/);
+    if (ver) { closeList(); const v = ver[1].trim(); if (!latest) latest = v; html += `<div class="cl-ver">${esc(v)}</div>`; continue; }
+    const bullet = line.match(/^\s*-\s+(.*)$/);
+    if (bullet) { closeLi(); if (!inList) { html += '<ul>'; inList = true; } curLi = clInline(bullet[1]); continue; }
+    if (/^\s+\S/.test(line) && curLi != null) { curLi += ' ' + clInline(line.trim()); continue; } // wrapped bullet
+    if (line.trim() === '') { closeList(); continue; }
+    closeList();
+    if (/version is shown in/i.test(line)) continue;      // skip the standing intro line
+    html += `<p>${clInline(line.trim())}</p>`;
+  }
+  closeList();
+  return { html, latest };
+}
+let changelogLoaded = false;
+async function loadChangelog(force) {
+  const body = $('#changelog-body');
+  if (!body || (changelogLoaded && !force)) return;
+  try {
+    const res = await fetch('/api/changelog');
+    if (!res.ok) throw new Error('http ' + res.status);
+    const { html, latest } = renderChangelog(await res.text());
+    body.innerHTML = html || '<p class="muted">No changelog yet.</p>';
+    if (latest) $('#cl-version').textContent = 'v' + latest;
+    changelogLoaded = true;
+  } catch {
+    body.innerHTML = '<p class="muted">Changelog unavailable.</p>';
+  }
+}
+
 async function loadSettings() {
+  loadChangelog();
   const c = await (await fetch('/api/config')).json();
   state.config = c;
   loadWebcamCustom();

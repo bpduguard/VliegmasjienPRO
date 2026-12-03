@@ -9,6 +9,7 @@ RUN npm install --omit=dev && npm cache clean --force
 
 COPY server ./server
 COPY public ./public
+COPY CHANGELOG.md ./
 
 ENV NODE_ENV=production \
     DATA_DIR=/data \

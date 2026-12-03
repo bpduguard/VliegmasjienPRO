@@ -504,6 +504,25 @@ app.get('/api/status', (req, res) => {
   res.json(status);
 });
 
+// Raw CHANGELOG.md so the Settings page can show an in-app, scrollable changelog.
+// Public — it's just release notes. Cached in memory and only re-read when the
+// file actually changes (keeps SD reads down on the Pi).
+const CHANGELOG_PATH = path.join(__dirname, '..', 'CHANGELOG.md');
+let changelogCache = { mtime: -1, text: null };
+app.get('/api/changelog', (req, res) => {
+  try {
+    const st = fs.statSync(CHANGELOG_PATH);
+    if (changelogCache.text == null || st.mtimeMs !== changelogCache.mtime) {
+      changelogCache = { mtime: st.mtimeMs, text: fs.readFileSync(CHANGELOG_PATH, 'utf8') };
+    }
+    res.setHeader('content-type', 'text/markdown; charset=utf-8');
+    res.setHeader('cache-control', 'no-cache');
+    res.send(changelogCache.text);
+  } catch {
+    res.status(404).json({ error: 'changelog not available' });
+  }
+});
+
 // --------------------------------------------------- spotted (plane-alert-db ∩ seen)
 // Aircraft seen on the radar since `since` (ms) that are also in plane-alert-db,
 // with their plane-alert-db details merged in.
