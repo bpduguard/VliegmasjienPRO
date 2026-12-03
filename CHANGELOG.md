@@ -2,6 +2,15 @@
 
 The app version is shown in **Settings** and reported by `GET /api/status`.
 
+## 1.38.1
+- **Dependency security fixes** — `npm audit` now reports **0 vulnerabilities** (was 1 critical, 2 high,
+  1 moderate). Bumped `adm-zip` 0.6.0 → 0.6.1 (ZIP symlink/SUID extraction, zip-bomb and async-crash DoS
+  fixes — relevant to restoring uploaded backups), and the Express transitive deps `proxy-addr` → 2.0.8
+  (critical IPv4-mapped-IPv6 trust-subnet IP-spoofing, relevant behind a reverse proxy with
+  `TRUST_PROXY`), `body-parser` → 1.20.9 and `qs` → 6.16.2 (request-parsing DoS). All within the same
+  major versions (Express stays 4.x) via an `overrides` pin for `qs`; no API changes. Verified: tests
+  pass, the server boots, and a full backup → restore cycle still works on the new `adm-zip`.
+
 ## 1.38.0
 A reliability + integrations round (each change checked to add no functional, performance or security risk).
 - **Tests + CI.** A unit-test suite (Node's built-in runner, no new deps) covers the pure logic — geo
