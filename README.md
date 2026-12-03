@@ -44,8 +44,10 @@ container.
   computed on-device (no external astronomy API)
 - 📍 **Zones**: circles with a radius in km. Get notified when an aircraft *enters* a zone, and see an
   **estimated time of entry** for approaching aircraft
-- 🔔 **Notifications**: **Pushover**, **Discord webhooks** and **browser notifications** — with a
-  configurable cooldown so you don't get spammed. Each alert is detailed: type/operator, registration,
+- 🔔 **Notifications**: **Pushover**, **Discord webhooks**, **Telegram**, a generic **outbound webhook**
+  (JSON POST — works with Home Assistant, n8n, Node-RED…) and **browser notifications** — with a
+  configurable cooldown and optional **quiet hours** (alerts are still logged &amp; shown in-app, just not
+  "loud") so you don't get spammed. Each alert is detailed: type/operator, registration,
   squawk, altitude (with climb/descent), speed, **heading + compass**, route when known, distance, the
   aircraft's **estimated location** (nearest village/town/city, e.g. *📍 near Aarschot, Belgium*,
   reverse-geocoded via OpenStreetMap Nominatim — free, no key), its **coordinates** and a **map link**

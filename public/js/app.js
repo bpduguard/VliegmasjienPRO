@@ -2945,8 +2945,16 @@ async function loadSettings() {
   $('#s-po-user').value = c.pushover.user;
   $('#s-dc-enabled').checked = c.discord.enabled;
   $('#s-dc-url').value = c.discord.webhookUrl;
+  $('#s-tg-enabled').checked = c.telegram?.enabled || false;
+  $('#s-tg-token').value = c.telegram?.botToken || '';
+  $('#s-tg-chat').value = c.telegram?.chatId || '';
+  $('#s-wh-enabled').checked = c.webhookOut?.enabled || false;
+  $('#s-wh-url').value = c.webhookOut?.url || '';
   $('#s-browser-enabled').checked = c.browserNotifications.enabled;
   $('#s-cooldown').value = c.notifyCooldownMin;
+  $('#s-qh-enabled').checked = c.notifyQuietHours?.enabled || false;
+  $('#s-qh-start').value = c.notifyQuietHours?.start || '23:00';
+  $('#s-qh-end').value = c.notifyQuietHours?.end || '07:00';
   $('#s-notify-mil').checked = c.notifyMilitary;
   $('#s-notify-emerg').checked = c.notifyEmergency;
   $('#s-notify-passes').checked = c.notifySatellitePasses;
@@ -3124,8 +3132,11 @@ $('#s-save').addEventListener('click', async () => {
       user: $('#s-po-user').value.trim()
     },
     discord: { enabled: $('#s-dc-enabled').checked, webhookUrl: $('#s-dc-url').value.trim() },
+    telegram: { enabled: $('#s-tg-enabled').checked, botToken: $('#s-tg-token').value.trim(), chatId: $('#s-tg-chat').value.trim() },
+    webhookOut: { enabled: $('#s-wh-enabled').checked, url: $('#s-wh-url').value.trim() },
     browserNotifications: { enabled: $('#s-browser-enabled').checked },
     notifyCooldownMin: Math.max(1, parseInt($('#s-cooldown').value, 10) || 15),
+    notifyQuietHours: { enabled: $('#s-qh-enabled').checked, start: $('#s-qh-start').value || '23:00', end: $('#s-qh-end').value || '07:00' },
     notifyMilitary: $('#s-notify-mil').checked,
     notifyEmergency: $('#s-notify-emerg').checked,
     notifySatellitePasses: $('#s-notify-passes').checked,

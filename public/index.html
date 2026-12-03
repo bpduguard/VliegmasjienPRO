@@ -657,9 +657,25 @@
             <label>Webhook URL <input id="s-dc-url" size="50" /></label>
           </div>
           <div class="row wrap">
+            <label class="toggle"><input type="checkbox" id="s-tg-enabled" /> Telegram</label>
+            <label>Bot token <input id="s-tg-token" size="30" /></label>
+            <label>Chat ID <input id="s-tg-chat" size="14" /></label>
+          </div>
+          <div class="row wrap">
+            <label class="toggle"><input type="checkbox" id="s-wh-enabled" /> Webhook (JSON POST)</label>
+            <label>URL <input id="s-wh-url" size="44" placeholder="e.g. Home Assistant webhook" /></label>
+            <span class="muted">POSTs a JSON payload per alert — works with Home Assistant, n8n, Node-RED…</span>
+          </div>
+          <div class="row wrap">
             <label class="toggle"><input type="checkbox" id="s-browser-enabled" /> Browser notifications</label>
             <button id="s-browser-perm">Allow in this browser</button>
             <label>Cooldown (min) <input id="s-cooldown" type="number" min="1" size="5" /></label>
+          </div>
+          <div class="row wrap">
+            <label class="toggle"><input type="checkbox" id="s-qh-enabled" /> Quiet hours</label>
+            <label>from <input id="s-qh-start" type="time" /></label>
+            <label>to <input id="s-qh-end" type="time" /></label>
+            <span class="muted">Alerts are still logged &amp; shown in-app, but no loud notifications in this window.</span>
           </div>
           <div class="row wrap">
             <label class="toggle"><input type="checkbox" id="s-notify-mil" /> Notify on any military</label>

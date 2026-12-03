@@ -17,6 +17,18 @@ export function underCooldown(key) {
   return Date.now() - last < cfg.notifyCooldownMin * 60000;
 }
 
+// True within the configured local-time quiet-hours window (supports overnight
+// windows, e.g. 23:00→07:00). `now` is injectable for testing.
+export function inQuietHours(cfg, now = new Date()) {
+  const qh = cfg.notifyQuietHours;
+  if (!qh?.enabled) return false;
+  const toMin = (s) => { const m = /^(\d{1,2}):(\d{2})$/.exec(String(s || '')); return m ? (+m[1]) * 60 + (+m[2]) : null; };
+  const start = toMin(qh.start), end = toMin(qh.end);
+  if (start == null || end == null || start === end) return false;
+  const cur = now.getHours() * 60 + now.getMinutes();
+  return start < end ? (cur >= start && cur < end) : (cur >= start || cur < end);
+}
+
 // Record a key's cooldown timestamp and cap the Map so it can't grow unbounded.
 function setCooldown(key) {
   cooldowns.set(key, Date.now());
@@ -52,6 +64,9 @@ export async function notify({ key, title, message, kind, aircraft, url }) {
 
   logAlert(aircraft?.hex, aircraft?.flight, kind, `${title} — ${message}`);
 
+  // Quiet hours: still record + show in-app, but hold back the loud channels.
+  const quiet = inQuietHours(cfg);
+
   // Browser: always broadcast the event; the client decides whether to show a
   // Notification (per the browserNotifications setting + user permission).
   if (sseBroadcast) {
@@ -66,7 +81,7 @@ export async function notify({ key, title, message, kind, aircraft, url }) {
       mapUrl,
       hex: aircraft?.hex,
       callsign: aircraft?.flight,
-      browser: !!cfg.browserNotifications.enabled
+      browser: !!cfg.browserNotifications.enabled && !quiet
     });
   }
 
@@ -75,11 +90,24 @@ export async function notify({ key, title, message, kind, aircraft, url }) {
   const linkTitle = url ? 'Open tracker' : 'Open location in maps';
 
   const jobs = [];
-  if (cfg.pushover.enabled && cfg.pushover.token && cfg.pushover.user) {
-    jobs.push(sendPushover(cfg.pushover, title, message, linkUrl, linkTitle));
-  }
-  if (cfg.discord.enabled && cfg.discord.webhookUrl) {
-    jobs.push(sendDiscord(cfg.discord.webhookUrl, title, message, kind, aircraft, linkUrl, place, coords));
+  if (!quiet) {
+    if (cfg.pushover.enabled && cfg.pushover.token && cfg.pushover.user) {
+      jobs.push(sendPushover(cfg.pushover, title, message, linkUrl, linkTitle));
+    }
+    if (cfg.discord.enabled && cfg.discord.webhookUrl) {
+      jobs.push(sendDiscord(cfg.discord.webhookUrl, title, message, kind, aircraft, linkUrl, place, coords));
+    }
+    if (cfg.telegram?.enabled && cfg.telegram.botToken && cfg.telegram.chatId) {
+      jobs.push(sendTelegram(cfg.telegram, title, message, linkUrl));
+    }
+    if (cfg.webhookOut?.enabled && cfg.webhookOut.url) {
+      jobs.push(sendWebhook(cfg.webhookOut.url, {
+        ts: Date.now(), kind, title, message, place, coords,
+        lat: aircraft?.lat ?? null, lon: aircraft?.lon ?? null, mapUrl: mapUrl || null,
+        hex: aircraft?.hex ?? null, callsign: aircraft?.flight ?? null,
+        registration: aircraft?.registration ?? null
+      }));
+    }
   }
   await Promise.allSettled(jobs);
   return true;
@@ -140,5 +168,36 @@ async function sendDiscord(webhookUrl, title, message, kind, aircraft, url, plac
     if (!res.ok) console.warn('[notify] discord failed:', res.status, await res.text());
   } catch (e) {
     console.warn('[notify] discord error:', e.message);
+  }
+}
+
+async function sendTelegram(tg, title, message, url) {
+  try {
+    let text = `${title}\n${message}`;
+    if (url) text += `\n${url}`;
+    const base = process.env.TELEGRAM_API_BASE || 'https://api.telegram.org';
+    const res = await fetch(`${base}/bot${tg.botToken}/sendMessage`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ chat_id: tg.chatId, text, disable_web_page_preview: true }),
+      signal: AbortSignal.timeout(10000)
+    });
+    if (!res.ok) console.warn('[notify] telegram failed:', res.status, await res.text());
+  } catch (e) {
+    console.warn('[notify] telegram error:', e.message);
+  }
+}
+
+async function sendWebhook(url, payload) {
+  try {
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(payload),
+      signal: AbortSignal.timeout(10000)
+    });
+    if (!res.ok) console.warn('[notify] webhook failed:', res.status);
+  } catch (e) {
+    console.warn('[notify] webhook error:', e.message);
   }
 }

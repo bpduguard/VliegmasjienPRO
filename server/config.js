@@ -35,7 +35,15 @@ const DEFAULTS = {
   // Notifications
   pushover: { enabled: false, token: '', user: '', priority: 0 },
   discord: { enabled: false, webhookUrl: '' },
+  // Telegram bot: message a chat via the Bot API (free; create a bot with @BotFather).
+  telegram: { enabled: false, botToken: '', chatId: '' },
+  // Generic outbound webhook: POST a JSON payload on every notification — works
+  // with Home Assistant webhook triggers, n8n, Node-RED, your own endpoint, etc.
+  webhookOut: { enabled: false, url: '' },
   browserNotifications: { enabled: true },
+  // Quiet hours: within this local-time window, still log + show in-app, but don't
+  // send "loud" notifications (Pushover/Discord/Telegram/webhook/OS popups).
+  notifyQuietHours: { enabled: false, start: '23:00', end: '07:00' },
   // Cooldown so a plane circling a zone boundary doesn't spam (minutes).
   notifyCooldownMin: 15,
   // Zones: { id, name, lat, lon, radiusKm, notify: true, color }
@@ -163,6 +171,8 @@ export function publicConfig() {
     ...rest,
     pushover: { ...c.pushover, token: c.pushover.token ? '••••' : '', user: c.pushover.user ? '••••' : '' },
     discord: { ...c.discord, webhookUrl: c.discord.webhookUrl ? '••••' : '' },
+    telegram: { ...c.telegram, botToken: c.telegram?.botToken ? '••••' : '' },
+    webhookOut: { ...c.webhookOut, url: c.webhookOut?.url ? '••••' : '' },
     weather: { hasOwmKey: !!c.weather.openWeatherMapKey },
     openAip: { hasKey: !!c.openAip?.apiKey },
     basemap: { hasKey: !!c.basemap?.cartoKey },

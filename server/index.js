@@ -654,7 +654,7 @@ app.get('/api/config', (req, res) => {
 app.post('/api/config', requireAuth, (req, res) => {
   const patch = req.body || {};
   // Don't let masked secrets ('••••') overwrite real ones.
-  for (const sect of ['pushover', 'discord']) {
+  for (const sect of ['pushover', 'discord', 'telegram', 'webhookOut']) {
     if (patch[sect]) {
       for (const [k, v] of Object.entries(patch[sect])) {
         if (typeof v === 'string' && v.includes('••')) delete patch[sect][k];
