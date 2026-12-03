@@ -877,6 +877,27 @@
           </div>
           <div id="s-restore-msg" class="muted"></div>
         </div>
+
+        <div class="settings-block">
+          <h3>Automatic backups</h3>
+          <p class="muted">Write a timestamped backup ZIP on a schedule. <b>Point the folder at external storage</b>
+            (a mounted USB stick or NAS) — not the SD card — so backups survive card failure and don't add to SD wear.
+            The newest few are kept; older ones are pruned. Off by default.</p>
+          <div class="row wrap">
+            <label class="toggle"><input type="checkbox" id="s-ab-enabled" /> Enable scheduled backups</label>
+            <label>Every <input id="s-ab-interval" type="number" min="1" size="5" /> hours</label>
+            <label>Keep <input id="s-ab-keep" type="number" min="1" size="5" /> copies</label>
+          </div>
+          <div class="row wrap">
+            <label>Backup folder <input id="s-ab-dir" size="40" placeholder="/mnt/usb/vliegmasjien-backups" /></label>
+          </div>
+          <div id="s-ab-status" class="muted">—</div>
+        </div>
+
+        <div class="settings-block">
+          <h3>System health</h3>
+          <div id="s-health" class="muted">Loading…</div>
+        </div>
       </section>
 
       <div class="row settings-save">

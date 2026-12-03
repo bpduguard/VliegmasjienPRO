@@ -18,6 +18,7 @@ import { airportFreqsInBounds, replayBounds, replayFrame, spottedSince, heatmapC
 import { recentDetectionList } from './detect.js';
 import { webcamsInBounds, normalizeEmbed, isEmbeddableHost } from './webcams.js';
 import { createBackup, restoreBackup, readManifest } from './backup.js';
+import { startAutoBackup, autoBackupStatus } from './autobackup.js';
 import { icaoToCountry } from './country.js';
 import { rangeOutline, clearRange } from './range.js';
 import { getTles, startPassNotifier } from './space.js';
@@ -502,6 +503,23 @@ app.get('/api/status', (req, res) => {
   };
   if (!authed(req)) status.receiver = { lat: null, lon: null }; // never expose the location publicly
   res.json(status);
+});
+
+// Read-only diagnostics for the Settings "System health" panel (auth-only — it
+// exposes process/storage internals). No side effects, no secrets.
+app.get('/api/health', requireAuth, (req, res) => {
+  const mem = process.memoryUsage();
+  const dbPath = path.join(DATA_DIR, 'vliegmasjien.db');
+  const sizeOf = (p) => { try { return fs.statSync(p).size; } catch { return 0; } };
+  res.json({
+    version: VERSION,
+    node: process.version,
+    uptimeSec: Math.round(process.uptime()),
+    memory: { rssBytes: mem.rss, heapUsedBytes: mem.heapUsed },
+    db: { bytes: sizeOf(dbPath), walBytes: sizeOf(`${dbPath}-wal`) },
+    tracker: trackerStatus(),
+    autoBackup: autoBackupStatus()
+  });
 });
 
 // Raw CHANGELOG.md so the Settings page can show an in-app, scrollable changelog.
@@ -1114,4 +1132,5 @@ app.listen(PORT, () => {
   startTracker();
   startPassNotifier();
   startWeatherNotifier();
+  startAutoBackup();
 });

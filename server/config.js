@@ -30,6 +30,10 @@ const DEFAULTS = {
   // Replay track-point retention in days. The tracks table is high-volume, so
   // it gets its own (shorter) retention than the sightings/stats.
   replayRetentionDays: 3,
+  // Scheduled automatic backups (OFF by default). When on, a timestamped backup
+  // ZIP is written to `dir` every `intervalHours`, keeping the newest `keep`.
+  // Point `dir` at external storage (USB/NAS) — not the SD card.
+  autoBackup: { enabled: false, intervalHours: 24, dir: '', keep: 7 },
   // Trail length per aircraft (number of recorded positions kept in memory).
   trailLength: 120,
   // Notifications

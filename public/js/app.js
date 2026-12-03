@@ -2922,6 +2922,40 @@ async function loadChangelog(force) {
   }
 }
 
+const hItem = (k, v) => `<div class="health-item"><span class="hk">${esc(k)}</span><span class="hv">${v}</span></div>`;
+// Read-only System-health panel (Settings → Storage & backup).
+async function loadHealth() {
+  const el = $('#s-health'), abEl = $('#s-ab-status');
+  if (!el) return;
+  try {
+    const h = await (await fetch('/api/health')).json();
+    const mb = (b) => (b / 1048576).toFixed(1) + ' MB';
+    const dur = (s) => { const d = Math.floor(s / 86400), hh = Math.floor((s % 86400) / 3600), mm = Math.floor((s % 3600) / 60); return (d ? d + 'd ' : '') + (hh ? hh + 'h ' : '') + mm + 'm'; };
+    const t = h.tracker || {};
+    const feed = (t.lastPollError || t.lastPollOk === false) ? `⚠ ${esc(t.lastPollError || 'feed error')}` : '● connected';
+    el.innerHTML = '<div class="health-grid">' +
+      hItem('App', 'v' + esc(h.version || '?') + ' · Node ' + esc(h.node || '')) +
+      hItem('Uptime', esc(dur(h.uptimeSec || 0))) +
+      hItem('Memory (RSS)', esc(mb(h.memory?.rssBytes || 0))) +
+      hItem('Database', esc(mb(h.db?.bytes || 0) + (h.db?.walBytes ? ` (+${mb(h.db.walBytes)} WAL)` : ''))) +
+      hItem('Feed', feed) +
+      hItem('Aircraft now', esc(String(t.aircraftCount ?? '—'))) +
+      '</div>';
+    const ab = h.autoBackup || {};
+    if (abEl) {
+      if (!ab.enabled) abEl.textContent = 'Scheduled backups are off.';
+      else {
+        const last = ab.lastTs ? fmt.dateTime(ab.lastTs) : 'none yet';
+        abEl.innerHTML = `Enabled · every ${esc(String(ab.intervalHours))}h · keep ${esc(String(ab.keep))} · ${esc(String(ab.count))} in folder · last: ${esc(last)}` +
+          (ab.lastError ? ` · <span style="color:var(--danger)">⚠ ${esc(ab.lastError)}</span>` : '') +
+          (!ab.dir ? ' · <span style="color:var(--danger)">⚠ no folder set</span>' : '');
+      }
+    }
+  } catch {
+    el.textContent = 'Health unavailable.';
+  }
+}
+
 async function loadSettings() {
   loadChangelog();
   const c = await (await fetch('/api/config')).json();
@@ -2939,6 +2973,12 @@ async function loadSettings() {
   $('#s-rlon').value = c.receiver.lon ?? '';
   $('#s-retention').value = c.retentionDays;
   $('#s-replay-retention').value = c.replayRetentionDays;
+  const ab = c.autoBackup || {};
+  $('#s-ab-enabled').checked = !!ab.enabled;
+  $('#s-ab-interval').value = ab.intervalHours || 24;
+  $('#s-ab-keep').value = ab.keep || 7;
+  $('#s-ab-dir').value = ab.dir || '';
+  loadHealth();
   $('#s-units').value = c.ui?.units || 'aviation';
   $('#s-po-enabled').checked = c.pushover.enabled;
   $('#s-po-token').value = c.pushover.token;
@@ -3126,6 +3166,12 @@ $('#s-save').addEventListener('click', async () => {
     },
     retentionDays: Math.max(1, parseInt($('#s-retention').value, 10) || 30),
     replayRetentionDays: Math.max(1, parseInt($('#s-replay-retention').value, 10) || 3),
+    autoBackup: {
+      enabled: $('#s-ab-enabled').checked,
+      intervalHours: Math.max(1, parseInt($('#s-ab-interval').value, 10) || 24),
+      keep: Math.max(1, parseInt($('#s-ab-keep').value, 10) || 7),
+      dir: $('#s-ab-dir').value.trim()
+    },
     pushover: {
       enabled: $('#s-po-enabled').checked,
       token: $('#s-po-token').value.trim(),
