@@ -1003,3 +1003,14 @@ body.phone-mode .wx-acts { grid-template-columns: 1fr 1fr; }
 .health-item { display: flex; flex-direction: column; gap: 1px; padding: 6px 0; border-bottom: 1px solid var(--border); }
 .health-item .hk { color: var(--muted); font-size: 0.74rem; text-transform: uppercase; letter-spacing: 0.4px; }
 .health-item .hv { color: var(--text); font-size: 0.92rem; font-variant-numeric: tabular-nums; }
+
+/* altitude-profile sparkline in the aircraft detail panel */
+.alt-chart { margin-top: 2px; }
+.alt-chart .alt-svg { display: block; width: 100%; height: 64px; }
+.alt-chart .alt-chart-meta { display: flex; justify-content: space-between; gap: 8px;
+  font-size: 0.72rem; color: var(--muted); font-variant-numeric: tabular-nums; margin-top: 3px; }
+
+/* LiveATC link in the frequencies popup */
+.freq-atc { margin-top: 8px; padding-top: 6px; border-top: 1px solid var(--border); }
+.freq-atc a { color: var(--accent); text-decoration: none; font-size: 0.85rem; }
+.freq-atc a:hover { text-decoration: underline; }

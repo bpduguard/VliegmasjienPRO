@@ -206,6 +206,10 @@
       <div id="d-photo"></div>
       <div id="d-badges"></div>
       <div class="d-grid" id="d-grid"></div>
+      <section class="d-section" id="d-alt-section">
+        <h4>Altitude profile</h4>
+        <div id="d-alt-chart" class="alt-chart"></div>
+      </section>
       <section class="d-section" id="d-route-section">
         <h4>Route</h4>
         <div id="d-route">Looking up route…</div>
@@ -676,6 +680,9 @@
             <label class="toggle"><input type="checkbox" id="s-browser-enabled" /> Browser notifications</label>
             <button id="s-browser-perm">Allow in this browser</button>
             <label>Cooldown (min) <input id="s-cooldown" type="number" min="1" size="5" /></label>
+          </div>
+          <div class="row wrap">
+            <label class="toggle"><input type="checkbox" id="s-speak" /> 🔊 Speak alerts aloud (text-to-speech in this browser)</label>
           </div>
           <div class="row wrap">
             <label class="toggle"><input type="checkbox" id="s-qh-enabled" /> Quiet hours</label>

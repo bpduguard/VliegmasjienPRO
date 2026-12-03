@@ -2,6 +2,17 @@
 
 The app version is shown in **Settings** and reported by `GET /api/status`.
 
+## 1.39.0
+- **Spotting experience.** Three additions to make spotting nicer:
+  - **Altitude-profile sparkline** in the aircraft detail panel — a compact climb/cruise/descent chart
+    drawn from the aircraft's recent track, coloured by altitude like the map tracks, with the lowest
+    point, the peak and the time span labelled. Purely local, updates live.
+  - **Spoken alerts (text-to-speech).** An opt-in *🔊 Speak alerts aloud* toggle (Settings → Notifications)
+    reads each alert's title aloud via the browser's speech synthesis — fully client-side, no external
+    service, and it respects **quiet hours**.
+  - **🎧 Listen on LiveATC** link in the frequencies-layer popup, opening LiveATC for that airport's ICAO
+    in a new tab (a plain external link — nothing embedded).
+
 ## 1.38.1
 - **Dependency security fixes** — `npm audit` now reports **0 vulnerabilities** (was 1 critical, 2 high,
   1 moderate). Bumped `adm-zip` 0.6.0 → 0.6.1 (ZIP symlink/SUID extraction, zip-bomb and async-crash DoS

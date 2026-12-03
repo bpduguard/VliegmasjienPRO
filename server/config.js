@@ -48,6 +48,8 @@ const DEFAULTS = {
   // Quiet hours: within this local-time window, still log + show in-app, but don't
   // send "loud" notifications (Pushover/Discord/Telegram/webhook/OS popups).
   notifyQuietHours: { enabled: false, start: '23:00', end: '07:00' },
+  // Speak alerts aloud via the browser's text-to-speech (client-side; respects quiet hours).
+  speakAlerts: false,
   // Cooldown so a plane circling a zone boundary doesn't spam (minutes).
   notifyCooldownMin: 15,
   // Zones: { id, name, lat, lon, radiusKm, notify: true, color }

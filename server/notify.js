@@ -81,7 +81,8 @@ export async function notify({ key, title, message, kind, aircraft, url }) {
       mapUrl,
       hex: aircraft?.hex,
       callsign: aircraft?.flight,
-      browser: !!cfg.browserNotifications.enabled && !quiet
+      browser: !!cfg.browserNotifications.enabled && !quiet,
+      loud: !quiet
     });
   }
 

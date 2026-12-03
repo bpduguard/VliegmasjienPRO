@@ -1401,8 +1401,11 @@ function freqPopup(ap) {
     .map((f) => `<tr><td class="ft">${esc(f.type || '')}</td><td>${esc(f.mhz)}</td><td class="fd">${esc(f.description || '')}</td></tr>`)
     .join('');
   const where = esc([ap.municipality, ap.country].filter(Boolean).join(', '));
+  const atc = /^[A-Za-z0-9]{3,4}$/.test(ap.ident || '')
+    ? `<div class="freq-atc"><a href="https://www.liveatc.net/search/?icao=${encodeURIComponent(ap.ident)}" target="_blank" rel="noopener">🎧 Listen on LiveATC</a></div>`
+    : '';
   return `<div class="freq-pop"><div class="freq-h"><b>${esc(ap.ident)}</b> ${esc(ap.name || '')}<div class="muted">${where}</div></div>
-    <table class="freq-tbl">${rows}</table></div>`;
+    <table class="freq-tbl">${rows}</table>${atc}</div>`;
 }
 
 async function loadFrequencies() {
@@ -2206,6 +2209,34 @@ function updateDetailLive(ac) {
     .join('');
   $('#d-zones').innerHTML = zhtml || '<span class="muted">Not inside or approaching any zone</span>';
   $('#d-zones-section').style.display = state.zones.length ? '' : 'none';
+  try { renderAltChart(ac); } catch { /* chart is best-effort */ }
+}
+
+// Compact altitude-vs-time sparkline from the aircraft's recent trail
+// ([lat, lon, alt, ts] points). Coloured by altitude like the map tracks.
+function renderAltChart(ac) {
+  const box = $('#d-alt-chart');
+  if (!box) return;
+  const pts = (ac.trail || [])
+    .filter((p) => Array.isArray(p) && Number.isFinite(p[3]))
+    .map((p) => ({ alt: Number.isFinite(p[2]) ? p[2] : 0, ts: p[3] }));
+  if (pts.length < 2) { box.innerHTML = '<span class="muted">Not enough track data yet.</span>'; return; }
+  const t0 = pts[0].ts, t1 = pts[pts.length - 1].ts, span = Math.max(1, t1 - t0);
+  const alts = pts.map((p) => p.alt);
+  let amin = Math.min(...alts), amax = Math.max(...alts);
+  if (amax - amin < 100) amax = amin + 100; // avoid a divide-by-zero on level flight
+  const W = 300, H = 60, pad = 2;
+  const X = (ts) => pad + ((ts - t0) / span) * (W - 2 * pad);
+  const Y = (a) => pad + (1 - (a - amin) / (amax - amin)) * (H - 2 * pad);
+  let segs = '';
+  for (let i = 1; i < pts.length; i++) {
+    const c = altColor(pts[i].alt);
+    segs += `<line x1="${X(pts[i - 1].ts).toFixed(1)}" y1="${Y(pts[i - 1].alt).toFixed(1)}" x2="${X(pts[i].ts).toFixed(1)}" y2="${Y(pts[i].alt).toFixed(1)}" stroke="${c}" stroke-width="2" stroke-linecap="round" />`;
+  }
+  const mins = Math.max(1, Math.round(span / 60000));
+  box.innerHTML =
+    `<svg class="alt-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="altitude over time">${segs}</svg>` +
+    `<div class="alt-chart-meta"><span>${esc(fmt.alt(amin))}</span><span>peak ${esc(fmt.alt(amax))}</span><span>last ${mins} min</span></div>`;
 }
 
 function badgeClass(ac) {
@@ -2362,6 +2393,7 @@ function connectStream() {
     if (a.browser && Notification.permission === 'granted') {
       new Notification(a.title, { body: a.message, icon: '/favicon.ico', tag: a.kind + (a.hex || '') });
     }
+    if (state.config?.speakAlerts && a.loud) speakAlert(a);
   });
   es.onerror = () => {
     es.onerror = null; // fires repeatedly during an outage — only schedule one reconnect
@@ -2371,6 +2403,17 @@ function connectStream() {
 }
 
 // ----------------------------------------------------------------- toasts
+// Speak an alert's title aloud via the browser's speech synthesis (opt-in,
+// fully client-side — no external service). Emoji are stripped.
+function speakAlert(a) {
+  try {
+    if (!('speechSynthesis' in window)) return;
+    const text = String(a.title || '').replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}️]/gu, '').replace(/\s+/g, ' ').trim() || 'Alert';
+    const u = new SpeechSynthesisUtterance(text);
+    u.rate = 1; u.volume = 1;
+    window.speechSynthesis.speak(u);
+  } catch { /* speech is best-effort */ }
+}
 function toast({ kind, title, message, hex }) {
   const el = document.createElement('div');
   el.className = `toast ${typeof kind === 'string' ? kind.replace(/[^\w-]/g, '') : ''}`;
@@ -3063,6 +3106,7 @@ async function loadSettings() {
   $('#s-wh-url').value = c.webhookOut?.url || '';
   $('#s-browser-enabled').checked = c.browserNotifications.enabled;
   $('#s-cooldown').value = c.notifyCooldownMin;
+  $('#s-speak').checked = !!c.speakAlerts;
   $('#s-qh-enabled').checked = c.notifyQuietHours?.enabled || false;
   $('#s-qh-start').value = c.notifyQuietHours?.start || '23:00';
   $('#s-qh-end').value = c.notifyQuietHours?.end || '07:00';
@@ -3253,6 +3297,7 @@ $('#s-save').addEventListener('click', async () => {
     webhookOut: { enabled: $('#s-wh-enabled').checked, url: $('#s-wh-url').value.trim() },
     browserNotifications: { enabled: $('#s-browser-enabled').checked },
     notifyCooldownMin: Math.max(1, parseInt($('#s-cooldown').value, 10) || 15),
+    speakAlerts: $('#s-speak').checked,
     notifyQuietHours: { enabled: $('#s-qh-enabled').checked, start: $('#s-qh-start').value || '23:00', end: $('#s-qh-end').value || '07:00' },
     notifyMilitary: $('#s-notify-mil').checked,
     notifyEmergency: $('#s-notify-emerg').checked,

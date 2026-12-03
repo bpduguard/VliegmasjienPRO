@@ -30,6 +30,9 @@ container.
   each for at least 10 s before switching to a newer arrival. Clicking an aircraft shows its **full
   trail** (kept until it leaves the map), with **signal gaps drawn as dashed connectors**
 - 📊 **Live data** per aircraft: altitude, ground speed, vertical rate, track, squawk, signal, distance…
+  plus a compact **altitude-profile sparkline** (climb/cruise/descent, coloured by altitude) in the
+  detail panel, and an optional **🎧 Listen on LiveATC** link in the frequencies popup. Alerts can also
+  be **spoken aloud** (browser text-to-speech, opt-in, respects quiet hours).
 - 🌦 **Weather overlay** you can toggle: rain radar via RainViewer (no API key needed) + optional
   OpenWeatherMap cloud layer
 - ⛅ **Weather tab** (authenticated) combining every source for the receiver location into one view:
