@@ -385,6 +385,18 @@ DUMP1090_URL=http://192.168.1.50:8080/data/aircraft.json npm start
 Requires Node ≥ 22.13 (uses the built-in `node:sqlite`, so there are no native modules — which is also
 why the Docker build is fast and painless on arm64).
 
+### Tests
+
+A unit-test suite covers the pure logic (geometry, CSV parsing, weather warnings & activity scoring,
+the survey detector, config masking). It uses Node's built-in test runner — no extra dependencies:
+
+```bash
+npm test          # runs node --test over test/*.js
+```
+
+Every push and pull request also runs these tests, a syntax check of all JavaScript, and a server
+boot smoke-test via GitHub Actions (`.github/workflows/ci.yml`).
+
 ## Architecture
 
 ```

@@ -1,0 +1,47 @@
+name: CI
+
+on:
+  push:
+    branches: ['**']
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci --omit=dev
+
+      - name: Syntax-check all JavaScript
+        run: |
+          set -e
+          for f in server/*.js public/js/*.js test/*.js; do
+            node --check "$f"
+          done
+
+      - name: Unit tests
+        run: node --test
+
+      - name: Boot smoke test (server starts and serves /api/status)
+        run: |
+          set -e
+          export DATA_DIR="$(mktemp -d)"
+          export PORT=8390
+          node server/index.js &
+          SERVER_PID=$!
+          ok=0
+          for i in $(seq 1 30); do
+            if curl -sf "http://127.0.0.1:8390/api/status" -o /dev/null; then ok=1; break; fi
+            sleep 1
+          done
+          kill "$SERVER_PID" 2>/dev/null || true
+          if [ "$ok" != "1" ]; then echo "server did not come up"; exit 1; fi
+          echo "server booted and served /api/status"
