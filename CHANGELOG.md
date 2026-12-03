@@ -2,7 +2,26 @@
 
 The app version is shown in **Settings** and reported by `GET /api/status`.
 
-## 1.37.0
+## 1.38.0
+A reliability + integrations round (each change checked to add no functional, performance or security risk).
+- **Tests + CI.** A unit-test suite (Node's built-in runner, no new deps) covers the pure logic — geo
+  helpers, CSV parsing, weather warnings & activity scoring, the survey detector, quiet-hours logic and
+  config secret-masking — runnable with `npm test`. A GitHub Actions workflow runs the tests, a syntax
+  check of all JS, and a server boot smoke-test on every push/PR.
+- **More notification channels + quiet hours.** Added **Telegram** (Bot API) and a **generic outbound
+  webhook** (JSON POST — works with Home Assistant / n8n / Node-RED) alongside Pushover/Discord/browser,
+  plus **quiet hours**: a local-time window (overnight-aware) in which alerts are still logged and shown
+  in-app but no "loud" notifications are sent. Telegram token and webhook URL are masked in `/api/config`
+  and never overwritten by the masked value on save.
+- **Scheduled auto-backups + System health.** Optional **automatic backups** (off by default) write a
+  timestamped backup ZIP to a folder you choose — point it at a USB stick / NAS, not the SD card — every
+  N hours, keeping the newest few. It's restart-safe (never backs up just because the app restarted) and
+  reuses the consistent snapshot path, so it can't corrupt the live DB. A read-only **System health**
+  card in Settings → Storage & backup shows version/Node, uptime, memory, database + WAL size, feed
+  status and the last backup (new auth-only `GET /api/health`).
+- **Dutch language option.** *Settings → Display → Language* (English / Nederlands). English is the
+  default; the Dutch translation covers the navigation, map controls, layer menu and section headers,
+  with anything untranslated falling back to English. Switching is instant and remembered per browser.
 - **Time zones map layer.** A new **🕑 Time zones (UTC)** overlay in the map's **Layers** menu draws the
   theoretical UTC time-zone bands — a boundary line every 15° of longitude (= 1 hour) — with a label per
   band showing the UTC offset and the **current clock time** there (the labels stay pinned near the top

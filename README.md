@@ -338,6 +338,10 @@ the statistics log — bump it up if you have the disk for it.
 
 ### Units & icons
 
+*Settings → Display* also has a **Language** switch (English / Nederlands). English is the default; the
+Dutch translation covers the navigation, map controls and section headers, with the rest falling back to
+English — switching is instant and remembered per browser.
+
 *Settings → Receiver → Units* switches the whole UI between **metric** (altitude in m, speed in km/h,
 vertical rate in m/s; distance is always km) and **aviation** (ft / kt / fpm). The map pictograms are
 shaped by aircraft type — airliner, heavy/widebody, light single-engine, helicopter, military/fast jet,

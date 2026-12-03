@@ -196,6 +196,77 @@ function applySeasonalDecor() {
 }
 applySeasonalDecor();
 
+// ----------------------------------------------------------------- i18n (English default, Dutch optional)
+// Safe & additive: English is the source text that lives in the HTML. A Dutch
+// translation is overlaid only for elements that have a matching key; anything
+// without a translation stays English, so a missing key can never break the UI.
+const I18N = {
+  nl: {
+    'nav.map': 'Kaart', 'nav.arrivals': 'Aankomsten', 'nav.stats': 'Statistieken', 'nav.watchlist': 'Volglijst',
+    'nav.spotted': 'Gespot', 'nav.zones': 'Zones', 'nav.alerts': 'Waarschuwingen', 'nav.detections': 'Detecties',
+    'nav.weather': 'Weer', 'nav.skywatch': 'Sterrenkijken', 'nav.settings': 'Instellingen',
+    'tb.all': 'Alle', 'tb.searchPh': 'Maatschappij / callsign…', 'tb.source': '📡 Bron ▾',
+    'tb.replay': '⏮ Herhaling', 'tb.autofollow': '🎯 Auto-volgen', 'tb.layers': '⧉ Lagen ▾', 'tb.legend': '❔ Legenda',
+    'layer.weather': '🌦 Weerradar', 'layer.freq': '📻 Frequenties', 'layer.rings': '⊚ Afstandsringen',
+    'layer.range': '📡 Bereikcontour', 'layer.arrivals': '🛬 Aankomsten', 'layer.webcams': '📷 Webcams',
+    'layer.airspace': '🛫 Luchtruim (OpenAIP)', 'layer.metar': '🌬 Luchtvaartweer (METAR)',
+    'layer.tz': '🕑 Tijdzones (UTC)', 'layer.space': '🛰 Ruimtevaart (ISS, Hubble)', 'layer.heatmap': '🔥 Heatmap',
+    'layer.labels': '🏷 Vliegtuiglabels', 'layer.airportsOnly': 'Alleen vliegvelden',
+    'h2.stats': 'Statistieken', 'h2.zones': 'Monitoringzones', 'h2.alerts': 'Waarschuwingslog', 'h2.detections': 'Detecties',
+    'h2.watchlist': 'Volglijst <span class="muted">(plane-alert-db-compatibel)</span>',
+    'h2.spotted': 'Gespot <span class="muted">(plane-alert-db-vliegtuigen die je ontvanger zag)</span>',
+    'h2.weather': 'Weer <span class="muted" style="font-size:0.6em">op de ontvangerlocatie</span>',
+    'h2.skywatch': 'Sterrenkijken <span class="muted" style="font-size:0.6em">waarnemingsvoorspelling voor jouw locatie</span>',
+    'cat.connection': '<span class="cat-ico">📡</span> Ontvanger &amp; bronnen',
+    'cat.display': '<span class="cat-ico">🖥️</span> Weergave',
+    'cat.notify': '<span class="cat-ico">🔔</span> Notificaties',
+    'cat.detect': '<span class="cat-ico">🛰️</span> Detecties',
+    'cat.layers': '<span class="cat-ico">🗺️</span> Kaartlagen',
+    'cat.aircraft': '<span class="cat-ico">✈️</span> Vliegtuigdata',
+    'cat.storage': '<span class="cat-ico">💾</span> Opslag &amp; backup',
+    'btn.save': '💾 Instellingen opslaan', 'lbl.language': 'Taal',
+    'navcat.connection': '📡 Ontvanger & bronnen', 'navcat.display': '🖥️ Weergave',
+    'navcat.notify': '🔔 Notificaties', 'navcat.detect': '🛰️ Detecties',
+    'navcat.layers': '🗺️ Kaartlagen', 'navcat.aircraft': '✈️ Vliegtuigdata',
+    'navcat.storage': '💾 Opslag & backup'
+  }
+};
+const _i18nCache = new WeakMap(); // el -> { text, html, ph, title } original (English) values
+function _origCache(el, k, cur) { let o = _i18nCache.get(el); if (!o) { o = {}; _i18nCache.set(el, o); } if (!(k in o)) o[k] = cur; return o[k]; }
+function applyLang(lang) {
+  const d = lang === 'nl' ? I18N.nl : null;
+  for (const el of document.querySelectorAll('[data-i18n]')) {
+    const orig = _origCache(el, 'text', el.textContent);
+    const v = d && d[el.getAttribute('data-i18n')];
+    el.textContent = v != null ? v : orig;
+  }
+  for (const el of document.querySelectorAll('[data-i18n-html]')) {
+    const orig = _origCache(el, 'html', el.innerHTML);
+    const v = d && d[el.getAttribute('data-i18n-html')];
+    el.innerHTML = v != null ? v : orig;
+  }
+  for (const el of document.querySelectorAll('[data-i18n-ph]')) {
+    const orig = _origCache(el, 'ph', el.placeholder);
+    const v = d && d[el.getAttribute('data-i18n-ph')];
+    el.placeholder = v != null ? v : orig;
+  }
+  for (const el of document.querySelectorAll('[data-i18n-title]')) {
+    const orig = _origCache(el, 'title', el.title);
+    const v = d && d[el.getAttribute('data-i18n-title')];
+    el.title = v != null ? v : orig;
+  }
+  try { document.documentElement.lang = lang; } catch { /* ignore */ }
+}
+function currentLang() { try { return localStorage.getItem('vmp-lang') === 'nl' ? 'nl' : 'en'; } catch { return 'en'; } }
+applyLang(currentLang());
+{ const _sl = $('#s-lang'); if (_sl) _sl.value = currentLang(); }
+$('#s-lang')?.addEventListener('change', (e) => {
+  const l = e.target.value === 'nl' ? 'nl' : 'en';
+  try { localStorage.setItem('vmp-lang', l); } catch { /* ignore */ }
+  applyLang(l);
+});
+
+
 // ----------------------------------------------------------------- auth (public / private split)
 state.auth = { passwordSet: false, authenticated: false };
 const isAuthed = () => !!state.auth.authenticated;

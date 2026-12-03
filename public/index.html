@@ -14,17 +14,17 @@
     <div class="brand" id="brand">✈ <strong>Vliegmasjien</strong>PRO</div>
     <div id="season-fx" aria-hidden="true"></div>
     <nav id="tabs">
-      <button data-tab="map" class="active">Map</button>
-      <button data-tab="arrivals">Arrivals</button>
-      <button data-tab="stats">Statistics</button>
-      <button data-tab="watchlist" class="auth-only">Watchlist</button>
-      <button data-tab="spotted">Spotted</button>
-      <button data-tab="zones" class="auth-only">Zones</button>
-      <button data-tab="alerts" class="auth-only">Alerts</button>
-      <button data-tab="detections" class="auth-only">Detections</button>
-      <button data-tab="weather" class="auth-only">Weather</button>
-      <button data-tab="skywatch" class="auth-only">Sky Watch</button>
-      <button data-tab="settings">Settings</button>
+      <button data-tab="map" class="active" data-i18n="nav.map">Map</button>
+      <button data-tab="arrivals" data-i18n="nav.arrivals">Arrivals</button>
+      <button data-tab="stats" data-i18n="nav.stats">Statistics</button>
+      <button data-tab="watchlist" class="auth-only" data-i18n="nav.watchlist">Watchlist</button>
+      <button data-tab="spotted" data-i18n="nav.spotted">Spotted</button>
+      <button data-tab="zones" class="auth-only" data-i18n="nav.zones">Zones</button>
+      <button data-tab="alerts" class="auth-only" data-i18n="nav.alerts">Alerts</button>
+      <button data-tab="detections" class="auth-only" data-i18n="nav.detections">Detections</button>
+      <button data-tab="weather" class="auth-only" data-i18n="nav.weather">Weather</button>
+      <button data-tab="skywatch" class="auth-only" data-i18n="nav.skywatch">Sky Watch</button>
+      <button data-tab="settings" data-i18n="nav.settings">Settings</button>
     </nav>
     <button id="auth-btn" title="Log in for full access">🔒 Login</button>
     <div id="wx" class="wx hidden auth-only" title="Current weather at the receiver">
@@ -44,7 +44,7 @@
 
     <div id="filterbar">
       <div class="seg" id="filter-group">
-        <button class="filt active" data-filter="all">All</button>
+        <button class="filt active" data-filter="all" data-i18n="tb.all">All</button>
         <button class="filt" data-filter="airline" title="Airlines"><span class="ficon">✈</span></button>
         <button class="filt" data-filter="military" title="Military"><span class="ficon">🪖</span></button>
         <button class="filt" data-filter="private" title="Private / general aviation"><span class="ficon">🛩</span></button>
@@ -56,32 +56,32 @@
       </div>
       <div class="searchwrap">
         <span class="si">🔍</span>
-        <input id="airline-filter" type="text" placeholder="Airline / callsign…" />
+        <input id="airline-filter" type="text" placeholder="Airline / callsign…" data-i18n-ph="tb.searchPh" />
       </div>
       <div class="bar-sep"></div>
       <div class="menu">
-        <button id="source-btn" class="toolbtn" title="Filter by reception source (ADS-B, MLAT, …)">📡 Source ▾</button>
+        <button id="source-btn" class="toolbtn" title="Filter by reception source (ADS-B, MLAT, …)" data-i18n="tb.source">📡 Source ▾</button>
         <div id="source-menu" class="menu-pop hidden"></div>
       </div>
-      <button id="replay-open" class="toolbtn" title="Replay a past day on the map">⏮ Replay</button>
-      <button id="autofollow-btn" class="toolbtn" title="Automatically follow the newest aircraft on the map (switches to a newer one after at least 10s)">🎯 Auto-follow</button>
+      <button id="replay-open" class="toolbtn" title="Replay a past day on the map" data-i18n="tb.replay">⏮ Replay</button>
+      <button id="autofollow-btn" class="toolbtn" title="Automatically follow the newest aircraft on the map (switches to a newer one after at least 10s)" data-i18n="tb.autofollow">🎯 Auto-follow</button>
       <div class="menu">
-        <button id="layers-btn" class="toolbtn" title="Map layers">⧉ Layers ▾</button>
+        <button id="layers-btn" class="toolbtn" title="Map layers" data-i18n="tb.layers">⧉ Layers ▾</button>
         <div id="layers-menu" class="menu-pop hidden">
-          <label class="menu-item"><input type="checkbox" id="weather-toggle" /> <span>🌦 Weather radar</span></label>
-          <label class="menu-item"><input type="checkbox" id="freq-toggle" /> <span>📻 Frequencies</span></label>
-          <label class="menu-item auth-only"><input type="checkbox" id="rings-toggle" /> <span>⊚ Distance rings</span></label>
-          <label class="menu-item auth-only"><input type="checkbox" id="range-toggle" /> <span>📡 Range outline</span></label>
-          <label class="menu-item"><input type="checkbox" id="arrivals-toggle" /> <span>🛬 Arrivals</span></label>
-          <label class="menu-item"><input type="checkbox" id="webcam-toggle" /> <span>📷 Webcams</span></label>
+          <label class="menu-item"><input type="checkbox" id="weather-toggle" /> <span data-i18n="layer.weather">🌦 Weather radar</span></label>
+          <label class="menu-item"><input type="checkbox" id="freq-toggle" /> <span data-i18n="layer.freq">📻 Frequencies</span></label>
+          <label class="menu-item auth-only"><input type="checkbox" id="rings-toggle" /> <span data-i18n="layer.rings">⊚ Distance rings</span></label>
+          <label class="menu-item auth-only"><input type="checkbox" id="range-toggle" /> <span data-i18n="layer.range">📡 Range outline</span></label>
+          <label class="menu-item"><input type="checkbox" id="arrivals-toggle" /> <span data-i18n="layer.arrivals">🛬 Arrivals</span></label>
+          <label class="menu-item"><input type="checkbox" id="webcam-toggle" /> <span data-i18n="layer.webcams">📷 Webcams</span></label>
           <div id="webcam-opts" class="menu-sub hidden">
-            <label><input type="checkbox" id="webcam-airports-only" /> Airports only</label>
+            <label><input type="checkbox" id="webcam-airports-only" /> <span data-i18n="layer.airportsOnly">Airports only</span></label>
           </div>
-          <label class="menu-item"><input type="checkbox" id="airspace-toggle" /> <span>🛫 Airspace (OpenAIP)</span></label>
-          <label class="menu-item"><input type="checkbox" id="metar-toggle" /> <span>🌬 Aviation weather (METAR)</span></label>
-          <label class="menu-item"><input type="checkbox" id="tz-toggle" /> <span>🕑 Time zones (UTC)</span></label>
-          <label class="menu-item"><input type="checkbox" id="space-toggle" /> <span>🛰 Aerospace (ISS, Hubble)</span></label>
-          <label class="menu-item auth-only"><input type="checkbox" id="heatmap-toggle" /> <span>🔥 Heatmap</span></label>
+          <label class="menu-item"><input type="checkbox" id="airspace-toggle" /> <span data-i18n="layer.airspace">🛫 Airspace (OpenAIP)</span></label>
+          <label class="menu-item"><input type="checkbox" id="metar-toggle" /> <span data-i18n="layer.metar">🌬 Aviation weather (METAR)</span></label>
+          <label class="menu-item"><input type="checkbox" id="tz-toggle" /> <span data-i18n="layer.tz">🕑 Time zones (UTC)</span></label>
+          <label class="menu-item"><input type="checkbox" id="space-toggle" /> <span data-i18n="layer.space">🛰 Aerospace (ISS, Hubble)</span></label>
+          <label class="menu-item auth-only"><input type="checkbox" id="heatmap-toggle" /> <span data-i18n="layer.heatmap">🔥 Heatmap</span></label>
           <div id="heatmap-opts" class="menu-sub hidden auth-only">
             <label>Last
               <select id="hm-range">
@@ -94,7 +94,7 @@
             <div class="hm-grad" title="position density: low → high"></div>
             <div id="hm-info" class="muted"></div>
           </div>
-          <label class="menu-item"><input type="checkbox" id="labels-toggle" checked /> <span>🏷 Aircraft labels</span></label>
+          <label class="menu-item"><input type="checkbox" id="labels-toggle" checked /> <span data-i18n="layer.labels">🏷 Aircraft labels</span></label>
         </div>
       </div>
     </div>
@@ -268,7 +268,7 @@
   <!-- ============================== STATS TAB ============================== -->
   <main id="tab-stats" class="tab">
     <div class="page">
-      <h2>Statistics</h2>
+      <h2 data-i18n="h2.stats">Statistics</h2>
       <div class="row">
         <label>Period:
           <select id="stats-days">
@@ -298,7 +298,7 @@
   <!-- ============================== WATCHLIST TAB ============================== -->
   <main id="tab-watchlist" class="tab">
     <div class="page">
-      <h2>Watchlist <span class="muted">(plane-alert-db compatible)</span></h2>
+      <h2 data-i18n-html="h2.watchlist">Watchlist <span class="muted">(plane-alert-db compatible)</span></h2>
       <p class="muted">Get notified when these aircraft appear. Matches on ICAO hex, registration or callsign —
         the same data format used by planefence / plane-alert.</p>
       <div class="row wrap">
@@ -325,7 +325,7 @@
   <!-- ============================== SPOTTED TAB ============================== -->
   <main id="tab-spotted" class="tab">
     <div class="page">
-      <h2>Spotted <span class="muted">(plane-alert-db aircraft your receiver has seen)</span></h2>
+      <h2 data-i18n-html="h2.spotted">Spotted <span class="muted">(plane-alert-db aircraft your receiver has seen)</span></h2>
       <p class="muted">Interesting aircraft from
         <a href="https://github.com/sdr-enthusiasts/plane-alert-db" target="_blank" rel="noopener">plane-alert-db</a>
         that actually appeared on your radar in the selected period.</p>
@@ -372,7 +372,7 @@
   <!-- ============================== ZONES TAB ============================== -->
   <main id="tab-zones" class="tab">
     <div class="page">
-      <h2>Monitoring zones</h2>
+      <h2 data-i18n="h2.zones">Monitoring zones</h2>
       <p class="muted">Circular zones with a radius in km. You get a notification when an aircraft enters a zone,
         and approaching aircraft show an estimated time-to-entry on the map.</p>
       <div class="row wrap">
@@ -394,7 +394,7 @@
   <!-- ============================== ALERTS TAB ============================== -->
   <main id="tab-alerts" class="tab">
     <div class="page">
-      <h2>Alert log</h2>
+      <h2 data-i18n="h2.alerts">Alert log</h2>
       <div class="row wrap">
         <label>Per page:
           <select id="alerts-pagesize">
@@ -418,7 +418,7 @@
   <!-- ============================== DETECTIONS TAB ============================== -->
   <main id="tab-detections" class="tab">
     <div class="page">
-      <h2>Detections</h2>
+      <h2 data-i18n="h2.detections">Detections</h2>
       <p class="muted det-intro">Anomalies found in the live ADS-B stream — squawk emergencies, loiter/orbit patterns, emergency descents, data-integrity/spoofing signatures, first-in-your-coverage rarities, survey/patrol grids, go-arounds, and military traffic. ADS-B is unauthenticated, so the stream is treated as untrusted input.</p>
       <div class="row wrap det-filters" id="det-filters">
         <button class="det-chip active" data-dtype="all">All</button>
@@ -440,7 +440,7 @@
   <main id="tab-weather" class="tab">
     <div class="page wx-page">
       <div class="wx-head">
-        <h2>Weather <span class="muted" style="font-size:0.6em">at the receiver location</span></h2>
+        <h2 data-i18n-html="h2.weather">Weather <span class="muted" style="font-size:0.6em">at the receiver location</span></h2>
         <div class="wx-head-ctl">
           <span id="wx-updated" class="muted"></span>
           <button id="wx-refresh" title="Refresh now">↻ Refresh</button>
@@ -501,7 +501,7 @@
   <!-- ============================== SKY WATCH TAB ============================== -->
   <main id="tab-skywatch" class="tab">
     <div class="page sky-page">
-      <h2>Sky Watch <span class="muted" style="font-size:0.6em">stargazing forecast for your location</span></h2>
+      <h2 data-i18n-html="h2.skywatch">Sky Watch <span class="muted" style="font-size:0.6em">stargazing forecast for your location</span></h2>
       <div id="sky-error" class="wx-error hidden"></div>
 
       <section class="sky-hero" id="sky-hero">
@@ -543,17 +543,17 @@
       </div>
 
       <nav class="settings-nav" id="s-nav">
-        <a href="#cat-connection">📡 Receiver &amp; sources</a>
-        <a href="#cat-display">🖥️ Display</a>
-        <a href="#cat-notify">🔔 Notifications</a>
-        <a href="#cat-detect">🛰️ Detections</a>
-        <a href="#cat-layers">🗺️ Map layers</a>
-        <a href="#cat-aircraft">✈️ Aircraft data</a>
-        <a href="#cat-storage">💾 Storage &amp; backup</a>
+        <a href="#cat-connection" data-i18n="navcat.connection">📡 Receiver &amp; sources</a>
+        <a href="#cat-display" data-i18n="navcat.display">🖥️ Display</a>
+        <a href="#cat-notify" data-i18n="navcat.notify">🔔 Notifications</a>
+        <a href="#cat-detect" data-i18n="navcat.detect">🛰️ Detections</a>
+        <a href="#cat-layers" data-i18n="navcat.layers">🗺️ Map layers</a>
+        <a href="#cat-aircraft" data-i18n="navcat.aircraft">✈️ Aircraft data</a>
+        <a href="#cat-storage" data-i18n="navcat.storage">💾 Storage &amp; backup</a>
       </nav>
 
       <section class="settings-cat" id="cat-connection">
-        <h3 class="cat-h"><span class="cat-ico">📡</span> Receiver &amp; sources</h3>
+        <h3 class="cat-h" data-i18n-html="cat.connection"><span class="cat-ico">📡</span> Receiver &amp; sources</h3>
 
         <div class="settings-block">
           <h3>Data source</h3>
@@ -603,7 +603,7 @@
       </section>
 
       <section class="settings-cat" id="cat-display">
-        <h3 class="cat-h"><span class="cat-ico">🖥️</span> Display</h3>
+        <h3 class="cat-h" data-i18n-html="cat.display"><span class="cat-ico">🖥️</span> Display</h3>
 
         <div class="settings-block">
           <h3>Units</h3>
@@ -612,6 +612,12 @@
               <select id="s-units">
                 <option value="metric">Metric — altitude in m, speed in km/h, distance in km</option>
                 <option value="aviation">Aviation — altitude in ft, speed in kt, distance in km</option>
+              </select>
+            </label>
+            <label><span data-i18n="lbl.language">Language</span>
+              <select id="s-lang">
+                <option value="en">English</option>
+                <option value="nl">Nederlands</option>
               </select>
             </label>
           </div>
@@ -643,7 +649,7 @@
       </section>
 
       <section class="settings-cat" id="cat-notify">
-        <h3 class="cat-h"><span class="cat-ico">🔔</span> Notifications</h3>
+        <h3 class="cat-h" data-i18n-html="cat.notify"><span class="cat-ico">🔔</span> Notifications</h3>
 
         <div class="settings-block">
           <h3>Channels &amp; alerts</h3>
@@ -692,7 +698,7 @@
       </section>
 
       <section class="settings-cat" id="cat-detect">
-        <h3 class="cat-h"><span class="cat-ico">🛰️</span> Detections</h3>
+        <h3 class="cat-h" data-i18n-html="cat.detect"><span class="cat-ico">🛰️</span> Detections</h3>
 
         <div class="settings-block">
           <h3>Anomaly detection</h3>
@@ -722,7 +728,7 @@
       </section>
 
       <section class="settings-cat" id="cat-layers">
-        <h3 class="cat-h"><span class="cat-ico">🗺️</span> Map layers</h3>
+        <h3 class="cat-h" data-i18n-html="cat.layers"><span class="cat-ico">🗺️</span> Map layers</h3>
 
         <div class="settings-block">
           <h3>Basemap <span class="muted">(map tiles)</span></h3>
@@ -812,7 +818,7 @@
       </section>
 
       <section class="settings-cat" id="cat-aircraft">
-        <h3 class="cat-h"><span class="cat-ico">✈️</span> Aircraft data</h3>
+        <h3 class="cat-h" data-i18n-html="cat.aircraft"><span class="cat-ico">✈️</span> Aircraft data</h3>
 
         <div class="settings-block">
           <h3>Aircraft database <span class="muted">(registration &amp; type)</span></h3>
@@ -842,7 +848,7 @@
       </section>
 
       <section class="settings-cat" id="cat-storage">
-        <h3 class="cat-h"><span class="cat-ico">💾</span> Storage &amp; backup</h3>
+        <h3 class="cat-h" data-i18n-html="cat.storage"><span class="cat-ico">💾</span> Storage &amp; backup</h3>
 
         <div class="settings-block">
           <h3>Data retention</h3>
@@ -901,7 +907,7 @@
       </section>
 
       <div class="row settings-save">
-        <button id="s-save" class="primary big">💾 Save settings</button>
+        <button id="s-save" class="primary big" data-i18n="btn.save">💾 Save settings</button>
         <span id="s-saved" class="muted"></span>
       </div>
 
