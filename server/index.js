@@ -33,6 +33,7 @@ import {
 } from './auth.js';
 import QRCode from 'qrcode';
 import { VERSION } from './version.js';
+import { httpTimer, renderHttpMetrics } from './httpmetrics.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PORT = process.env.PORT || 8390;
@@ -55,6 +56,9 @@ loadPlaneDbFromDisk();
 
 const app = express();
 app.disable('x-powered-by');
+
+// Time every request first so the histogram reflects full handling time.
+app.use(httpTimer);
 
 // ----------------------------------------------------------------- security headers
 // A strict Content-Security-Policy is the backstop against XSS: only same-origin
@@ -595,6 +599,7 @@ app.get('/metrics', (req, res) => {
   m('vmp_db_wal_bytes', 'Database WAL size in bytes', 'gauge', sz(`${dbPath}-wal`));
   m('vmp_memory_rss_bytes', 'Resident set size in bytes', 'gauge', mem.rss);
   m('vmp_mqtt_connected', '1 if MQTT is connected, else 0', 'gauge', mq.connected ? 1 : 0);
+  lines.push(...renderHttpMetrics());
   res.setHeader('content-type', 'text/plain; version=0.0.4; charset=utf-8');
   res.end(lines.join('\n') + '\n');
 });

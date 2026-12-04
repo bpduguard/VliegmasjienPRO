@@ -2,6 +2,16 @@
 
 The app version is shown in **Settings** and reported by `GET /api/status`.
 
+## 1.55.0
+- **Request timing to catch speed regressions (`/metrics`).** The app now records how long each request
+  takes in an in-memory histogram per route and logs a `[slow] …` line when one crosses a threshold
+  (default 1500 ms, override with the `SLOW_REQUEST_MS` env var). The new series
+  `vmp_http_request_duration_seconds` (histogram) and `vmp_http_slow_requests_total` are exposed through
+  the existing `GET /metrics` endpoint — still off by default and token-gated — so you can watch for a
+  page getting slower over time. Route labels have their dynamic ids collapsed and are capped in number,
+  the long-lived `/api/stream` connection is excluded, and the slow log records only the path (never the
+  query string), so tokens and other query secrets never reach the log.
+
 ## 1.54.0
 - **Instant tab switches (client-side stale-while-revalidate).** Statistics, Spotted and Sky Watch now
   paint immediately from the last result they showed (kept in `sessionStorage`) while a fresh copy is
