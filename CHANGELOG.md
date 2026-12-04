@@ -2,6 +2,14 @@
 
 The app version is shown in **Settings** and reported by `GET /api/status`.
 
+## 1.43.0
+- **Installable as a PWA.** Added a web app manifest, app icons and a service worker, so you can install
+  VliegmasjienPRO to your phone's home screen (or desktop) for a full-screen, app-like experience that
+  keeps working offline. The service worker is deliberately **network-first** — it always tries the
+  network and only falls back to the cache when you're offline, so it never serves stale assets — and it
+  **never intercepts `/api/*`** (including the live SSE stream) or cross-origin map tiles. Pairs nicely
+  with the existing phone-friendly view.
+
 ## 1.42.0
 - **Home Assistant MQTT auto-discovery.** When MQTT is on, a new *Home Assistant auto-discovery* toggle
   (Settings → Notifications → MQTT) publishes a **retained HA discovery config** on connect, so Home

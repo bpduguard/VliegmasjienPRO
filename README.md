@@ -29,6 +29,9 @@ container.
   plus **🎯 Auto-follow** — automatically centres on and shows details of the newest aircraft, holding
   each for at least 10 s before switching to a newer arrival. Clicking an aircraft shows its **full
   trail** (kept until it leaves the map), with **signal gaps drawn as dashed connectors**
+- 📱 **Installable (PWA)** — add it to your phone's home screen for a full-screen, app-like experience;
+  a conservative (network-first) service worker keeps the shell available offline without ever serving
+  stale data. Pairs with the **phone-friendly view** toggle (📱 next to the status LED)
 - 📊 **Live data** per aircraft: altitude, ground speed, vertical rate, track, squawk, signal, distance…
   plus a compact **altitude-profile sparkline** (climb/cruise/descent, coloured by altitude) in the
   detail panel, and an optional **🎧 Listen on LiveATC** link in the frequencies popup. Alerts can also

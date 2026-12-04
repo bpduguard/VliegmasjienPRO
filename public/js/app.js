@@ -120,6 +120,14 @@ function applyPhoneMode(on) {
   });
 })();
 
+// Register the service worker (makes the app installable + offline-capable).
+// Conservative/network-first, so it never serves stale data; see public/sw.js.
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('sw.js').catch(() => { /* best-effort */ });
+  });
+}
+
 // ----------------------------------------------------------------- seasonal logo ✨
 // A little festive decoration around the logo on a few special dates. Purely
 // cosmetic, client-side, and date-gated. (?season=xmas|nye|starwars forces one.)
