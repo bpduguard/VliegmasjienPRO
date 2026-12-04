@@ -14,7 +14,7 @@ import {
 } from './tracker.js';
 import { setBroadcast, notify } from './notify.js';
 import { refreshFrequencies, frequenciesMeta } from './freq.js';
-import { airportFreqsInBounds, replayBounds, replayFrame, spottedSince, heatmapCells, airportByIdent } from './db.js';
+import { airportFreqsInBounds, replayBounds, replayFrame, spottedSince, heatmapCells, airportByIdent, exportSightings } from './db.js';
 import { recentDetectionList } from './detect.js';
 import { webcamsInBounds, normalizeEmbed, isEmbeddableHost } from './webcams.js';
 import { createBackup, restoreBackup, readManifest } from './backup.js';
@@ -547,6 +547,33 @@ app.get('/api/changelog', (req, res) => {
 // --------------------------------------------------- spotted (plane-alert-db ∩ seen)
 // Aircraft seen on the radar since `since` (ms) that are also in plane-alert-db,
 // with their plane-alert-db details merged in.
+// CSV export of the sightings history (auth-only — it includes distance, which
+// is location-revealing). `days` selects the window; defaults to the retention.
+function csvCell(v) {
+  if (v == null) return '';
+  const s = String(v);
+  return /[",\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+}
+app.get('/api/sightings/export.csv', requireAuth, (req, res) => {
+  const days = Math.max(1, Math.min(3650, parseInt(req.query.days, 10) || getConfig().retentionDays || 30));
+  const since = Date.now() - days * 86400000;
+  const cols = ['hex', 'callsign', 'registration', 'type', 'category', 'airline', 'origin', 'destination',
+    'first_seen', 'last_seen', 'max_alt', 'max_speed', 'min_dist_km'];
+  res.setHeader('content-type', 'text/csv; charset=utf-8');
+  res.setHeader('content-disposition', `attachment; filename="vliegmasjien-sightings-${days}d.csv"`);
+  res.write(cols.join(',') + '\n');
+  try {
+    for (const r of exportSightings(since)) {
+      const row = cols.map((c) => {
+        if (c === 'first_seen' || c === 'last_seen') return csvCell(r[c] ? new Date(r[c]).toISOString() : '');
+        return csvCell(r[c]);
+      });
+      res.write(row.join(',') + '\n');
+    }
+  } catch { /* partial CSV is still useful; just end the stream */ }
+  res.end();
+});
+
 app.get('/api/spotted', (req, res) => {
   const since = parseInt(req.query.since, 10);
   if (!Number.isFinite(since)) return res.status(400).json({ error: 'since (ms) required' });

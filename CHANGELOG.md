@@ -2,6 +2,13 @@
 
 The app version is shown in **Settings** and reported by `GET /api/status`.
 
+## 1.44.0
+- **CSV export of your sighting history.** An **⬇ Export CSV** button in the Statistics tab downloads the
+  sightings for the selected period (hex, callsign, registration, type, category, airline, origin,
+  destination, first/last seen, max altitude/speed, closest distance) as a plain CSV for Excel, Grafana,
+  QGIS, etc. New auth-only `GET /api/sightings/export.csv?days=N` (auth-gated because distance is
+  location-revealing); streamed and capped so a large history can't exhaust memory.
+
 ## 1.43.0
 - **Installable as a PWA.** Added a web app manifest, app icons and a service worker, so you can install
   VliegmasjienPRO to your phone's home screen (or desktop) for a full-screen, app-like experience that

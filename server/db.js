@@ -519,6 +519,20 @@ export function spottedSince(since, limit = 1000) {
     .all(since, limit);
 }
 
+// All sighting sessions since `since`, raw columns, for CSV export. Capped so a
+// huge history can't exhaust memory.
+export function exportSightings(since, limit = 100000) {
+  return db
+    .prepare(
+      `SELECT hex, callsign, registration, type, category, airline, origin, destination,
+              first_seen, last_seen, max_alt, max_speed, min_dist_km
+       FROM sightings WHERE first_seen >= ?
+       ORDER BY first_seen ASC
+       LIMIT ?`
+    )
+    .all(since, limit);
+}
+
 export function pruneOldData(retentionDays) {
   const cutoff = Date.now() - retentionDays * 86400000;
   db.prepare('DELETE FROM sightings WHERE last_seen < ?').run(cutoff);
