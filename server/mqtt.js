@@ -35,7 +35,7 @@ export function applyMqttConfig() {
       connectTimeout: 10000,
       clientId: 'vliegmasjienpro_' + Math.random().toString(16).slice(2, 10)
     });
-    client.on('connect', () => { connected = true; lastError = null; console.log('[mqtt] connected to', cfg.url); });
+    client.on('connect', () => { connected = true; lastError = null; console.log('[mqtt] connected to', cfg.url); publishDiscovery(); });
     client.on('reconnect', () => { connected = false; });
     client.on('close', () => { connected = false; });
     client.on('offline', () => { connected = false; });
@@ -47,6 +47,37 @@ export function applyMqttConfig() {
 }
 
 export function startMqtt() { applyMqttConfig(); }
+
+// Home Assistant MQTT discovery: publish (retained) a sensor config so HA
+// auto-creates the entity, or clear it when HA discovery is off. Best-effort.
+const HA_CONFIG_TOPIC = 'homeassistant/sensor/vliegmasjienpro/last_alert/config';
+function publishDiscovery() {
+  const cfg = getConfig().mqtt || {};
+  if (!client || !connected) return;
+  try {
+    if (cfg.homeassistant && cfg.topic) {
+      const disc = {
+        name: 'VliegmasjienPRO alert',
+        unique_id: 'vliegmasjienpro_last_alert',
+        state_topic: cfg.topic,
+        value_template: '{{ value_json.title }}',
+        json_attributes_topic: cfg.topic,
+        icon: 'mdi:airplane-alert',
+        device: {
+          identifiers: ['vliegmasjienpro'],
+          name: 'VliegmasjienPRO',
+          manufacturer: 'VliegmasjienPRO',
+          model: 'ADS-B tracker'
+        }
+      };
+      client.publish(HA_CONFIG_TOPIC, JSON.stringify(disc), { retain: true, qos: 0 });
+      console.log('[mqtt] published Home Assistant discovery config');
+    } else {
+      // Remove any previously-published entity so toggling HA off cleans up.
+      client.publish(HA_CONFIG_TOPIC, '', { retain: true, qos: 0 });
+    }
+  } catch (e) { console.warn('[mqtt] discovery publish failed:', e.message); }
+}
 
 // Fire-and-forget publish. No-op unless connected (so a down broker never
 // queues unboundedly or blocks — the alert is still logged and sent on the

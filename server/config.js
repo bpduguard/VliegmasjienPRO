@@ -46,7 +46,9 @@ const DEFAULTS = {
   webhookOut: { enabled: false, url: '' },
   // MQTT: publish each alert's JSON to a broker topic — for Home Assistant (MQTT
   // sensor), Node-RED, etc. Connects only when enabled; password is a secret.
-  mqtt: { enabled: false, url: '', username: '', password: '', topic: 'vliegmasjienpro/alerts', qos: 0, retain: false },
+  // `homeassistant` publishes a retained HA MQTT-discovery config so HA creates
+  // the sensor automatically (no YAML needed).
+  mqtt: { enabled: false, url: '', username: '', password: '', topic: 'vliegmasjienpro/alerts', qos: 0, retain: false, homeassistant: false },
   browserNotifications: { enabled: true },
   // Quiet hours: within this local-time window, still log + show in-app, but don't
   // send "loud" notifications (Pushover/Discord/Telegram/webhook/OS popups).

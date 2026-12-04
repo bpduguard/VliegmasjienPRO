@@ -3111,6 +3111,7 @@ async function loadSettings() {
   $('#s-mqtt-url').value = c.mqtt?.url || '';
   $('#s-mqtt-topic').value = c.mqtt?.topic || 'vliegmasjienpro/alerts';
   $('#s-mqtt-retain').checked = c.mqtt?.retain || false;
+  $('#s-mqtt-ha').checked = c.mqtt?.homeassistant || false;
   $('#s-mqtt-user').value = c.mqtt?.username || '';
   $('#s-mqtt-pass').value = c.mqtt?.password || '';
   $('#s-browser-enabled').checked = c.browserNotifications.enabled;
@@ -3311,6 +3312,7 @@ $('#s-save').addEventListener('click', async () => {
       url: $('#s-mqtt-url').value.trim(),
       topic: $('#s-mqtt-topic').value.trim() || 'vliegmasjienpro/alerts',
       retain: $('#s-mqtt-retain').checked,
+      homeassistant: $('#s-mqtt-ha').checked,
       username: $('#s-mqtt-user').value.trim(),
       password: $('#s-mqtt-pass').value
     },

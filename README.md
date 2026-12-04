@@ -52,7 +52,7 @@ container.
   **estimated time of entry** for approaching aircraft
 - 🔔 **Notifications**: **Pushover**, **Discord webhooks**, **Telegram**, a generic **outbound webhook**
   (JSON POST — works with Home Assistant, n8n, Node-RED…), **MQTT** (publishes each alert's JSON to a
-  broker topic, e.g. a Home Assistant MQTT sensor; `mqtts://` for TLS) and **browser notifications** — with a
+  broker topic, with optional **Home Assistant auto-discovery** so HA creates the sensor for you; `mqtts://` for TLS) and **browser notifications** — with a
   configurable cooldown and optional **quiet hours** (alerts are still logged &amp; shown in-app, just not
   "loud") so you don't get spammed. Each alert is detailed: type/operator, registration,
   squawk, altitude (with climb/descent), speed, **heading + compass**, route when known, distance, the

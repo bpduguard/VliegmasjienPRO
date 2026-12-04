@@ -2,6 +2,13 @@
 
 The app version is shown in **Settings** and reported by `GET /api/status`.
 
+## 1.42.0
+- **Home Assistant MQTT auto-discovery.** When MQTT is on, a new *Home Assistant auto-discovery* toggle
+  (Settings → Notifications → MQTT) publishes a **retained HA discovery config** on connect, so Home
+  Assistant creates a *VliegmasjienPRO alert* sensor automatically — no YAML. The sensor's state is the
+  latest alert title and the full payload is exposed as attributes. Toggling it off publishes an empty
+  retained message to remove the entity again. Best-effort and guarded, so it can't disrupt publishing.
+
 ## 1.41.0
 - **"Receiver offline" self-monitoring.** The app now notices when the ADS-B feed stops delivering data
   and sends an alert (through all your configured channels, respecting quiet hours), plus a follow-up when
