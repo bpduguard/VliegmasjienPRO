@@ -27,7 +27,7 @@ import { getTles, startPassNotifier } from './space.js';
 import { getForecast, weatherWarnings, activityForecast, startWeatherNotifier } from './weather.js';
 import { skyAssessment } from './skywatch.js';
 import {
-  authed, requireAuth, isPasswordSet, setPassword, verifyPassword, setAuthCookie, clearAuthCookie,
+  authed, requireAuth, proxyAuthEnabled, proxyUser, isPasswordSet, setPassword, verifyPassword, setAuthCookie, clearAuthCookie,
   isTotpEnabled, verifyTotp, newTotpSecret, otpauthUri, setPendingTotp, getPendingTotp, enableTotp, disableTotp,
   loginLockedFor, recordFail, recordSuccess
 } from './auth.js';
@@ -188,8 +188,22 @@ function clientKey(req) {
 }
 const delay = (ms) => new Promise((r) => setTimeout(r, ms));
 
-app.get('/api/auth/status', (req, res) =>
-  res.json({ passwordSet: isPasswordSet(), authenticated: authed(req), twoFactorEnabled: isTotpEnabled() }));
+app.get('/api/auth/status', (req, res) => {
+  if (proxyAuthEnabled()) {
+    return res.json({ proxyAuth: true, user: proxyUser(req), passwordSet: false, authenticated: authed(req), twoFactorEnabled: false });
+  }
+  res.json({ passwordSet: isPasswordSet(), authenticated: authed(req), twoFactorEnabled: isTotpEnabled() });
+});
+
+// In AUTH_MODE=proxy the SSO proxy owns authentication: the built-in password,
+// login, logout and 2FA endpoints are switched off so there is no second,
+// weaker way in (and nothing to brute-force).
+app.use('/api/auth', (req, res, next) => {
+  if (proxyAuthEnabled() && req.path !== '/status') {
+    return res.status(404).json({ error: 'authentication is handled by the reverse proxy (AUTH_MODE=proxy)' });
+  }
+  next();
+});
 
 // First-run setup: create the password only when none exists yet, then log in.
 app.post('/api/auth/setup', (req, res) => {
@@ -1283,6 +1297,10 @@ app.use((err, req, res, next) => {
 
 app.listen(PORT, () => {
   console.log(`VliegmasjienPRO listening on http://0.0.0.0:${PORT}`);
+  if (proxyAuthEnabled()) {
+    const h = process.env.AUTH_PROXY_HEADER?.trim();
+    console.warn(`[auth] AUTH_MODE=proxy — built-in password disabled; ${h ? `requests need a non-empty ${h} header` : 'EVERY request that reaches this port is trusted'}. Make sure only the reverse proxy can reach it.`);
+  }
   startTracker();
   startPassNotifier();
   startWeatherNotifier();

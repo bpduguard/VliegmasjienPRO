@@ -60,10 +60,38 @@ function cookieValue(req, name) {
   return m ? decodeURIComponent(m[1]) : null;
 }
 
+// ------------------------------------------------- reverse-proxy SSO (optional)
+// AUTH_MODE=proxy hands authentication to an SSO reverse proxy in front of the
+// app (Authelia, Authentik, oauth2-proxy, Cloudflare Access, …). The built-in
+// password, login and 2FA are then disabled. ONLY use this when the app is not
+// reachable except through that proxy (firewall / bind to the proxy network).
+//   AUTH_PROXY_HEADER  optional; when set (e.g. Remote-User), a request is only
+//                      authed if the proxy passed that header non-empty — any
+//                      request without it gets the public view. When unset,
+//                      every request that reaches the app is trusted.
+// Read lazily so tests (and a restart) pick up env changes. Unknown modes fail
+// closed to the normal password behaviour.
+export function authMode() {
+  return String(process.env.AUTH_MODE || '').trim().toLowerCase() === 'proxy' ? 'proxy' : 'password';
+}
+export function proxyAuthEnabled() { return authMode() === 'proxy'; }
+function proxyHeader() { return String(process.env.AUTH_PROXY_HEADER || '').trim().toLowerCase(); }
+
+// The user name the proxy reported, or null (no header configured / missing).
+export function proxyUser(req) {
+  const h = proxyHeader();
+  if (!h) return null;
+  const v = req.headers?.[h];
+  const s = Array.isArray(v) ? v[0] : v;
+  return typeof s === 'string' && s.trim() ? s.trim() : null;
+}
+
 // A request is authenticated only when a password is configured AND it carries a
 // valid session cookie. With no password set, nobody is "authed" — everyone gets
 // the public view — until the owner creates one via the setup flow.
+// In AUTH_MODE=proxy the reverse proxy is the only gate (see above).
 export function authed(req) {
+  if (proxyAuthEnabled()) return proxyHeader() ? !!proxyUser(req) : true;
   if (!isPasswordSet()) return false;
   return validToken(cookieValue(req, COOKIE));
 }
