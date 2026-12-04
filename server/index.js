@@ -462,15 +462,35 @@ app.get('/api/notes', requireAuth, (req, res) => {
 });
 
 // ------------------------------------------------------------------ stats & alerts
+// Tiny TTL response cache (keyed per endpoint + params). The aggregate pages
+// (stats / records / spotted) only need recomputing at most once per TTL, which
+// keeps them snappy and avoids repeatedly blocking the synchronous DB on every
+// tab open. Time-based invalidation only — data lags by at most the TTL.
+function makeTtlCache(ttlMs, max = 40) {
+  const store = new Map();
+  return {
+    get(key) { const e = store.get(key); return (e && Date.now() - e.ts < ttlMs) ? e.val : null; },
+    set(key, val) { store.set(key, { ts: Date.now(), val }); if (store.size > max) store.delete(store.keys().next().value); }
+  };
+}
+const statsCache = makeTtlCache(30000);
+const spottedCache = makeTtlCache(20000);
+
 app.get('/api/stats', (req, res) => {
   const days = Math.min(365, Math.max(1, parseInt(req.query.days, 10) || 7));
-  res.json(statsSummary(days));
+  const key = 's:' + days;
+  let data = statsCache.get(key);
+  if (!data) { data = statsSummary(days); statsCache.set(key, data); }
+  res.json(data);
 });
 
 // Records + activity trends. Auth-only (the distance records are location data).
 app.get('/api/stats/records', requireAuth, (req, res) => {
   const days = Math.min(3650, Math.max(1, parseInt(req.query.days, 10) || 30));
-  res.json(recordsSummary(days));
+  const key = 'r:' + days;
+  let data = statsCache.get(key);
+  if (!data) { data = recordsSummary(days); statsCache.set(key, data); }
+  res.json(data);
 });
 
 // Alerts carry place names / locations near the receiver → authenticated only.
@@ -669,6 +689,9 @@ app.get('/api/tracks/export.geojson', requireAuth, (req, res) => {
 app.get('/api/spotted', (req, res) => {
   const since = parseInt(req.query.since, 10);
   if (!Number.isFinite(since)) return res.status(400).json({ error: 'since (ms) required' });
+  const key = `p:${Math.floor(since / 60000)}:${authed(req) ? 1 : 0}`;
+  const cached = spottedCache.get(key);
+  if (cached) return res.json(cached);
   const rows = spottedSince(since, 2000);
   const spotted = [];
   for (const r of rows) {
@@ -693,7 +716,9 @@ app.get('/api/spotted', (req, res) => {
       minDistKm: authed(req) ? r.min_dist_km : null // closest-approach reveals the receiver
     });
   }
-  res.json({ spotted, total: spotted.length });
+  const out = { spotted, total: spotted.length };
+  spottedCache.set(key, out);
+  res.json(out);
 });
 
 // Lazy route lookup by callsign (used by the Spotted tab rows).

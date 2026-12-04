@@ -2,6 +2,13 @@
 
 The app version is shown in **Settings** and reported by `GET /api/status`.
 
+## 1.51.0
+- **Faster Statistics / Spotted (response caching).** The aggregate endpoints (`/api/stats`,
+  `/api/stats/records`, `/api/spotted`) now cache their result for a short time (20–30s), so opening those
+  tabs repeatedly is instant and the (synchronous) database is queried at most once per window instead of
+  on every tab open — which also stops a cold query from blocking other requests. Time-based invalidation
+  only; the Spotted cache is keyed per auth state so the receiver distance stays hidden in the public view.
+
 ## 1.50.0
 - **Statistics page tidied up.** After the recent additions the page had grown into a long, flat wall of
   blocks, so the charts are now grouped under clear section headers — **Traffic** (per-day, busiest
