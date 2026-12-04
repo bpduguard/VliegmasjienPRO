@@ -2,6 +2,12 @@
 
 The app version is shown in **Settings** and reported by `GET /api/status`.
 
+## 1.49.0
+- **Map measure tool + day/night terminator.** Two new entries in the map’s **Layers** menu: **📏 Measure
+  distance** (click to drop points; shows cumulative distance and the last leg’s bearing — right-click to
+  start over) and a **🌓 Day / night** terminator overlay that shades the night side (updates every couple of
+  minutes). Both are pure client-side overlays; aircraft selection and the other layers are unaffected.
+
 ## 1.48.0
 - **Personal logbook (favourites & notes).** Mark any aircraft as a **favourite** (a ⭐ then shows next to
   it in the live list) and keep a free-text **note** per aircraft, right from its detail panel — saved

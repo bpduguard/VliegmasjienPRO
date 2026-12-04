@@ -1030,3 +1030,8 @@ body.phone-mode .wx-acts { grid-template-columns: 1fr 1fr; }
   background: var(--bg2); color: var(--text); border: 1px solid var(--border); border-radius: 8px;
   padding: 7px 9px; font-size: 0.86rem; font-family: inherit; }
 .d-note:focus { outline: 1px solid var(--accent); }
+
+/* measure tool */
+.leaflet-container.measuring { cursor: crosshair; }
+.measure-label { background: rgba(13,20,38,0.88); border: 1px solid var(--accent); color: #e5edff;
+  border-radius: 6px; padding: 1px 6px; font-size: 0.74rem; font-variant-numeric: tabular-nums; white-space: nowrap; }

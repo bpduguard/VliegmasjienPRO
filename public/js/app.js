@@ -220,6 +220,7 @@ const I18N = {
     'layer.range': '📡 Bereikcontour', 'layer.arrivals': '🛬 Aankomsten', 'layer.webcams': '📷 Webcams',
     'layer.airspace': '🛫 Luchtruim (OpenAIP)', 'layer.metar': '🌬 Luchtvaartweer (METAR)',
     'layer.tz': '🕑 Tijdzones (UTC)', 'layer.space': '🛰 Ruimtevaart (ISS, Hubble)', 'layer.heatmap': '🔥 Heatmap',
+    'layer.terminator': '🌓 Dag / nacht', 'layer.measure': '📏 Afstand meten',
     'layer.labels': '🏷 Vliegtuiglabels', 'layer.airportsOnly': 'Alleen vliegvelden',
     'h2.stats': 'Statistieken', 'h2.zones': 'Monitoringzones', 'h2.alerts': 'Waarschuwingslog', 'h2.detections': 'Detecties',
     'h2.watchlist': 'Volglijst <span class="muted">(plane-alert-db-compatibel)</span>',
@@ -497,7 +498,8 @@ function refreshLayersBtn() {
   const anyOn = $('#weather-toggle').checked || $('#freq-toggle').checked || $('#rings-toggle').checked
     || $('#range-toggle').checked || $('#arrivals-toggle').checked || $('#space-toggle').checked
     || $('#heatmap-toggle').checked || $('#airspace-toggle').checked || $('#metar-toggle').checked
-    || $('#webcam-toggle').checked || $('#tz-toggle').checked;
+    || $('#webcam-toggle').checked || $('#tz-toggle').checked
+    || $('#terminator-toggle').checked || $('#measure-toggle').checked;
   $('#layers-btn').classList.toggle('has-active', anyOn);
 }
 $('#layers-btn').addEventListener('click', (e) => {
@@ -1387,6 +1389,99 @@ $('#tz-toggle').addEventListener('change', (e) => {
   refreshLayersBtn();
 });
 map.on('moveend', () => { if (state.tzOn) rebuildTzLabels(); });
+
+// ----------------------------------------------------------------- day/night terminator
+// Faithful port of the Leaflet.Terminator algorithm (MIT): shade the night side.
+const terminatorLayer = L.layerGroup();
+let terminatorTimer = null;
+const DEG = Math.PI / 180;
+function termJulian(date) { return date.getTime() / 86400000 + 2440587.5; }
+function termGMST(jd) { return (18.697374558 + 24.06570982441908 * (jd - 2451545.0)) % 24; } // hours
+function termSunEcliptic(jd) {
+  const n = jd - 2451545.0;
+  const L = (280.460 + 0.9856474 * n) % 360;
+  const g = ((357.528 + 0.9856003 * n) % 360) * DEG;
+  return (L + 1.915 * Math.sin(g) + 0.020 * Math.sin(2 * g)) * DEG; // lambda (rad)
+}
+function termSunEquatorial(lambda, jd) {
+  const ob = (23.439 - 0.0000004 * (jd - 2451545.0)) * DEG;
+  const alpha = Math.atan2(Math.cos(ob) * Math.sin(lambda), Math.cos(lambda)) / DEG; // deg
+  const delta = Math.asin(Math.sin(ob) * Math.sin(lambda)) / DEG; // deg
+  return { alpha, delta };
+}
+function terminatorLatLngs(date = new Date()) {
+  const jd = termJulian(date), gst = termGMST(jd);
+  const sun = termSunEquatorial(termSunEcliptic(jd), jd);
+  const pts = [];
+  for (let i = 0; i <= 720; i++) {
+    const lng = -360 + i;
+    const ha = ((gst + lng / 15) * 15 - sun.alpha); // hour angle, deg
+    const lat = Math.atan(-Math.cos(ha * DEG) / Math.tan(sun.delta * DEG)) / DEG;
+    pts.push([lat, lng]);
+  }
+  const pole = sun.delta < 0 ? 90 : -90; // close toward the dark pole
+  pts.unshift([pole, -360]); pts.push([pole, 360]);
+  return pts;
+}
+function drawTerminator() {
+  terminatorLayer.clearLayers();
+  L.polygon(terminatorLatLngs(), { stroke: false, fillColor: '#0b1020', fillOpacity: 0.32, interactive: false, className: 'terminator' }).addTo(terminatorLayer);
+}
+$('#terminator-toggle').addEventListener('change', (e) => {
+  state.terminatorOn = e.target.checked;
+  if (state.terminatorOn) {
+    drawTerminator();
+    terminatorLayer.addTo(map);
+    if (terminatorTimer) clearInterval(terminatorTimer);
+    terminatorTimer = setInterval(() => { if (state.terminatorOn) drawTerminator(); }, 120000);
+  } else {
+    map.removeLayer(terminatorLayer);
+    if (terminatorTimer) { clearInterval(terminatorTimer); terminatorTimer = null; }
+  }
+  refreshLayersBtn();
+});
+
+// ----------------------------------------------------------------- measure tool
+const measureLayer = L.layerGroup();
+let measurePts = [];
+function mHaversineKm(a, b) {
+  const R = 6371, dLat = (b[0] - a[0]) * DEG, dLon = (b[1] - a[1]) * DEG;
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(a[0] * DEG) * Math.cos(b[0] * DEG) * Math.sin(dLon / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(h));
+}
+function mBearing(a, b) {
+  const dl = (b[1] - a[1]) * DEG, f1 = a[0] * DEG, f2 = b[0] * DEG;
+  const y = Math.sin(dl) * Math.cos(f2), x = Math.cos(f1) * Math.sin(f2) - Math.sin(f1) * Math.cos(f2) * Math.cos(dl);
+  return (Math.atan2(y, x) / DEG + 360) % 360;
+}
+function redrawMeasure() {
+  measureLayer.clearLayers();
+  for (const p of measurePts) L.circleMarker(p, { radius: 4, color: '#38bdf8', weight: 2, fillColor: '#38bdf8', fillOpacity: 1 }).addTo(measureLayer);
+  if (measurePts.length >= 2) {
+    L.polyline(measurePts, { color: '#38bdf8', weight: 2, dashArray: '5 5' }).addTo(measureLayer);
+    let total = 0;
+    for (let i = 1; i < measurePts.length; i++) total += mHaversineKm(measurePts[i - 1], measurePts[i]);
+    const last = measurePts[measurePts.length - 1], prev = measurePts[measurePts.length - 2];
+    const label = `${total.toFixed(2)} km · ${Math.round(mBearing(prev, last))}°`;
+    L.marker(last, { interactive: false, icon: L.divIcon({ className: 'measure-label', html: esc(label), iconSize: [130, 20], iconAnchor: [-8, 10] }) }).addTo(measureLayer);
+  }
+}
+function onMeasureClick(e) { measurePts.push([e.latlng.lat, e.latlng.lng]); redrawMeasure(); }
+function clearMeasure() { measurePts = []; redrawMeasure(); }
+$('#measure-toggle').addEventListener('change', (e) => {
+  state.measureOn = e.target.checked;
+  if (state.measureOn) {
+    measurePts = []; redrawMeasure(); measureLayer.addTo(map);
+    map.on('click', onMeasureClick);
+    map.on('contextmenu', clearMeasure); // right-click to start over
+    L.DomUtil.addClass(map.getContainer(), 'measuring');
+  } else {
+    map.off('click', onMeasureClick); map.off('contextmenu', clearMeasure);
+    map.removeLayer(measureLayer); measurePts = [];
+    L.DomUtil.removeClass(map.getContainer(), 'measuring');
+  }
+  refreshLayersBtn();
+});
 
 
 const freqLayer = L.layerGroup();
