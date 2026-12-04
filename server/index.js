@@ -1284,4 +1284,23 @@ app.listen(PORT, () => {
   startAutoBackup();
   startMqtt();
   startFeedMonitor();
+  // Warm caches a few seconds after boot (non-blocking, best-effort) so the first
+  // Statistics / Weather / Sky Watch load after a restart is already fast instead
+  // of paying the cold SQLite page cache + first network fetch.
+  setTimeout(warmCaches, 4000);
 });
+
+function warmCaches() {
+  // DB page cache + stats cache: run the default aggregate queries and prime the
+  // response cache so the first Statistics load is instant.
+  try { statsCache.set('s:7', statsSummary(7)); } catch (e) { /* best-effort */ }
+  try { statsCache.set('s:30', statsSummary(30)); } catch (e) { /* best-effort */ }
+  try { statsCache.set('r:30', recordsSummary(30)); } catch (e) { /* best-effort */ }
+  // Weather: prefetch the forecast for the receiver so the Weather tab and Sky
+  // Watch (both use getForecast) don't pay the first network fetch on first open.
+  const r = getConfig().receiver;
+  if (r?.lat != null && r?.lon != null) {
+    getForecast(r.lat, r.lon).then(() => console.log('[warm] forecast prefetched')).catch(() => {});
+  }
+  console.log('[warm] stats cache primed');
+}

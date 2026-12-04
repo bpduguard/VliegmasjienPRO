@@ -2,6 +2,14 @@
 
 The app version is shown in **Settings** and reported by `GET /api/status`.
 
+## 1.52.0
+- **Cache warming on startup (fast first load after a restart).** A few seconds after boot the app now
+  warms its caches in the background: it runs the default Statistics queries (warming the SQLite page
+  cache and priming the response cache) and prefetches the weather forecast for the receiver. So the
+  first open of **Statistics**, **Weather** and **Sky Watch** right after a restart is already fast
+  instead of paying the cold database + first network fetch. Non-blocking and best-effort — if the feed
+  or network isn’t ready it simply skips and the pages still work as before.
+
 ## 1.51.0
 - **Faster Statistics / Spotted (response caching).** The aggregate endpoints (`/api/stats`,
   `/api/stats/records`, `/api/spotted`) now cache their result for a short time (20–30s), so opening those
