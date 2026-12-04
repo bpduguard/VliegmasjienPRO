@@ -2,6 +2,14 @@
 
 The app version is shown in **Settings** and reported by `GET /api/status`.
 
+## 1.53.0
+- **Weather forecast survives a restart (disk cache + stale-while-revalidate).** The forecast is now
+  persisted to `wx-forecast.json` in the data directory, so after a restart the first open of **Weather**
+  and **Sky Watch** renders instantly from the last saved forecast while a fresh one is fetched in the
+  background. If Open-Meteo is unreachable (network down, restart with no connectivity) the app serves the
+  last forecast up to 6 h old instead of erroring. Best-effort: a failed write or an older-than-6 h cache
+  simply falls back to the previous behaviour.
+
 ## 1.52.0
 - **Cache warming on startup (fast first load after a restart).** A few seconds after boot the app now
   warms its caches in the background: it runs the default Statistics queries (warming the SQLite page

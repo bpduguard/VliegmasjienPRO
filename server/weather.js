@@ -15,12 +15,23 @@
 import { getConfig } from './config.js';
 import { extFetch } from './enrich.js';
 import { notify } from './notify.js';
+import fs from 'node:fs';
+import path from 'node:path';
+import { DATA_DIR } from './config.js';
 
 const OPEN_METEO_BASE = process.env.OPEN_METEO_BASE || 'https://api.open-meteo.com/v1/forecast';
 const FORECAST_DAYS = 7;
 const CACHE_TTL = 10 * 60000; // 10 min — Open-Meteo updates hourly at most
+const STALE_MAX = 6 * 3600000; // serve the last forecast up to 6h old if the network is down
+const WX_CACHE_FILE = path.join(DATA_DIR, 'wx-forecast.json');
 
 let cache = { key: '', ts: 0, data: null };
+// Load the last forecast persisted to disk so a restart has it immediately (and
+// as a fallback when the network is down right after boot). Best-effort.
+try {
+  const d = JSON.parse(fs.readFileSync(WX_CACHE_FILE, 'utf8'));
+  if (d && d.data && d.key && Number.isFinite(d.ts)) cache = { key: d.key, ts: d.ts, data: d.data };
+} catch { /* no persisted cache yet */ }
 
 // Fetch current + hourly + daily forecast for a location. Cached per rounded
 // coordinate so paging around the app doesn't hammer the API.
@@ -39,7 +50,8 @@ export async function getForecast(lat, lon) {
     'wind_speed_10m_max,wind_gusts_10m_max,wind_direction_10m_dominant,uv_index_max,sunrise,sunset' +
     `&wind_speed_unit=kmh&timezone=auto&forecast_days=${FORECAST_DAYS}`;
 
-  const resp = await extFetch(url, { signal: AbortSignal.timeout(12000) });
+  try {
+    const resp = await extFetch(url, { signal: AbortSignal.timeout(12000) });
   if (!resp.ok) throw new Error(`Open-Meteo HTTP ${resp.status}`);
   const j = await resp.json();
 
@@ -96,8 +108,15 @@ export async function getForecast(lat, lon) {
   }));
 
   const data = { tz: j.timezone || 'auto', utcOffsetSeconds: j.utc_offset_seconds ?? 0, current, daily, hourly, ts: Date.now() };
-  cache = { key, ts: Date.now(), data };
-  return data;
+    cache = { key, ts: Date.now(), data };
+    try { fs.writeFileSync(WX_CACHE_FILE, JSON.stringify({ key, ts: cache.ts, data })); } catch { /* best-effort persist */ }
+    return data;
+  } catch (e) {
+    // Network failed — serve the last known forecast if it isn't too old, so the
+    // Weather tab and Sky Watch still work right after a restart / brief outage.
+    if (cache.data && cache.key === key && Date.now() - cache.ts < STALE_MAX) return cache.data;
+    throw e;
+  }
 }
 
 // --------------------------------------------------------------- warnings
