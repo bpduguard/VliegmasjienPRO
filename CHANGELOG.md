@@ -2,6 +2,14 @@
 
 The app version is shown in **Settings** and reported by `GET /api/status`.
 
+## 1.54.0
+- **Instant tab switches (client-side stale-while-revalidate).** Statistics, Spotted and Sky Watch now
+  paint immediately from the last result they showed (kept in `sessionStorage`) while a fresh copy is
+  fetched in the background and swapped in — so re-opening a tab no longer shows a blank/loading gap. The
+  client cache is keyed per auth state and wiped on logout, so location-gated data (distances, Sky Watch)
+  can never be read back in the public view; a public page computes a different cache key and sees nothing.
+  First-ever load still fetches normally. No API or data changes.
+
 ## 1.53.0
 - **Weather forecast survives a restart (disk cache + stale-while-revalidate).** The forecast is now
   persisted to `wx-forecast.json` in the data directory, so after a restart the first open of **Weather**

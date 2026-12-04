@@ -281,6 +281,33 @@ $('#s-lang')?.addEventListener('change', (e) => {
 state.auth = { passwordSet: false, authenticated: false };
 const isAuthed = () => !!state.auth.authenticated;
 
+// --- Perceived-speed layer (P6): render the last result instantly from
+// sessionStorage while a fresh copy is fetched in the background, then re-render.
+// Caches are keyed per auth state and wiped on logout, so location-gated data
+// (distances, sky-watch) can never be read back in a public view.
+const SWR_PREFIX = 'vmp:swr:';
+const swrKey = (k) => SWR_PREFIX + (isAuthed() ? 'a:' : 'p:') + k;
+function swrRead(k) {
+  try { const v = sessionStorage.getItem(swrKey(k)); return v ? JSON.parse(v) : null; } catch { return null; }
+}
+function swrWrite(k, data) {
+  try { sessionStorage.setItem(swrKey(k), JSON.stringify(data)); } catch { /* quota / private mode */ }
+}
+function clearSwrCache() {
+  try { for (const key of Object.keys(sessionStorage)) if (key.startsWith(SWR_PREFIX)) sessionStorage.removeItem(key); } catch { /* ignore */ }
+}
+// Show cached payload (if any) at once, then fetch fresh, persist it and render
+// again. render(data, isStale) runs 0–2 times; throws on a fetch failure with no
+// cache (callers keep their existing error handling for that).
+async function swr(url, key, render) {
+  const cached = swrRead(key);
+  if (cached != null) { try { render(cached, true); } catch { /* stale render best-effort */ } }
+  const data = await (await fetch(url)).json();
+  swrWrite(key, data);
+  render(data, false);
+  return data;
+}
+
 async function loadAuth() {
   try { state.auth = await (await fetch('/api/auth/status')).json(); }
   catch { state.auth = { passwordSet: false, authenticated: false }; }
@@ -422,6 +449,7 @@ async function setupPassword(p1, p2) {
 }
 async function logout() {
   await fetch('/api/auth/logout', { method: 'POST' });
+  clearSwrCache(); // drop any location-gated payloads before the public reload
   location.reload();
 }
 async function changePassword() {
@@ -2581,7 +2609,22 @@ async function loadStats() {
   const days = $('#stats-days').value;
   const exp = $('#stats-export'); if (exp) exp.href = `/api/sightings/export.csv?days=${encodeURIComponent(days)}`;
   const expg = $('#stats-export-geo'); if (expg) expg.href = `/api/tracks/export.geojson?days=${encodeURIComponent(days)}`;
-  const s = await (await fetch(`/api/stats?days=${days}`)).json();
+  await swr(`/api/stats?days=${days}`, `stats:${days}`, renderStats);
+  // Records & activity trends (auth-only — distance records are location data).
+  if (isAuthed()) {
+    try { await swr(`/api/stats/records?days=${encodeURIComponent(days)}`, `records:${days}`, renderStatsRecords); }
+    catch { /* records are best-effort */ }
+  }
+}
+
+function renderStatsRecords(r) {
+  renderRecords(r);
+  const WD = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+  hbar('#chart-weekday', (r.byWeekday || []).map((c, i) => [WD[i], c]));
+  hbar('#chart-hour', (r.byHour || []).map((c, i) => [String(i).padStart(2, '0') + 'h', c]));
+}
+
+function renderStats(s) {
   $('#stats-cards').innerHTML = `
     <div class="card"><div class="num">${s.totals.aircraft.toLocaleString()}</div><div class="lbl">unique aircraft</div></div>
     <div class="card"><div class="num">${s.totals.sightings.toLocaleString()}</div><div class="lbl">sightings</div></div>
@@ -2618,17 +2661,6 @@ async function loadStats() {
   const fs = s.firstSeen || {};
   fsList('#fs-operators', fs.newOperators || [], 'name');
   fsList('#fs-types', fs.newTypes || [], 'type');
-
-  // Records & activity trends (auth-only — distance records are location data).
-  if (isAuthed()) {
-    try {
-      const r = await (await fetch(`/api/stats/records?days=${encodeURIComponent(days)}`)).json();
-      renderRecords(r);
-      const WD = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-      hbar('#chart-weekday', (r.byWeekday || []).map((c, i) => [WD[i], c]));
-      hbar('#chart-hour', (r.byHour || []).map((c, i) => [String(i).padStart(2, '0') + 'h', c]));
-    } catch { /* records are best-effort */ }
-  }
 }
 
 function renderRecords(r) {
@@ -2966,16 +2998,13 @@ async function runPool(items, worker, concurrency = 4) {
 async function loadSpotted() {
   const range = $('#spotted-range').value;
   const since = spottedSinceMs(range);
-  $('#spotted-count').textContent = 'Loading…';
+  if (!swrRead(`spotted:${range}`)) $('#spotted-count').textContent = 'Loading…';
+  const apply = (data) => { state.spotted = data.spotted || []; state.spottedPage = 1; renderSpotted(); };
   try {
-    const data = await (await fetch(`/api/spotted?since=${since}`)).json();
-    state.spotted = data.spotted || [];
+    await swr(`/api/spotted?since=${since}`, `spotted:${range}`, apply);
   } catch {
-    $('#spotted-count').textContent = 'Failed to load.';
-    return;
+    if (!state.spotted || !state.spotted.length) $('#spotted-count').textContent = 'Failed to load.';
   }
-  state.spottedPage = 1;
-  renderSpotted();
 }
 
 function sortSpotted(rows) {
@@ -4025,7 +4054,10 @@ async function loadSkyWatch() {
   if (!isAuthed()) return;
   const err = $('#sky-error');
   err.classList.add('hidden');
-  $('#sky-hero').innerHTML = '<div class="wx-loading">Assessing the sky…</div>';
+  const renderSky = (d) => { renderSkyHero(d); renderSkyNights(d); renderSkyObjects(d); };
+  const cached = swrRead('skywatch');
+  if (cached) { try { renderSky(cached); } catch { /* stale best-effort */ } }
+  else $('#sky-hero').innerHTML = '<div class="wx-loading">Assessing the sky…</div>';
   try {
     const res = await fetch('/api/skywatch');
     if (!res.ok) {
@@ -4034,17 +4066,16 @@ async function loadSkyWatch() {
         ? 'Set your receiver location in Settings to use Sky Watch.'
         : `Sky Watch unavailable: ${j.error || res.status}`;
       err.classList.remove('hidden');
-      $('#sky-hero').innerHTML = '';
+      if (!cached) $('#sky-hero').innerHTML = '';
       return;
     }
     const d = await res.json();
-    renderSkyHero(d);
-    renderSkyNights(d);
-    renderSkyObjects(d);
+    swrWrite('skywatch', d);
+    renderSky(d);
   } catch {
     err.textContent = 'Sky Watch unavailable — check your connection.';
     err.classList.remove('hidden');
-    $('#sky-hero').innerHTML = '';
+    if (!cached) $('#sky-hero').innerHTML = '';
   }
 }
 
