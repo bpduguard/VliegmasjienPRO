@@ -322,7 +322,8 @@ function applyAuthMode() {
   const btn = $('#auth-btn');
   if (btn) { btn.textContent = authed ? '🔓 Logout' : '🔒 Login'; btn.title = authed ? 'Log out' : 'Log in for full access'; }
   // AUTH_MODE=proxy: sign-in/out is the SSO proxy's job, so there is no button.
-  if (btn) btn.classList.toggle('hidden', !!state.auth.proxyAuth);
+  // (inline style: the stylesheet only defines element-scoped .hidden rules)
+  if (btn) btn.style.display = state.auth.proxyAuth ? 'none' : '';
   renderAuthGate();
 }
 
