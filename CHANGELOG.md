@@ -2,6 +2,13 @@
 
 The app version is shown in **Settings** and reported by `GET /api/status`.
 
+## 1.46.0
+- **Prometheus metrics endpoint.** An optional `GET /metrics` (Settings → Storage & backup) exposes
+  operational metrics for Prometheus/Grafana: aircraft currently tracked, feed up/down, total messages,
+  database + WAL size, process memory and uptime, MQTT connection, and build info. **Off by default**; set
+  an optional token that must be passed as `?token=…` or an `Authorization: Bearer` header. No session auth
+  (scrapers can’t log in) and **no location data** is exposed; the token is masked in `/api/config`.
+
 ## 1.45.0
 - **GeoJSON export of recorded tracks.** Alongside the CSV sighting export, the Statistics tab now has a
   **⬇ Tracks (GeoJSON)** button that downloads the recorded flight paths for the selected window as a

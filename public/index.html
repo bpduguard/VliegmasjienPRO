@@ -932,6 +932,18 @@
           <h3>System health</h3>
           <div id="s-health" class="muted">Loading…</div>
         </div>
+
+        <div class="settings-block">
+          <h3>Prometheus metrics <span class="muted">(monitoring)</span></h3>
+          <p class="muted">Expose operational metrics at <code>/metrics</code> for Prometheus/Grafana
+            (aircraft count, feed up/down, messages, DB size, memory, MQTT…). Off by default. If you set a
+            token it must be passed as <code>?token=…</code> or an <code>Authorization: Bearer</code> header.
+            No location data is exposed.</p>
+          <div class="row wrap">
+            <label class="toggle"><input type="checkbox" id="s-metrics-enabled" /> Enable <code>/metrics</code></label>
+            <label>Token <input id="s-metrics-token" size="26" placeholder="(optional)" /></label>
+          </div>
+        </div>
       </section>
 
       <div class="row settings-save">

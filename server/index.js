@@ -525,6 +525,38 @@ app.get('/api/health', requireAuth, (req, res) => {
   });
 });
 
+// Prometheus metrics (GET /metrics). Off by default; when a token is configured
+// it must be supplied as ?token= or an Authorization: Bearer header. No session
+// auth (scrapers can't log in). Exposes only operational counters — no location.
+app.get('/metrics', (req, res) => {
+  const cfg = getConfig().metrics || {};
+  if (!cfg.enabled) return res.status(404).end();
+  if (cfg.token) {
+    const auth = req.get('authorization') || '';
+    const bearer = auth.startsWith('Bearer ') ? auth.slice(7) : null;
+    if ((req.query.token || bearer) !== cfg.token) return res.status(401).end();
+  }
+  const t = trackerStatus();
+  const mq = mqttStatus();
+  const mem = process.memoryUsage();
+  const dbPath = path.join(DATA_DIR, 'vliegmasjien.db');
+  const sz = (p) => { try { return fs.statSync(p).size; } catch { return 0; } };
+  const feedUp = t.lastPollOk && (Date.now() - t.lastPollOk < 60000) ? 1 : 0;
+  const lines = [];
+  const m = (name, help, type, val, labels = '') => lines.push(`# HELP ${name} ${help}`, `# TYPE ${name} ${type}`, `${name}${labels} ${val}`);
+  m('vmp_build_info', 'Build info', 'gauge', 1, `{version="${VERSION}"}`);
+  m('vmp_uptime_seconds', 'Process uptime in seconds', 'gauge', Math.round(process.uptime()));
+  m('vmp_aircraft_current', 'Aircraft currently tracked', 'gauge', t.aircraftCount ?? 0);
+  m('vmp_messages_total', 'Total messages reported by the feed', 'counter', t.messagesTotal ?? 0);
+  m('vmp_feed_up', '1 if the feed delivered data in the last 60s, else 0', 'gauge', feedUp);
+  m('vmp_db_bytes', 'Database file size in bytes', 'gauge', sz(dbPath));
+  m('vmp_db_wal_bytes', 'Database WAL size in bytes', 'gauge', sz(`${dbPath}-wal`));
+  m('vmp_memory_rss_bytes', 'Resident set size in bytes', 'gauge', mem.rss);
+  m('vmp_mqtt_connected', '1 if MQTT is connected, else 0', 'gauge', mq.connected ? 1 : 0);
+  res.setHeader('content-type', 'text/plain; version=0.0.4; charset=utf-8');
+  res.end(lines.join('\n') + '\n');
+});
+
 // Raw CHANGELOG.md so the Settings page can show an in-app, scrollable changelog.
 // Public — it's just release notes. Cached in memory and only re-read when the
 // file actually changes (keeps SD reads down on the Pi).

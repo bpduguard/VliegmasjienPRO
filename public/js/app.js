@@ -3105,6 +3105,9 @@ async function loadSettings() {
   $('#s-ab-interval').value = ab.intervalHours || 24;
   $('#s-ab-keep').value = ab.keep || 7;
   $('#s-ab-dir').value = ab.dir || '';
+  $('#s-metrics-enabled').checked = c.metrics?.enabled || false;
+  $('#s-metrics-token').value = '';
+  $('#s-metrics-token').placeholder = c.metrics?.hasToken ? 'token configured ✓ (enter to replace)' : '(optional)';
   loadHealth();
   $('#s-units').value = c.ui?.units || 'aviation';
   $('#s-po-enabled').checked = c.pushover.enabled;
@@ -3309,6 +3312,7 @@ $('#s-save').addEventListener('click', async () => {
       keep: Math.max(1, parseInt($('#s-ab-keep').value, 10) || 7),
       dir: $('#s-ab-dir').value.trim()
     },
+    metrics: { enabled: $('#s-metrics-enabled').checked },
     pushover: {
       enabled: $('#s-po-enabled').checked,
       token: $('#s-po-token').value.trim(),
@@ -3357,6 +3361,7 @@ $('#s-save').addEventListener('click', async () => {
   if ($('#s-openaip').value.trim()) patch.openAip = { apiKey: $('#s-openaip').value.trim() };
   if ($('#s-windy').value.trim()) patch.webcams = { windyKey: $('#s-windy').value.trim() };
   if ($('#s-carto').value.trim()) patch.basemap = { cartoKey: $('#s-carto').value.trim() };
+  if ($('#s-metrics-token').value.trim()) patch.metrics.token = $('#s-metrics-token').value.trim();
   await fetch('/api/config', {
     method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(patch)
   });

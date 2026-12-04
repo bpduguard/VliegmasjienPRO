@@ -60,6 +60,9 @@ const DEFAULTS = {
   // fresh install or an unconfigured source.
   notifyFeedDown: true,
   feedDownMinutes: 3,
+  // Prometheus metrics endpoint (GET /metrics). Off by default; when a token is
+  // set it must be supplied via ?token= or an Authorization: Bearer header.
+  metrics: { enabled: false, token: '' },
   // Cooldown so a plane circling a zone boundary doesn't spam (minutes).
   notifyCooldownMin: 15,
   // Zones: { id, name, lat, lon, radiusKm, notify: true, color }
@@ -193,6 +196,7 @@ export function publicConfig() {
     weather: { hasOwmKey: !!c.weather.openWeatherMapKey },
     openAip: { hasKey: !!c.openAip?.apiKey },
     basemap: { hasKey: !!c.basemap?.cartoKey },
-    webcams: { hasWindyKey: !!c.webcams?.windyKey }
+    webcams: { hasWindyKey: !!c.webcams?.windyKey },
+    metrics: { enabled: !!c.metrics?.enabled, hasToken: !!c.metrics?.token }
   };
 }
