@@ -2,6 +2,13 @@
 
 The app version is shown in **Settings** and reported by `GET /api/status`.
 
+## 1.50.0
+- **Statistics page tidied up.** After the recent additions the page had grown into a long, flat wall of
+  blocks, so the charts are now grouped under clear section headers — **Traffic** (per-day, busiest
+  weekday/hour, top destinations & departure airports), **Fleet** (top types, airlines, categories),
+  **Records**, and **New to your coverage** — making it much easier to scan. Layout-only: every chart and
+  all data are unchanged.
+
 ## 1.49.0
 - **Map measure tool + day/night terminator.** Two new entries in the map’s **Layers** menu: **📏 Measure
   distance** (click to drop points; shows cumulative distance and the last leg’s bearing — right-click to
