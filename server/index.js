@@ -14,7 +14,7 @@ import {
 } from './tracker.js';
 import { setBroadcast, notify } from './notify.js';
 import { refreshFrequencies, frequenciesMeta } from './freq.js';
-import { airportFreqsInBounds, replayBounds, replayFrame, spottedSince, heatmapCells, airportByIdent, exportSightings } from './db.js';
+import { airportFreqsInBounds, replayBounds, replayFrame, spottedSince, heatmapCells, airportByIdent, exportSightings, exportTracks } from './db.js';
 import { recentDetectionList } from './detect.js';
 import { webcamsInBounds, normalizeEmbed, isEmbeddableHost } from './webcams.js';
 import { createBackup, restoreBackup, readManifest } from './backup.js';
@@ -572,6 +572,44 @@ app.get('/api/sightings/export.csv', requireAuth, (req, res) => {
     }
   } catch { /* partial CSV is still useful; just end the stream */ }
   res.end();
+});
+
+// GeoJSON export of the recorded tracks (auth-only — positions are location data).
+// `days` selects the window (bounded by the replay-track retention). One LineString
+// Feature per aircraft; altitude (metres) is the 3rd coordinate. Streamed.
+app.get('/api/tracks/export.geojson', requireAuth, (req, res) => {
+  const days = Math.max(1, Math.min(365, parseInt(req.query.days, 10) || getConfig().replayRetentionDays || 3));
+  const since = Date.now() - days * 86400000;
+  res.setHeader('content-type', 'application/geo+json; charset=utf-8');
+  res.setHeader('content-disposition', `attachment; filename="vliegmasjien-tracks-${days}d.geojson"`);
+  res.write('{"type":"FeatureCollection","features":[');
+  let first = true;
+  let curHex = null, coords = [], callsign = '', startTs = 0, endTs = 0;
+  const flush = () => {
+    if (curHex && coords.length >= 2) {
+      const feature = {
+        type: 'Feature',
+        properties: { hex: curHex, callsign: callsign || null, points: coords.length,
+          start: new Date(startTs).toISOString(), end: new Date(endTs).toISOString() },
+        geometry: { type: 'LineString', coordinates: coords }
+      };
+      res.write((first ? '' : ',') + JSON.stringify(feature));
+      first = false;
+    }
+  };
+  try {
+    for (const r of exportTracks(since)) {
+      if (r.hex !== curHex) { flush(); curHex = r.hex; coords = []; callsign = ''; startTs = r.ts; }
+      if (Number.isFinite(r.lon) && Number.isFinite(r.lat)) {
+        const alt = Number.isFinite(r.alt) ? Math.round(r.alt * 0.3048) : null; // ft → m
+        coords.push(alt != null ? [r.lon, r.lat, alt] : [r.lon, r.lat]);
+        endTs = r.ts;
+      }
+      if (r.callsign) callsign = r.callsign;
+    }
+    flush();
+  } catch { /* partial GeoJSON would be invalid; still close the structure */ }
+  res.end(']}');
 });
 
 app.get('/api/spotted', (req, res) => {

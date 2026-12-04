@@ -2,6 +2,14 @@
 
 The app version is shown in **Settings** and reported by `GET /api/status`.
 
+## 1.45.0
+- **GeoJSON export of recorded tracks.** Alongside the CSV sighting export, the Statistics tab now has a
+  **⬇ Tracks (GeoJSON)** button that downloads the recorded flight paths for the selected window as a
+  GeoJSON `FeatureCollection` — one `LineString` per aircraft, coordinates as `[lon, lat, altitude-m]`,
+  with hex/callsign/points/start/end properties. Opens directly in QGIS, geojson.io, Leaflet, etc. New
+  auth-only `GET /api/tracks/export.geojson?days=N` (auth-gated because positions are location data),
+  streamed and capped so a large window can't exhaust memory.
+
 ## 1.44.0
 - **CSV export of your sighting history.** An **⬇ Export CSV** button in the Statistics tab downloads the
   sightings for the selected period (hex, callsign, registration, type, category, airline, origin,

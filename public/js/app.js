@@ -2438,6 +2438,7 @@ function toast({ kind, title, message, hex }) {
 async function loadStats() {
   const days = $('#stats-days').value;
   const exp = $('#stats-export'); if (exp) exp.href = `/api/sightings/export.csv?days=${encodeURIComponent(days)}`;
+  const expg = $('#stats-export-geo'); if (expg) expg.href = `/api/tracks/export.geojson?days=${encodeURIComponent(days)}`;
   const s = await (await fetch(`/api/stats?days=${days}`)).json();
   $('#stats-cards').innerHTML = `
     <div class="card"><div class="num">${s.totals.aircraft.toLocaleString()}</div><div class="lbl">unique aircraft</div></div>

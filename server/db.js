@@ -691,6 +691,14 @@ export function getAircraftTrack(hex, from, to, limit = 8000) {
   ).all((hex || '').toLowerCase(), from, to, limit);
 }
 
+// All recorded track points since `since`, grouped by aircraft (ordered hex, ts),
+// for GeoJSON export. Capped so a huge window can't exhaust memory.
+export function exportTracks(since, limit = 200000) {
+  return prep(
+    'SELECT hex, ts, lat, lon, alt, callsign FROM tracks WHERE ts >= ? ORDER BY hex, ts LIMIT ?'
+  ).all(since, limit);
+}
+
 // Density heatmap: bin recorded positions (since `sinceMs`) onto a `grid`-degree
 // grid and count how many position reports fell in each cell. Returns the busiest
 // cells (capped) as [latCenter, lonCenter, count] plus the peak count and the

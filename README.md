@@ -78,8 +78,10 @@ container.
   ("seen before") when you click a plane. Click any date in that history to **replay the recorded
   flight path** for that session on the map (back as far as the replay-retention window). Trails —
   live and historical — are **coloured by altitude** with a legend, and a historical track has a
-  **time scrubber** to read time / altitude / speed at any point along it. The Statistics tab also has an
-  **⬇ Export CSV** button to download your sighting history for the selected period (for Excel/Grafana/…).
+  **time scrubber** to read time / altitude / speed at any point along it. The Statistics tab also has
+  **⬇ Export CSV** (sighting history for the selected period) and **⬇ Tracks (GeoJSON)** (the recorded
+  flight paths as a GeoJSON FeatureCollection, one LineString per aircraft with altitude) — for
+  Excel/Grafana/QGIS/etc.
   Settings shows the **on-disk size of the retained log** and a **Purge log now** button to clear it
   and reclaim the space
 - 🌡 **Current-weather widget** in the top bar (temperature, wind, humidity, rain) for the receiver's
