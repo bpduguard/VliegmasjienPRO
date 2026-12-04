@@ -86,6 +86,8 @@ container.
   and reclaim the space
 - 🌡 **Current-weather widget** in the top bar (temperature, wind, humidity, rain) for the receiver's
   location, via Open-Meteo — no API key
+- 📓 **Personal logbook** — mark any aircraft as a **favourite** (⭐ shown in the live list) and keep a
+  free-text **note** per aircraft, straight from its detail panel (saved automatically)
 - 📷 **Aircraft photos** via planespotters.net
 - 🎨 **Reception-source colours**: aircraft-list rows are tinted by how the position was received
   (ADS-B, ADS-R, TIS-B, MLAT, Mode-S, ADS-C) — see the on-map Legend

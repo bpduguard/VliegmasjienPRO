@@ -117,6 +117,13 @@ export function initDb() {
       last_seen INTEGER NOT NULL,
       count INTEGER NOT NULL DEFAULT 0
     );
+    -- Personal logbook: per-aircraft favourite flag + free-text note.
+    CREATE TABLE IF NOT EXISTS aircraft_notes (
+      hex TEXT PRIMARY KEY,
+      favorite INTEGER NOT NULL DEFAULT 0,
+      note TEXT,
+      updated INTEGER NOT NULL
+    );
   `);
   // Migrations: add route origin/destination to existing sightings tables (for
   // the "top destinations / departed from" stats). Idempotent — ignore if present.
@@ -697,6 +704,41 @@ export function exportTracks(since, limit = 200000) {
   return prep(
     'SELECT hex, ts, lat, lon, alt, callsign FROM tracks WHERE ts >= ? ORDER BY hex, ts LIMIT ?'
   ).all(since, limit);
+}
+
+// ---------------------------------------------------------------- logbook
+export function getNote(hex) {
+  const r = prep('SELECT favorite, note FROM aircraft_notes WHERE hex = ?').get((hex || '').toLowerCase());
+  return r ? { favorite: !!r.favorite, note: r.note || '' } : { favorite: false, note: '' };
+}
+
+export function setNote(hex, favorite, note) {
+  hex = (hex || '').toLowerCase();
+  const fav = favorite ? 1 : 0;
+  const txt = (note || '').trim();
+  if (!fav && !txt) {
+    prep('DELETE FROM aircraft_notes WHERE hex = ?').run(hex); // nothing to keep
+    return { favorite: false, note: '' };
+  }
+  prep(`INSERT INTO aircraft_notes (hex, favorite, note, updated) VALUES (?,?,?,?)
+        ON CONFLICT(hex) DO UPDATE SET favorite = excluded.favorite, note = excluded.note, updated = excluded.updated`)
+    .run(hex, fav, txt, Date.now());
+  return { favorite: !!fav, note: txt };
+}
+
+// The logbook: every favourited / noted aircraft, newest first, enriched with
+// the cached registration/type/operator when known.
+export function listNotes() {
+  return db.prepare(
+    `SELECT n.hex, n.favorite, n.note, n.updated,
+            a.registration, a.type, a.type_long, a.operator
+     FROM aircraft_notes n LEFT JOIN aircraft_db a ON a.hex = n.hex
+     ORDER BY n.favorite DESC, n.updated DESC`
+  ).all().map((r) => ({ ...r, favorite: !!r.favorite }));
+}
+
+export function favoriteHexes() {
+  return prep('SELECT hex FROM aircraft_notes WHERE favorite = 1').all().map((r) => r.hex);
 }
 
 // Records (highest/fastest/closest/farthest) + weekday/hour activity trends over

@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import crypto from 'node:crypto';
 import { loadConfig, getConfig, saveConfig, publicConfig, DATA_DIR } from './config.js';
-import { initDb, aircraftHistory, recentAlerts, statsSummary, aircraftDbCount, bulkImportAircraftDb, logStorageInfo, purgeLogs, getAircraftTrack, recordsSummary } from './db.js';
+import { initDb, aircraftHistory, recentAlerts, statsSummary, aircraftDbCount, bulkImportAircraftDb, logStorageInfo, purgeLogs, getAircraftTrack, recordsSummary, getNote, setNote, listNotes, favoriteHexes } from './db.js';
 import {
   loadPlaneDbFromDisk, refreshPlaneDb, planeDbMeta, planeDbLookup, planeDbSearch, aircraftDbError, lookupRoute
 } from './enrich.js';
@@ -443,6 +443,22 @@ app.get('/api/aircraft/:hex/track', requireAuth, (req, res) => {
   // pad the window a little so the session's first/last fixes are included
   const track = getAircraftTrack(req.params.hex, from - 60000, to + 60000, 8000);
   res.json({ track, retentionDays: getConfig().replayRetentionDays });
+});
+
+// ------------------------------------------------------------------ logbook
+// Personal per-aircraft favourite + note. Auth-only (personal data).
+const HEX_RE = /^[0-9a-fA-F]{6}$/;
+app.get('/api/aircraft/:hex/note', requireAuth, (req, res) => {
+  if (!HEX_RE.test(req.params.hex)) return res.status(400).json({ error: 'bad hex' });
+  res.json(getNote(req.params.hex));
+});
+app.put('/api/aircraft/:hex/note', requireAuth, (req, res) => {
+  if (!HEX_RE.test(req.params.hex)) return res.status(400).json({ error: 'bad hex' });
+  const note = String(req.body?.note ?? '').slice(0, 2000);
+  res.json(setNote(req.params.hex, !!req.body?.favorite, note));
+});
+app.get('/api/notes', requireAuth, (req, res) => {
+  res.json({ entries: listNotes(), favorites: favoriteHexes() });
 });
 
 // ------------------------------------------------------------------ stats & alerts

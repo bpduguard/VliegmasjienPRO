@@ -17,6 +17,7 @@ const state = {
   config: null,
   weatherOn: false,
   freqOn: false,
+  favorites: new Set(), // logbook: favourited aircraft hexes
   units: 'aviation' // 'aviation' (ft/kt) or 'metric' (m, km/h); distance is always km
 };
 
@@ -289,6 +290,7 @@ function applyAuthMode() {
   const authed = isAuthed();
   document.body.classList.toggle('mode-auth', authed);
   document.body.classList.toggle('mode-public', !authed);
+  loadFavorites();
   const btn = $('#auth-btn');
   if (btn) { btn.textContent = authed ? '🔓 Logout' : '🔒 Login'; btn.title = authed ? 'Log out' : 'Log in for full access'; }
   renderAuthGate();
@@ -1885,6 +1887,7 @@ function autoSelect(hex, ac) {
   if (ac.lat != null) map.setView([ac.lat, ac.lon], Math.max(map.getZoom(), 9));
   try { updateDetailLive(ac); } catch (e) { console.warn('detail render error', e); }
   loadDetailExtras(hex);
+  loadNote(hex);
 }
 
 function setAutoFollow(on) {
@@ -1973,7 +1976,7 @@ function renderList() {
     .map(
       (ac) => `<div class="${rowClasses(ac, 'ac-row')}" data-hex="${ac.hex}" style="border-left:4px solid ${sourceColor(ac.source)}" title="Source: ${sourceLabel(ac.source)}">
         <div>
-          <div class="cs">${flagHtml(ac.country)}${esc(ac.flight || ac.registration || ac.hex.toUpperCase())}</div>
+          <div class="cs">${state.favorites.has(ac.hex) ? '⭐ ' : ''}${flagHtml(ac.country)}${esc(ac.flight || ac.registration || ac.hex.toUpperCase())}</div>
           <div class="meta">${esc(ac.type || ac.typeName || '')}</div>
         </div>
         <div class="meta">${fmt.alt(ac.alt)}<br>${ac.distKm != null ? ac.distKm + ' km' : ''}</div>
@@ -2171,6 +2174,7 @@ async function selectAircraft(hex, pan = false) {
   // "seen before" fetches that follow.
   try { updateDetailLive(ac); } catch (e) { console.warn('detail render error', e); }
   loadDetailExtras(hex);
+  loadNote(hex);
 }
 
 function updateDetailLive(ac) {
@@ -2253,6 +2257,49 @@ function badgeClass(ac) {
   if (ac.classification === 'airline') return 'airline';
   return '';
 }
+
+// ---------------------------------------------------------------- logbook (notes/favourites)
+async function loadFavorites() {
+  if (!isAuthed()) { state.favorites = new Set(); return; }
+  try {
+    const d = await (await fetch('/api/notes')).json();
+    state.favorites = new Set(d.favorites || []);
+  } catch { /* best-effort */ }
+}
+function setFavBtn(on) {
+  const b = $('#d-fav'); if (!b) return;
+  b.textContent = on ? '⭐' : '☆';
+  b.classList.toggle('on', !!on);
+}
+async function loadNote(hex) {
+  if (!isAuthed() || !$('#d-note')) return;
+  setFavBtn(state.favorites.has(hex)); $('#d-note').value = '';
+  try {
+    const n = await (await fetch(`/api/aircraft/${hex}/note`)).json();
+    if (state.selected !== hex) return; // user moved on
+    setFavBtn(!!n.favorite);
+    $('#d-note').value = n.note || '';
+  } catch { /* best-effort */ }
+}
+async function saveNote() {
+  const hex = state.selected;
+  if (!hex || !isAuthed()) return;
+  const favorite = $('#d-fav')?.classList.contains('on');
+  const note = $('#d-note')?.value || '';
+  try {
+    const r = await (await fetch(`/api/aircraft/${hex}/note`, {
+      method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ favorite, note })
+    })).json();
+    if (r.favorite) state.favorites.add(hex); else state.favorites.delete(hex);
+  } catch { /* best-effort */ }
+}
+$('#d-fav')?.addEventListener('click', async () => {
+  setFavBtn(!$('#d-fav').classList.contains('on'));
+  await saveNote();
+  renderAircraft(); // reflect the ⭐ in the list immediately
+});
+$('#d-note')?.addEventListener('change', saveNote);
+$('#d-note')?.addEventListener('blur', saveNote);
 
 async function loadDetailExtras(hex) {
   // photo (image via the cached proxy; metadata for the credit/link)

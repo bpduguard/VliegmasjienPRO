@@ -2,6 +2,13 @@
 
 The app version is shown in **Settings** and reported by `GET /api/status`.
 
+## 1.48.0
+- **Personal logbook (favourites & notes).** Mark any aircraft as a **favourite** (a ⭐ then shows next to
+  it in the live list) and keep a free-text **note** per aircraft, right from its detail panel — saved
+  automatically. New table `aircraft_notes` (additive, `CREATE TABLE IF NOT EXISTS`) and auth-only
+  endpoints `GET/PUT /api/aircraft/:hex/note` and `GET /api/notes`; clearing both the star and the note
+  removes the row. Covered by a DB test.
+
 ## 1.47.0
 - **Records & activity trends in Statistics.** The Statistics tab now shows your **records** for the
   selected period — highest altitude, fastest ground speed, closest approach and farthest reception — each

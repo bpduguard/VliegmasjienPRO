@@ -1021,3 +1021,12 @@ body.phone-mode .wx-acts { grid-template-columns: 1fr 1fr; }
 .record .rec-k { color: var(--muted); font-size: 0.76rem; }
 .record .rec-v { color: var(--accent); font-size: 1.3rem; font-weight: 700; font-variant-numeric: tabular-nums; margin: 2px 0; }
 .record .rec-ac { color: var(--text); font-size: 0.82rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* logbook: favourite button + note in the detail panel */
+.fav-btn { background: transparent; border: none; color: var(--accent2); font-size: 1.1rem; cursor: pointer; padding: 0 4px; line-height: 1; }
+.fav-btn:hover { filter: brightness(1.2); }
+.fav-btn.on { color: #fbbf24; text-shadow: 0 0 8px rgba(251,191,36,0.5); }
+.d-note { width: 100%; box-sizing: border-box; resize: vertical; min-height: 40px;
+  background: var(--bg2); color: var(--text); border: 1px solid var(--border); border-radius: 8px;
+  padding: 7px 9px; font-size: 0.86rem; font-family: inherit; }
+.d-note:focus { outline: 1px solid var(--accent); }

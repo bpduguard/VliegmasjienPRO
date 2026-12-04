@@ -42,3 +42,17 @@ test('recordsSummary reports highest/fastest/closest and weekday/hour arrays', (
   assert.equal(r.byHour.length, 24);
   assert.ok(r.byWeekday.reduce((a, b) => a + b, 0) >= 1, 'weekday counts are populated');
 });
+
+test('logbook: setNote/getNote roundtrip, favorites, and cleanup', () => {
+  assert.deepEqual(db.getNote('aa11bb'), { favorite: false, note: '' }); // default for an unknown hex
+  db.setNote('AA11BB', true, '  wanted this one  ');
+  const n = db.getNote('aa11bb');
+  assert.equal(n.favorite, true);
+  assert.equal(n.note, 'wanted this one', 'note trimmed, hex lower-cased');
+  assert.ok(db.favoriteHexes().includes('aa11bb'));
+  assert.ok(db.listNotes().some((x) => x.hex === 'aa11bb'));
+  // clearing both the favourite and the note removes the row
+  db.setNote('aa11bb', false, '');
+  assert.deepEqual(db.getNote('aa11bb'), { favorite: false, note: '' });
+  assert.ok(!db.favoriteHexes().includes('aa11bb'));
+});
