@@ -32,3 +32,13 @@ test('exportSightings excludes rows before the window', () => {
   const recent = db.exportSightings(Date.now() - 86400000);
   assert.ok(!recent.find((x) => x.hex === 'old999'), 'old row is outside the recent window');
 });
+
+test('recordsSummary reports highest/fastest/closest and weekday/hour arrays', () => {
+  const r = db.recordsSummary(30);
+  assert.equal(r.highest.val, 35000, 'highest altitude record');
+  assert.equal(r.fastest.val, 450, 'fastest ground speed record');
+  assert.ok(r.closest && r.closest.val > 0, 'closest approach is a positive distance');
+  assert.equal(r.byWeekday.length, 7);
+  assert.equal(r.byHour.length, 24);
+  assert.ok(r.byWeekday.reduce((a, b) => a + b, 0) >= 1, 'weekday counts are populated');
+});

@@ -1014,3 +1014,10 @@ body.phone-mode .wx-acts { grid-template-columns: 1fr 1fr; }
 .freq-atc { margin-top: 8px; padding-top: 6px; border-top: 1px solid var(--border); }
 .freq-atc a { color: var(--accent); text-decoration: none; font-size: 0.85rem; }
 .freq-atc a:hover { text-decoration: underline; }
+
+/* Statistics: records grid */
+.records-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
+.record { background: var(--bg2); border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; min-width: 0; }
+.record .rec-k { color: var(--muted); font-size: 0.76rem; }
+.record .rec-v { color: var(--accent); font-size: 1.3rem; font-weight: 700; font-variant-numeric: tabular-nums; margin: 2px 0; }
+.record .rec-ac { color: var(--text); font-size: 0.82rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import crypto from 'node:crypto';
 import { loadConfig, getConfig, saveConfig, publicConfig, DATA_DIR } from './config.js';
-import { initDb, aircraftHistory, recentAlerts, statsSummary, aircraftDbCount, bulkImportAircraftDb, logStorageInfo, purgeLogs, getAircraftTrack } from './db.js';
+import { initDb, aircraftHistory, recentAlerts, statsSummary, aircraftDbCount, bulkImportAircraftDb, logStorageInfo, purgeLogs, getAircraftTrack, recordsSummary } from './db.js';
 import {
   loadPlaneDbFromDisk, refreshPlaneDb, planeDbMeta, planeDbLookup, planeDbSearch, aircraftDbError, lookupRoute
 } from './enrich.js';
@@ -449,6 +449,12 @@ app.get('/api/aircraft/:hex/track', requireAuth, (req, res) => {
 app.get('/api/stats', (req, res) => {
   const days = Math.min(365, Math.max(1, parseInt(req.query.days, 10) || 7));
   res.json(statsSummary(days));
+});
+
+// Records + activity trends. Auth-only (the distance records are location data).
+app.get('/api/stats/records', requireAuth, (req, res) => {
+  const days = Math.min(3650, Math.max(1, parseInt(req.query.days, 10) || 30));
+  res.json(recordsSummary(days));
 });
 
 // Alerts carry place names / locations near the receiver → authenticated only.

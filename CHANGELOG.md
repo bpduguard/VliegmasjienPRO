@@ -2,6 +2,13 @@
 
 The app version is shown in **Settings** and reported by `GET /api/status`.
 
+## 1.47.0
+- **Records & activity trends in Statistics.** The Statistics tab now shows your **records** for the
+  selected period — highest altitude, fastest ground speed, closest approach and farthest reception — each
+  with the aircraft that set it, plus **busiest weekday** and **busiest hour** bar charts. New auth-only
+  `GET /api/stats/records?days=N` (auth-gated because the distance records are location data); the
+  existing stats response is unchanged. Covered by a new DB test.
+
 ## 1.46.0
 - **Prometheus metrics endpoint.** An optional `GET /metrics` (Settings → Storage & backup) exposes
   operational metrics for Prometheus/Grafana: aircraft currently tracked, feed up/down, total messages,

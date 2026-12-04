@@ -699,6 +699,29 @@ export function exportTracks(since, limit = 200000) {
   ).all(since, limit);
 }
 
+// Records (highest/fastest/closest/farthest) + weekday/hour activity trends over
+// the window. Distances make this location-revealing, so it's served auth-only.
+export function recordsSummary(days = 30) {
+  const since = Date.now() - days * 86400000;
+  const cols = 'hex, callsign, registration, type, airline';
+  const one = (order, where) => db
+    .prepare(`SELECT ${cols}, ${where.col} AS val FROM sightings WHERE first_seen >= ? AND ${where.col} IS NOT NULL ${where.extra || ''} ORDER BY ${where.col} ${order} LIMIT 1`)
+    .get(since);
+  const highest = one('DESC', { col: 'max_alt' });
+  const fastest = one('DESC', { col: 'max_speed' });
+  const closest = one('ASC', { col: 'min_dist_km', extra: 'AND min_dist_km > 0' });
+  const farthest = one('DESC', { col: 'min_dist_km' });
+  const byWeekday = Array(7).fill(0);
+  for (const r of db.prepare("SELECT CAST(strftime('%w', first_seen/1000, 'unixepoch', 'localtime') AS INT) AS w, COUNT(*) AS c FROM sightings WHERE first_seen >= ? GROUP BY w").all(since)) {
+    if (r.w >= 0 && r.w < 7) byWeekday[r.w] = r.c;
+  }
+  const byHour = Array(24).fill(0);
+  for (const r of db.prepare("SELECT CAST(strftime('%H', first_seen/1000, 'unixepoch', 'localtime') AS INT) AS h, COUNT(*) AS c FROM sightings WHERE first_seen >= ? GROUP BY h").all(since)) {
+    if (r.h >= 0 && r.h < 24) byHour[r.h] = r.c;
+  }
+  return { highest, fastest, closest, farthest, byWeekday, byHour };
+}
+
 // Density heatmap: bin recorded positions (since `sinceMs`) onto a `grid`-degree
 // grid and count how many position reports fell in each cell. Returns the busiest
 // cells (capped) as [latCenter, lonCenter, count] plus the peak count and the

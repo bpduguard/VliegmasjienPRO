@@ -2476,6 +2476,35 @@ async function loadStats() {
   const fs = s.firstSeen || {};
   fsList('#fs-operators', fs.newOperators || [], 'name');
   fsList('#fs-types', fs.newTypes || [], 'type');
+
+  // Records & activity trends (auth-only — distance records are location data).
+  if (isAuthed()) {
+    try {
+      const r = await (await fetch(`/api/stats/records?days=${encodeURIComponent(days)}`)).json();
+      renderRecords(r);
+      const WD = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+      hbar('#chart-weekday', (r.byWeekday || []).map((c, i) => [WD[i], c]));
+      hbar('#chart-hour', (r.byHour || []).map((c, i) => [String(i).padStart(2, '0') + 'h', c]));
+    } catch { /* records are best-effort */ }
+  }
+}
+
+function renderRecords(r) {
+  const box = $('#chart-records');
+  if (!box) return;
+  const who = (x) => (x ? esc(x.callsign || x.registration || x.hex.toUpperCase()) + (x.type ? ` · ${esc(x.type)}` : '') : '—');
+  const km = (v) => (v != null ? v.toFixed(1) + ' km' : '—');
+  const items = [
+    ['⛰️ Highest', r.highest, (v) => fmt.alt(v)],
+    ['⚡ Fastest', r.fastest, (v) => fmt.spd(v)],
+    ['🎯 Closest', r.closest, km],
+    ['📡 Farthest', r.farthest, km]
+  ];
+  box.innerHTML = items.map(([label, rec, fmtv]) =>
+    `<div class="record"><div class="rec-k">${label}</div>` +
+    `<div class="rec-v">${rec ? esc(fmtv(rec.val)) : '—'}</div>` +
+    `<div class="rec-ac">${who(rec)}</div></div>`
+  ).join('');
 }
 
 // A dated list of "first seen this period" entries (operators or types).

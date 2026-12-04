@@ -74,7 +74,7 @@ container.
   **Military** is detected even without readsb `dbFlags` — from military ICAO address blocks, air-force
   callsign prefixes (GAF, BAF, RCH, CTM, NATO…) and military-only type designators
 - 📈 **Statistics** with a configurable retention period: aircraft per day, top types, top airlines,
-  categories, and **top destination / departure airports** — and a per-aircraft **sighting history**
+  categories, **records** (highest/fastest/closest/farthest) and **busiest weekday/hour** trends, and **top destination / departure airports** — and a per-aircraft **sighting history**
   ("seen before") when you click a plane. Click any date in that history to **replay the recorded
   flight path** for that session on the map (back as far as the replay-retention window). Trails —
   live and historical — are **coloured by altitude** with a legend, and a historical track has a
