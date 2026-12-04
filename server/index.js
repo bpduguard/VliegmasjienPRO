@@ -20,6 +20,7 @@ import { webcamsInBounds, normalizeEmbed, isEmbeddableHost } from './webcams.js'
 import { createBackup, restoreBackup, readManifest } from './backup.js';
 import { startAutoBackup, autoBackupStatus } from './autobackup.js';
 import { startMqtt, applyMqttConfig, mqttStatus } from './mqtt.js';
+import { startFeedMonitor } from './feedmonitor.js';
 import { icaoToCountry } from './country.js';
 import { rangeOutline, clearRange } from './range.js';
 import { getTles, startPassNotifier } from './space.js';
@@ -1138,4 +1139,5 @@ app.listen(PORT, () => {
   startWeatherNotifier();
   startAutoBackup();
   startMqtt();
+  startFeedMonitor();
 });

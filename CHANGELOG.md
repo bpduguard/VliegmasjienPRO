@@ -2,6 +2,15 @@
 
 The app version is shown in **Settings** and reported by `GET /api/status`.
 
+## 1.41.0
+- **"Receiver offline" self-monitoring.** The app now notices when the ADS-B feed stops delivering data
+  and sends an alert (through all your configured channels, respecting quiet hours), plus a follow-up when
+  it recovers. On by default with a configurable grace period (Settings → Notifications, default 3 min).
+  It's deliberately decoupled from the poll loop (it only *reads* the feed status on a timer, so it can't
+  affect polling) and never false-alarms: it only alerts on a transition away from a state it has already
+  seen working, so a fresh install or an unconfigured source stays silent. The transition logic is pure
+  and unit-tested.
+
 ## 1.40.0
 - **MQTT notification channel.** Publishes each alert's JSON to a broker topic (Settings → Notifications),
   so Home Assistant (MQTT sensor), Node-RED, etc. can consume it — the pub/sub counterpart to the generic

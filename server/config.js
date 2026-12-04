@@ -53,6 +53,11 @@ const DEFAULTS = {
   notifyQuietHours: { enabled: false, start: '23:00', end: '07:00' },
   // Speak alerts aloud via the browser's text-to-speech (client-side; respects quiet hours).
   speakAlerts: false,
+  // Self-monitoring: notify when the ADS-B feed stops (and when it recovers).
+  // Only fires once the feed has been seen working, so it never false-alarms on a
+  // fresh install or an unconfigured source.
+  notifyFeedDown: true,
+  feedDownMinutes: 3,
   // Cooldown so a plane circling a zone boundary doesn't spam (minutes).
   notifyCooldownMin: 15,
   // Zones: { id, name, lat, lon, radiusKm, notify: true, color }

@@ -57,7 +57,8 @@ container.
   "loud") so you don't get spammed. Each alert is detailed: type/operator, registration,
   squawk, altitude (with climb/descent), speed, **heading + compass**, route when known, distance, the
   aircraft's **estimated location** (nearest village/town/city, e.g. *📍 near Aarschot, Belgium*,
-  reverse-geocoded via OpenStreetMap Nominatim — free, no key), its **coordinates** and a **map link**
+  reverse-geocoded via OpenStreetMap Nominatim — free, no key), its **coordinates** and a **map link**.
+  **Self-monitoring** can also alert you when the **receiver feed goes offline** (and when it recovers)
 - 🛰 **Spotted** tab: a log of plane-alert-db aircraft your receiver has actually seen (operator, type,
   category, tags, route, how often/when, closest approach) — filterable by today / past week / past month,
   sortable, and paginated (choose page size + step through pages)

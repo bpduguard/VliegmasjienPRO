@@ -3123,6 +3123,8 @@ async function loadSettings() {
   $('#s-notify-emerg').checked = c.notifyEmergency;
   $('#s-notify-passes').checked = c.notifySatellitePasses;
   $('#s-notify-weather').checked = c.notifyExtremeWeather;
+  $('#s-feed-down').checked = c.notifyFeedDown !== false;
+  $('#s-feed-min').value = c.feedDownMinutes || 3;
   const det = c.detections || {};
   $('#s-det-enabled').checked = det.enabled !== false;
   $('#s-det-squawk').checked = det.squawk !== false;
@@ -3320,6 +3322,8 @@ $('#s-save').addEventListener('click', async () => {
     notifyEmergency: $('#s-notify-emerg').checked,
     notifySatellitePasses: $('#s-notify-passes').checked,
     notifyExtremeWeather: $('#s-notify-weather').checked,
+    notifyFeedDown: $('#s-feed-down').checked,
+    feedDownMinutes: Math.max(1, parseInt($('#s-feed-min').value, 10) || 3),
     detections: {
       enabled: $('#s-det-enabled').checked,
       squawk: $('#s-det-squawk').checked,
