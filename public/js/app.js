@@ -2029,7 +2029,7 @@ function renderAircraft() {
       if (selTrailHex !== ac.hex) { clearSelTrail(); selTrailHex = ac.hex; }
       mergeSelTrail(ac.trail);
       drawSelTrail();
-      if (state.follow) map.panTo([ac.lat, ac.lon], { animate: true });
+      if (state.follow) map.panTo(centerShowing([ac.lat, ac.lon]), { animate: true });
       updateDetailLive(ac);
     }
   }
@@ -2085,7 +2085,7 @@ function autoSelect(hex, ac) {
   state.follow = true;
   $('#detail').classList.remove('hidden');
   $('#d-follow').classList.add('active');
-  if (ac.lat != null) map.setView([ac.lat, ac.lon], Math.max(map.getZoom(), 9));
+  if (ac.lat != null) { const z = Math.max(map.getZoom(), 9); map.setView(centerShowing([ac.lat, ac.lon], z), z); }
   try { updateDetailLive(ac); } catch (e) { console.warn('detail render error', e); }
   loadDetailExtras(hex);
   loadNote(hex);
@@ -2360,6 +2360,45 @@ $('#airline-filter').addEventListener('input', (e) => {
 });
 
 // ----------------------------------------------------------------- detail panel
+// ---- keep the selected plane out from under the detail panel.
+// The part of the map that is actually visible, in map-container pixels: minus the
+// detail panel (a bottom sheet on phones / narrow screens, a right-hand column on
+// desktop), the aircraft list on the left and the filter toolbar over the top. The bottom sheet grows to its
+// max-height once the photo / route load, so plan for that height up front.
+function visibleMapBox() {
+  const box = map.getContainer().getBoundingClientRect();
+  const v = { top: 0, left: 0, right: box.width, bottom: box.height };
+  const fb = $('#filterbar')?.getBoundingClientRect();
+  if (fb && fb.height && fb.bottom > box.top && fb.top < box.top + box.height / 2) v.top = fb.bottom - box.top;
+  const list = $('#ac-list-panel')?.getBoundingClientRect(); // desktop aircraft list (left)
+  if (list && list.width && list.right - box.left < box.width * 0.5) v.left = list.right - box.left;
+  const det = $('#detail');
+  if (!det.classList.contains('hidden')) {
+    const d = det.getBoundingClientRect();
+    if (d.top - box.top > box.height * 0.3) { // bottom sheet
+      let h = d.height;
+      const mh = getComputedStyle(det).maxHeight;
+      if (mh.endsWith('%') && det.offsetParent) h = Math.max(h, (parseFloat(mh) / 100) * det.offsetParent.clientHeight);
+      else if (mh.endsWith('px')) h = Math.max(h, parseFloat(mh));
+      v.bottom = Math.min(v.bottom, d.bottom - box.top - h);
+    } else if (d.left - box.left > box.width * 0.3) { // right-hand panel
+      v.right = Math.min(v.right, d.left - box.left);
+    }
+  }
+  if (v.bottom - v.top < 80) v.top = 0; // tiny screen: don't over-constrain
+  return v;
+}
+// Map centre that puts `ll` in the middle of the visible part at zoom `z`.
+function centerShowing(ll, z = map.getZoom()) {
+  const v = visibleMapBox(), size = map.getSize();
+  const off = L.point((v.left + v.right) / 2 - size.x / 2, (v.top + v.bottom) / 2 - size.y / 2);
+  return map.unproject(map.project(L.latLng(ll), z).subtract(off), z);
+}
+function inVisibleMap(ll, margin = 24) {
+  const p = map.latLngToContainerPoint(L.latLng(ll)), v = visibleMapBox();
+  return p.x >= v.left + margin && p.x <= v.right - margin && p.y >= v.top + margin && p.y <= v.bottom - margin;
+}
+
 async function selectAircraft(hex, pan = false) {
   // A manual pick takes over from auto-follow.
   if (state.autoFollow) { state.autoFollow = false; $('#autofollow-btn').classList.remove('active'); }
@@ -2369,7 +2408,10 @@ async function selectAircraft(hex, pan = false) {
   $('#d-follow').classList.remove('active');
   $('#detail').classList.remove('hidden');
   const ac = state.aircraft.get(hex);
-  if (ac && pan && ac.lat != null) map.panTo([ac.lat, ac.lon]);
+  // Centre it in the part of the map the panel leaves free: always when jumping to
+  // it from elsewhere (list, Arrivals, a toast…), and for a tap on the map only if
+  // the panel that just opened covers it.
+  if (ac && ac.lat != null && (pan || !inVisibleMap([ac.lat, ac.lon]))) map.panTo(centerShowing([ac.lat, ac.lon]));
   renderAircraft();
   // Guard the live panel so a render glitch can never block the route / photo /
   // "seen before" fetches that follow.
@@ -2607,7 +2649,7 @@ $('#d-follow').addEventListener('click', () => {
   state.follow = !state.follow;
   $('#d-follow').classList.toggle('active', state.follow);
   const ac = state.aircraft.get(state.selected);
-  if (state.follow && ac?.lat != null) map.setView([ac.lat, ac.lon], Math.max(map.getZoom(), 9));
+  if (state.follow && ac?.lat != null) { const z = Math.max(map.getZoom(), 9); map.setView(centerShowing([ac.lat, ac.lon], z), z); }
 });
 $('#d-watch-add').addEventListener('click', async () => {
   const ac = state.aircraft.get(state.selected);
