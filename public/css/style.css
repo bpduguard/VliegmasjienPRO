@@ -161,6 +161,9 @@ button.danger:hover { background: rgba(239,68,68,0.12); border-color: var(--dang
 .menu-item { display: flex; align-items: center; gap: 8px; padding: 7px 8px; border-radius: 7px; cursor: pointer; white-space: nowrap; color: var(--text); }
 .menu-item:hover { background: rgba(255,255,255,0.06); }
 .menu-item input { accent-color: var(--accent); }
+/* layer labels start with an emoji/symbol of varying width: give it a fixed-width
+   column (wrapped by wrapMenuIcons in app.js) so all the text lines up */
+.menu-ico { display: inline-block; width: 1.4em; text-align: center; flex: none; }
 .menu-sub { padding: 2px 8px 8px 28px; display: flex; flex-direction: column; gap: 6px; font-size: 0.85rem; }
 .menu-sub.hidden { display: none; }
 .menu-sub select { font-size: 0.85rem; }

@@ -13,7 +13,7 @@ const state = {
   filter: 'all',
   airlineQuery: '',
   showLabels: true,
-  showAllTrails: (() => { try { return localStorage.getItem('vmp-trails') === '1'; } catch { return false; } })(),
+  showAllTrails: false,
   zones: [],
   config: null,
   weatherOn: false,
@@ -267,6 +267,28 @@ function applyLang(lang) {
     el.title = v != null ? v : orig;
   }
   try { document.documentElement.lang = lang; } catch { /* ignore */ }
+  wrapMenuIcons();
+}
+// Layers menu labels start with an emoji/symbol, and those differ in width, so the
+// text after them started at a different spot on every row. Move the symbol into
+// its own fixed-width .menu-ico column next to the label. Runs after every
+// language switch, since applyLang rewrites the label text (symbol included).
+function wrapMenuIcons() {
+  const seg = typeof Intl.Segmenter === 'function' ? new Intl.Segmenter() : null;
+  for (const label of document.querySelectorAll('#layers-menu .menu-item > span[data-i18n]')) {
+    const text = label.textContent;
+    const first = seg ? seg.segment(text)[Symbol.iterator]().next().value?.segment : [...text][0];
+    if (!first || /^[\p{L}\p{N}]/u.test(first)) continue; // already split, or no symbol
+    let ico = label.previousElementSibling;
+    if (!ico || !ico.classList.contains('menu-ico')) {
+      ico = document.createElement('span');
+      ico.className = 'menu-ico';
+      ico.setAttribute('aria-hidden', 'true');
+      label.before(ico);
+    }
+    ico.textContent = first;
+    label.textContent = text.slice(first.length).trimStart();
+  }
 }
 function currentLang() { try { return localStorage.getItem('vmp-lang') === 'nl' ? 'nl' : 'en'; } catch { return 'en'; } }
 applyLang(currentLang());
@@ -521,17 +543,58 @@ $('#labels-toggle').addEventListener('change', (e) => {
   state.showLabels = e.target.checked;
   renderAircraft();
 });
-$('#trails-toggle').checked = state.showAllTrails;
-// remembered as on: show the altitude scale + layer highlight once everything below is defined
-if (state.showAllTrails) setTimeout(() => { refreshTrackHud(); refreshLayersBtn(); });
 $('#trails-toggle').addEventListener('change', (e) => {
   state.showAllTrails = e.target.checked;
-  try { localStorage.setItem('vmp-trails', state.showAllTrails ? '1' : '0'); } catch { /* storage blocked */ }
   if (!state.showAllTrails) clearAllTrails();
   renderAircraft();
   refreshTrackHud();
   refreshLayersBtn();
 });
+
+// ---- remember the Layers menu between visits (one JSON object in localStorage).
+// Measure distance is left out on purpose: it's a one-off tool, not a view setting.
+// Sub-options come before their layer so the layer is drawn with them applied.
+const LAYER_PREFS_KEY = 'vmp-layers';
+const LAYER_PREF_IDS = [
+  'weather-toggle', 'freq-toggle', 'rings-toggle', 'range-toggle', 'arrivals-toggle',
+  'webcam-airports-only', 'webcam-toggle', 'airspace-toggle', 'metar-toggle', 'tz-toggle',
+  'terminator-toggle', 'space-toggle', 'hm-range', 'heatmap-toggle', 'labels-toggle', 'trails-toggle'
+];
+function readLayerPrefs() {
+  try { return JSON.parse(localStorage.getItem(LAYER_PREFS_KEY)) || {}; } catch { return {}; }
+}
+// Location-revealing layers only exist for a logged-in user: don't restore them in
+// the public view, and don't let the public view overwrite what was saved for them.
+const layerPrefUsable = (el) => !el.closest('.auth-only') || isAuthed();
+function saveLayerPrefs() {
+  const prefs = readLayerPrefs();
+  for (const id of LAYER_PREF_IDS) {
+    const el = document.getElementById(id);
+    if (el && layerPrefUsable(el)) prefs[id] = el.type === 'checkbox' ? el.checked : el.value;
+  }
+  try { localStorage.setItem(LAYER_PREFS_KEY, JSON.stringify(prefs)); } catch { /* storage blocked */ }
+}
+let layerPrefsRestoring = false;
+// Re-apply saved choices by setting each control and firing its normal change
+// handler. Distance rings wait until the receiver location is known (they need it).
+function restoreLayerPrefs(ids = LAYER_PREF_IDS) {
+  const prefs = readLayerPrefs();
+  layerPrefsRestoring = true;
+  try {
+    for (const id of ids) {
+      const el = document.getElementById(id);
+      if (!el || !(id in prefs) || !layerPrefUsable(el)) continue;
+      if (id === 'rings-toggle' && prefs[id] && state.receiver?.lat == null) continue;
+      const cur = el.type === 'checkbox' ? el.checked : el.value;
+      if (cur === prefs[id]) continue;
+      if (el.type === 'checkbox') el.checked = !!prefs[id]; else el.value = prefs[id];
+      el.dispatchEvent(new Event('change', { bubbles: true }));
+    }
+  } finally { layerPrefsRestoring = false; }
+}
+// Bubbles up after each control's own handler, so a layer that switched itself
+// back off (e.g. no frequency data yet) is saved as off.
+$('#layers-menu').addEventListener('change', () => { if (!layerPrefsRestoring) saveLayerPrefs(); });
 
 // layers dropdown (Weather / Frequencies / Labels)
 function refreshLayersBtn() {
@@ -2604,6 +2667,7 @@ function connectStream() {
         radius: 6, color: '#38bdf8', fillOpacity: 0.9
       }).bindTooltip('Receiver').addTo(map);
       if (state.ringsOn) drawRings(); // receiver now known
+      else restoreLayerPrefs(['rings-toggle']); // saved as on: needed the receiver first
       loadWeather(); // location available -> fetch local weather
     } else if (!centeredOnce && !isAuthed()) {
       // public: no receiver location — fit the view to the aircraft instead
@@ -4214,6 +4278,7 @@ function renderSkyObjects(d) {
     applyBasemapKey();
   } catch { /* server starting */ }
   if (isAuthed()) loadZones();
+  restoreLayerPrefs();
   connectStream();
   if (isAuthed()) {
     loadWeather();
