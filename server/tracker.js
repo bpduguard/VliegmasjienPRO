@@ -254,6 +254,10 @@ async function pollOnce() {
     ac.squawk = raw.squawk ?? ac.squawk;
     ac.lat = raw.lat ?? ac.lat;
     ac.lon = raw.lon ?? ac.lon;
+    // When the receiver actually heard this position: readsb/dump1090 report its age
+    // as seen_pos, which can be tens of seconds with weak reception. Using the poll
+    // time instead makes a stale fix followed by a fresh one look like a teleport.
+    if (raw.lat != null && raw.lon != null) ac.posTs = now - Math.max(0, raw.seen_pos ?? 0) * 1000;
     ac.alt_baro = raw.alt_baro === 'ground' ? 0 : raw.alt_baro ?? ac.alt_baro;
     // Only recompute when the message actually carries altitude — otherwise carry
     // the previous state forward (like every other field), so a message that omits
