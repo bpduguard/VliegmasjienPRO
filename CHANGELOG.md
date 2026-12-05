@@ -22,6 +22,9 @@ The app version is shown in **Settings** and reported by `GET /api/status`.
   panel, like ✕; tapping another plane still switches to it.
 - **Legend button tucked into the bottom-left corner in the phone view.** It shows as an icon-only ❔
   next to the altitude colour bar, on the same row, instead of taking up a row of its own underneath.
+- **The selected plane stays visible next to the detail panel.** Jumping to a plane (from Arrivals, the
+  list, a notification, Follow) centres it in the part of the map the panel leaves free instead of under
+  the panel; tapping a plane the panel would cover moves the map just enough to show it.
 
 ## 1.55.0
 - **Request timing to catch speed regressions (`/metrics`).** The app now records how long each request
