@@ -2,6 +2,7 @@
   "name": "VliegmasjienPRO Flight Tracker",
   "short_name": "VliegmasjienPRO",
   "description": "Self-hosted ADS-B flight tracker — live map, zones, notifications, statistics and more.",
+  "id": "./",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
