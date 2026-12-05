@@ -2539,8 +2539,13 @@ $('#d-watch-add').addEventListener('click', async () => {
 });
 
 // ----------------------------------------------------------------- SSE live feed
-function connectStream() {
-  const es = new EventSource('/api/stream');
+// The live stream. 'live' = aircraft updates + alerts; 'alerts' = alerts only, used
+// while the tab is in the background (see the visibilitychange handler below).
+let stream = null, streamMode = null;
+function connectStream(mode = 'live') {
+  if (stream) { stream.onerror = null; stream.close(); }
+  streamMode = mode;
+  const es = stream = new EventSource(mode === 'alerts' ? '/api/stream?aircraft=0' : '/api/stream');
   es.addEventListener('aircraft', (e) => {
     const snap = JSON.parse(e.data);
     // After the first (full) snapshot the server only sends each plane's new trail
@@ -2590,9 +2595,31 @@ function connectStream() {
   es.onerror = () => {
     es.onerror = null; // fires repeatedly during an outage — only schedule one reconnect
     $('#conn-status').classList.remove('ok');
-    setTimeout(() => { es.close(); connectStream(); }, 5000);
+    setTimeout(() => { es.close(); if (stream === es) connectStream(streamMode); }, 5000);
   };
 }
+
+// Don't keep downloading aircraft updates for a tab nobody is looking at (data and
+// battery): after a short grace period in the background (so a quick app switch
+// doesn't reconnect), drop to an alerts-only stream, which keeps toasts, browser
+// notifications and spoken alerts working. Public visitors get no alerts, so they
+// disconnect entirely. Back in view, reconnect; that starts with a full snapshot,
+// so planes and trails are complete again at once.
+const HIDDEN_PAUSE_MS = 15000;
+let hiddenTimer = null;
+function onStreamVisibility() {
+  clearTimeout(hiddenTimer);
+  if (!document.hidden) {
+    if (streamMode !== 'live') connectStream('live');
+    return;
+  }
+  hiddenTimer = setTimeout(() => {
+    if (!document.hidden || streamMode !== 'live') return;
+    if (isAuthed()) connectStream('alerts');
+    else { if (stream) { stream.onerror = null; stream.close(); } stream = null; streamMode = null; }
+  }, HIDDEN_PAUSE_MS);
+}
+document.addEventListener('visibilitychange', onStreamVisibility);
 
 // ----------------------------------------------------------------- toasts
 // Speak an alert's title aloud via the browser's speech synthesis (opt-in,
@@ -4182,6 +4209,7 @@ function renderSkyObjects(d) {
   } catch { /* server starting */ }
   if (isAuthed()) loadZones();
   connectStream();
+  onStreamVisibility(); // opened in a background tab: start the pause timer
   if (isAuthed()) {
     loadWeather();
     setInterval(loadWeather, 600000); // refresh every 10 min
