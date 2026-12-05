@@ -558,7 +558,7 @@ const LAYER_PREFS_KEY = 'vmp-layers';
 const LAYER_PREF_IDS = [
   'weather-toggle', 'freq-toggle', 'rings-toggle', 'range-toggle', 'arrivals-toggle',
   'webcam-airports-only', 'webcam-toggle', 'airspace-toggle', 'metar-toggle', 'tz-toggle',
-  'terminator-toggle', 'space-toggle', 'hm-range', 'heatmap-toggle', 'labels-toggle', 'trails-toggle'
+  'terminator-toggle', 'space-toggle', 'hm-range', 'hm-opacity', 'heatmap-toggle', 'labels-toggle', 'trails-toggle'
 ];
 function readLayerPrefs() {
   try { return JSON.parse(localStorage.getItem(LAYER_PREFS_KEY)) || {}; } catch { return {}; }
@@ -605,10 +605,29 @@ function refreshLayersBtn() {
     || $('#terminator-toggle').checked || $('#measure-toggle').checked || $('#trails-toggle').checked;
   $('#layers-btn').classList.toggle('has-active', anyOn);
 }
+// Heatmap opacity (a CSS variable on the map, so it also applies to a heatmap drawn later)
+function applyHeatOpacity() {
+  const v = Math.min(100, Math.max(10, parseInt($('#hm-opacity').value, 10) || 100));
+  map.getContainer().style.setProperty('--hm-opacity', String(v / 100));
+  $('#hm-opacity-val').textContent = `${v}%`;
+}
+$('#hm-opacity').addEventListener('input', applyHeatOpacity);
+$('#hm-opacity').addEventListener('change', applyHeatOpacity); // also fired when restoring the saved value
+
+// The menu is taller than a phone screen (or a short window) once sub-options are
+// open: cap it above the bottom-of-map controls and let it scroll.
+function fitLayersMenu() {
+  const menu = $('#layers-menu');
+  if (menu.classList.contains('hidden')) return;
+  const top = menu.getBoundingClientRect().top;
+  menu.style.maxHeight = `${Math.max(160, window.innerHeight - top - 96)}px`;
+}
 $('#layers-btn').addEventListener('click', (e) => {
   e.stopPropagation();
   $('#layers-menu').classList.toggle('hidden');
+  fitLayersMenu();
 });
+window.addEventListener('resize', fitLayersMenu);
 // close the menu when clicking elsewhere
 document.addEventListener('click', (e) => {
   if (!e.target.closest('.menu')) $$('.menu-pop').forEach((m) => m.classList.add('hidden'));
