@@ -550,6 +550,10 @@ button.danger:hover { background: rgba(239,68,68,0.12); border-color: var(--dang
 
 /* plane markers */
 .plane-icon { transition: transform 0.5s linear; }
+/* Leaflet places markers with `transform` too, so while zooming (wheel, pinch,
+   flyTo) the glide above would make planes lag behind the map and float back
+   afterwards. Switch it off for the duration of a zoom. */
+.map-zooming .plane-icon { transition: none; }
 .plane-icon svg { display: block; filter: drop-shadow(0 1px 2px rgba(0,0,0,.7)); }
 .plane-label {
   background: rgba(10, 16, 30, 0.82);

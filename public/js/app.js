@@ -481,6 +481,10 @@ const lightTiles = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',
   maxZoom: 19
 });
 const map = L.map('map', { center: [52.3, 4.9], zoom: 8, layers: [darkTiles], zoomControl: false });
+// Keep plane markers glued to the map while zooming (see .map-zooming in style.css).
+// The class comes off a frame after zoomend so the final re-position isn't animated.
+map.on('zoomstart', () => map.getContainer().classList.add('map-zooming'));
+map.on('zoomend', () => requestAnimationFrame(() => requestAnimationFrame(() => map.getContainer().classList.remove('map-zooming'))));
 L.control.zoom({ position: 'bottomright' }).addTo(map);
 L.control.layers({ Dark: darkTiles, Light: lightTiles }, {}, { position: 'bottomright' }).addTo(map);
 
