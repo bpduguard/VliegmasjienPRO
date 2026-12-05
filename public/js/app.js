@@ -120,6 +120,7 @@ function applyPhoneMode(on) {
     btn.setAttribute('aria-pressed', on ? 'true' : 'false');
     btn.title = 'Phone-friendly view: ' + (on ? 'on' : 'off') + (phoneOverride() === null ? ' (automatic)' : ' (manual, press to go back to automatic)');
   }
+  refreshFilterbar(); // the toolbar's default collapsed state follows phone mode
   try { if (map) setTimeout(() => map.invalidateSize(), 60); } catch { /* map not created yet */ }
 }
 function refreshPhoneMode() {
@@ -141,24 +142,35 @@ function refreshPhoneMode() {
 
 // ----------------------------------------------------------------- collapsible map toolbar
 // The ▴/▾ button folds the overlay bar down to just the aircraft-type filters,
-// leaving more room for the map (mostly useful on phones). Remembered per browser.
-(function initFilterbarCollapse() {
+// leaving more room for the map. By default it follows the phone-friendly view
+// (collapsed on phones, expanded otherwise); pressing the button stores a manual
+// override, and pressing it back to what the default would pick clears it again.
+function filterbarOverride() {
+  try { const v = localStorage.getItem('vmp-filterbar'); return v === '1' ? true : v === '0' ? false : null; }
+  catch { return null; } // storage blocked
+}
+function applyFilterbarCollapsed(collapsed) {
   const bar = $('#filterbar'), btn = $('#filterbar-collapse');
   if (!bar || !btn) return;
-  const apply = (collapsed) => {
-    bar.classList.toggle('collapsed', collapsed);
-    btn.textContent = collapsed ? '▾' : '▴';
-    btn.title = collapsed ? 'Show search & map tools' : 'Hide search & map tools';
-    btn.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
-    if (collapsed) for (const m of bar.querySelectorAll('.menu-pop')) m.classList.add('hidden');
-  };
-  let collapsed = false;
-  try { collapsed = localStorage.getItem('vmp-filterbar-collapsed') === '1'; } catch { /* storage blocked */ }
-  apply(collapsed);
-  btn.addEventListener('click', () => {
-    const next = !bar.classList.contains('collapsed');
-    apply(next);
-    try { localStorage.setItem('vmp-filterbar-collapsed', next ? '1' : '0'); } catch { /* storage blocked */ }
+  bar.classList.toggle('collapsed', collapsed);
+  btn.textContent = collapsed ? '▾' : '▴';
+  btn.title = collapsed ? 'Show search & map tools' : 'Hide search & map tools';
+  btn.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
+  if (collapsed) for (const m of bar.querySelectorAll('.menu-pop')) m.classList.add('hidden');
+}
+function refreshFilterbar() {
+  const o = filterbarOverride();
+  applyFilterbarCollapsed(o === null ? document.body.classList.contains('phone-mode') : o);
+}
+(function initFilterbarCollapse() {
+  refreshFilterbar();
+  $('#filterbar-collapse')?.addEventListener('click', () => {
+    const next = !$('#filterbar').classList.contains('collapsed');
+    try {
+      if (next === document.body.classList.contains('phone-mode')) localStorage.removeItem('vmp-filterbar'); // back to default
+      else localStorage.setItem('vmp-filterbar', next ? '1' : '0');
+    } catch { /* storage blocked */ }
+    applyFilterbarCollapsed(next);
   });
 })();
 
