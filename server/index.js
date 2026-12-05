@@ -114,6 +114,7 @@ function stripAircraftLocation(a) {
 function publicSnapshot(s) {
   return {
     ts: s.ts,
+    ...(s.delta ? { delta: true, trailMax: s.trailMax } : {}),
     status: s.status,
     receiver: { lat: null, lon: null },
     aircraft: (s.aircraft || []).map(stripAircraftLocation)
@@ -134,6 +135,7 @@ function broadcast(event, data) {
   let full, pub;
   for (const c of sseClients) {
     if (event === 'aircraft') {
+      if (c.alertsOnly) continue;
       if (c.authed) { full ??= sseFrame('aircraft', data); sseWrite(c, full); }
       else { pub ??= sseFrame('aircraft', publicSnapshot(data)); sseWrite(c, pub); }
     } else if (c.authed) {
@@ -143,7 +145,8 @@ function broadcast(event, data) {
   }
 }
 setBroadcast(broadcast);
-setTrackerBroadcast(broadcast, () => sseClients.size > 0);
+// Only build aircraft snapshots while some client actually wants them.
+setTrackerBroadcast(broadcast, () => { for (const c of sseClients) if (!c.alertsOnly) return true; return false; });
 
 app.get('/api/stream', (req, res) => {
   res.writeHead(200, {
@@ -153,9 +156,14 @@ app.get('/api/stream', (req, res) => {
     'x-accel-buffering': 'no'
   });
   const isAuth = authed(req);
-  const snap = snapshot();
-  res.write(sseFrame('aircraft', isAuth ? snap : publicSnapshot(snap)));
-  const client = { res, authed: isAuth };
+  // ?aircraft=0: a background tab that only wants alerts (no live aircraft feed).
+  const alertsOnly = req.query.aircraft === '0';
+  if (alertsOnly) res.write(': alerts only\n\n');
+  else {
+    const snap = snapshot();
+    res.write(sseFrame('aircraft', isAuth ? snap : publicSnapshot(snap)));
+  }
+  const client = { res, authed: isAuth, alertsOnly };
   sseClients.add(client);
   const ping = setInterval(() => sseWrite(client, ': ping\n\n'), 25000);
   const cleanup = () => { clearInterval(ping); sseClients.delete(client); };
