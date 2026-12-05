@@ -6,8 +6,15 @@
   <meta name="theme-color" content="#0c1428" />
   <title>VliegmasjienPRO ✈ Flight Tracker</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>✈️</text></svg>" />
-  <link rel="manifest" href="manifest.webmanifest" />
+  <!-- use-credentials: browsers fetch the manifest WITHOUT cookies by default, so behind an
+       SSO/auth proxy (AUTH_MODE=proxy, Authelia, …) it gets redirected to the login page and
+       the app is not installable. Harmless when there is no proxy. -->
+  <link rel="manifest" href="manifest.webmanifest" crossorigin="use-credentials" />
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="VliegmasjienPRO" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black" />
   <link rel="stylesheet" href="vendor/leaflet/leaflet.css" />
   <link rel="stylesheet" href="vendor/flag-icons/css/flag-icons.min.css" />
   <link rel="stylesheet" href="css/style.css" />
