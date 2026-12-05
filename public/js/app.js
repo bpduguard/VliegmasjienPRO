@@ -2596,6 +2596,13 @@ $('#d-close').addEventListener('click', () => {
   $('#detail').classList.add('hidden');
   renderAircraft();
 });
+// Tapping/clicking empty map closes the details too. Leaflet doesn't pass marker
+// clicks on to the map, so tapping another plane still just switches selection;
+// left alone while measuring, where map clicks place points.
+map.on('click', () => {
+  if (state.measureOn || $('#detail').classList.contains('hidden')) return;
+  $('#d-close').click();
+});
 $('#d-follow').addEventListener('click', () => {
   state.follow = !state.follow;
   $('#d-follow').classList.toggle('active', state.follow);
