@@ -474,12 +474,16 @@ button.danger:hover { background: rgba(239,68,68,0.12); border-color: var(--dang
 
 /* legend */
 #legend { position: absolute; left: 50%; transform: translateX(-50%); bottom: 12px; z-index: 1000; text-align: center; }
-#legend-body { text-align: left; }
+/* while open, float above the altitude HUD (but the closed button stays under the detail sheet) */
+#legend.open { z-index: 1200; }
 #legend-toggle { background: var(--panel); border: 1px solid var(--border); backdrop-filter: blur(8px); }
+/* a popover that opens upwards from the button, so the button itself never moves */
 #legend-body {
-  margin-top: 6px; background: var(--panel); border: 1px solid var(--border);
+  position: absolute; left: 50%; bottom: calc(100% + 6px); transform: translateX(-50%);
+  width: max-content; max-width: calc(100vw - 24px); max-height: 70vh; overflow-y: auto;
+  text-align: left; background: var(--panel); border: 1px solid var(--border);
   border-radius: 10px; padding: 10px 12px; backdrop-filter: blur(8px);
-  font-size: 0.8rem; color: var(--text);
+  box-shadow: 0 8px 30px rgba(0,0,0,.5); font-size: 0.8rem; color: var(--text);
 }
 #legend-body.hidden { display: none; }
 #legend-body hr { border: none; border-top: 1px solid var(--border); margin: 7px 0; }

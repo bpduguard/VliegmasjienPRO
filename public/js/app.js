@@ -594,9 +594,16 @@ document.addEventListener('click', (e) => {
 ['#weather-toggle', '#freq-toggle'].forEach((sel) => $(sel).addEventListener('change', refreshLayersBtn));
 
 // legend
+function setLegendOpen(open) {
+  $('#legend-body').classList.toggle('hidden', !open);
+  $('#legend').classList.toggle('open', open);
+}
+// close on a tap/click anywhere outside the legend, or on Escape
+document.addEventListener('click', (e) => { if (!e.target.closest('#legend')) setLegendOpen(false); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') setLegendOpen(false); });
 $('#legend-toggle').addEventListener('click', () => {
   const body = $('#legend-body');
-  body.classList.toggle('hidden');
+  setLegendOpen(body.classList.contains('hidden'));
   if (!body.dataset.filled) {
     $$('#legend-body .leg-ico').forEach((el) => {
       const kind = el.dataset.kind;
@@ -1908,7 +1915,25 @@ function refreshTrackHud() {
   $('#hud-lo').textContent = 'grd';
   hud.classList.toggle('has-scrub', hasHist);
   hud.classList.remove('hidden');
+  placeTrackHud();
 }
+// On narrow screens the detail panel is a bottom sheet sitting right where the
+// HUD lives (and the HUD is stacked above it). Lift the HUD to just above the
+// sheet instead of drawing it over the aircraft details.
+function placeTrackHud() {
+  const hud = $('#track-hud');
+  const detail = $('#detail');
+  hud.style.bottom = '';
+  if (hud.classList.contains('hidden') || detail.classList.contains('hidden')) return;
+  const d = detail.getBoundingClientRect();
+  const h = hud.getBoundingClientRect();
+  const box = $('#tab-map').getBoundingClientRect();
+  const overlapsX = d.left < h.right && d.right > h.left;
+  const isBottomSheet = d.top > box.top + box.height * 0.3; // desktop panel runs full height
+  if (overlapsX && isBottomSheet) hud.style.bottom = `${Math.round(box.bottom - d.top + 8)}px`;
+}
+new ResizeObserver(placeTrackHud).observe($('#detail'));
+window.addEventListener('resize', placeTrackHud);
 function showTrackScrub() {
   const slider = $('#scrub-range');
   if (histTrackPts.length < 2) return;
