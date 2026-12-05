@@ -262,8 +262,11 @@ function detectIntegrity(ac, st, now) {
   // timestamp — untouched, otherwise a fresh fix after a gap looks like a teleport.
   // That stale-position case was the #1 false-positive source.
   if (base && base.lat === ac.lat && base.lon === ac.lon) return;
+  // Time the fix was actually received (tracker derives it from seen_pos), not the
+  // poll time — a position can be tens of seconds old when it first shows up.
+  const posTs = Number.isFinite(ac.posTs) ? Math.min(ac.posTs, now) : now;
   if (base) {
-    const dt = (now - base.ts) / 1000;
+    const dt = (posTs - base.ts) / 1000;
     if (dt > 1 && dt < 300) {
       const dkm = haversineKm(base.lat, base.lon, ac.lat, ac.lon);
       const impliedKt = (dkm / NM_KM) / (dt / 3600);
@@ -280,7 +283,7 @@ function detectIntegrity(ac, st, now) {
             metrics: { jumpKm: +dkm.toFixed(0), impliedKt: Math.round(impliedKt), dtSec: Math.round(dt) },
             key: `det:jump:${ac.hex}`
           });
-          st.kinAnom = 0; st.kin = { ts: now, lat: ac.lat, lon: ac.lon };
+          st.kinAnom = 0; st.kin = { ts: posTs, lat: ac.lat, lon: ac.lon };
         }
         return; // hold the baseline pending confirmation (or after firing)
       }
@@ -306,7 +309,7 @@ function detectIntegrity(ac, st, now) {
       }
     }
   }
-  st.kin = { ts: now, lat: ac.lat, lon: ac.lon }; // advance the trusted baseline
+  st.kin = { ts: posTs, lat: ac.lat, lon: ac.lon }; // advance the trusted baseline
 }
 // ADS-B sources whose positions are precise enough to reason about kinematically:
 // direct ADS-B (1090 or UAT) and ADS-R (a rebroadcast of real ADS-B). Excluded —

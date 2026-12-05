@@ -34,3 +34,43 @@ test('_surveyVerdict: a lawnmower pattern yields several parallel legs', () => {
   const v = _surveyVerdict(pts);
   assert.ok(v.legs >= 4, `expected ≥4 legs, got ${v.legs}`);
 });
+
+// ── integrity: impossible-kinematics must use the position's own timestamp ───
+import { runDetections, recentDetectionList, dropDetectState } from '../server/detect.js';
+
+const INTEGRITY_ONLY = { detections: {
+  enabled: true, notify: false, integrity: true, squawk: false, emergencyDescent: false,
+  orbit: false, rarity: false, survey: false, goAround: false
+} };
+const KM_PER_DEG_LAT = 111.195;
+// Fly north at `kt` knots; `posTs` is when the receiver actually heard the fix.
+function fix(hex, t0, posTs, kt) {
+  const km = (kt * 1.852) * ((posTs - t0) / 3600000);
+  return { hex, flight: 'TEST1', lat: 51 + km / KM_PER_DEG_LAT, lon: 5, source: 'adsb', nic: 8, nacp: 9,
+    gs: kt, posTs };
+}
+const jumps = (hex) => recentDetectionList().filter((d) => d.hex === hex && /Impossible/.test(d.title || ''));
+
+test('integrity: a stale first fix (old seen_pos) is not reported as an impossible jump', () => {
+  const hex = 'aa0001', t0 = 1_000_000_000_000;
+  dropDetectState(hex);
+  // First poll at t0+55s shows a position the receiver heard 55 s earlier (seen_pos 55).
+  runDetections(fix(hex, t0, t0, 450), INTEGRITY_ONLY, t0 + 55_000);
+  // Then fresh fixes every 5 s.
+  for (let i = 1; i <= 5; i++) {
+    const t = t0 + 55_000 + i * 5000;
+    runDetections(fix(hex, t0, t, 450), INTEGRITY_ONLY, t);
+  }
+  assert.equal(jumps(hex).length, 0);
+});
+
+test('integrity: a real sustained > Mach 2 jump is still reported', () => {
+  const hex = 'aa0002', t0 = 1_000_000_000_000;
+  dropDetectState(hex);
+  runDetections(fix(hex, t0, t0, 450), INTEGRITY_ONLY, t0);
+  for (let i = 1; i <= 4; i++) {
+    const t = t0 + i * 5000;
+    runDetections(fix(hex, t0, t, 4000), INTEGRITY_ONLY, t); // 4000 kt
+  }
+  assert.ok(jumps(hex).length >= 1);
+});
