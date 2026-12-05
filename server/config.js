@@ -107,7 +107,7 @@ const DEFAULTS = {
     enabled: true,
     squawk: true,            // 7500/7600/7700 + NL 7000/0033, on transition
     orbit: true,             // loiter/orbit (police, medevac, ISR, survey)
-    emergencyDescent: true,  // > 4000 fpm down above FL200
+    emergencyDescent: true,  // > 4000 fpm down above FL200, averaged over ≥ 60 s
     integrity: true,         // ADS-B spoofing / data-integrity checks
     rarity: true,            // first-time type/operator in your coverage
     survey: true,            // parallel-leg "mowing the lawn" survey/patrol grids
