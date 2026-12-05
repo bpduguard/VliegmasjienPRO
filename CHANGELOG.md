@@ -2,6 +2,15 @@
 
 The app version is shown in **Settings** and reported by `GET /api/status`.
 
+## 1.56.0
+- **Phone-friendly view switches on automatically.** On phone-sized screens (narrow portrait, or a touch
+  screen with a short landscape height) the compact layout is now used without pressing 📱, and it
+  follows rotation and window resizes. The 📱 button still works as a manual override, remembered per
+  browser; toggling it back to what auto-detection would choose returns the view to automatic. Its
+  tooltip shows whether the current view is automatic or manual.
+- **Compact phone header.** In the phone view the 📱 toggle, connection dot and login button now sit on
+  the same line as the logo (top right) instead of taking up a row of their own below the tabs.
+
 ## 1.55.0
 - **Request timing to catch speed regressions (`/metrics`).** The app now records how long each request
   takes in an in-memory histogram per route and logs a `[slow] …` line when one crosses a threshold

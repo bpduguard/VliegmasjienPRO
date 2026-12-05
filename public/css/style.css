@@ -663,8 +663,8 @@ button.danger:hover { background: rgba(239,68,68,0.12); border-color: var(--dang
   .stats-grid { grid-template-columns: 1fr; }
 }
 
-/* phone-friendly view — a manual toggle (📱 next to the status LED) that forces
-   the compact, touch-optimised layout on any device and is remembered per browser. */
+/* phone-friendly view — switched on automatically on phone-sized screens (see
+   initPhoneMode in app.js); the 📱 toggle next to the status LED overrides it. */
 body.phone-mode #ac-list-panel { display: none; }
 body.phone-mode #detail { left: 10px; right: 10px; width: auto; top: auto; bottom: 10px; max-height: 55%; }
 body.phone-mode .stats-grid { grid-template-columns: 1fr; }
@@ -673,6 +673,12 @@ body.phone-mode .page { padding: 14px; }
 body.phone-mode .wx-page { padding: 14px; }
 body.phone-mode #topbar { gap: 8px; padding: 8px 12px; }
 body.phone-mode .brand { font-size: 1rem; }
+/* one compact header line: logo left, 📱 / status / login pushed to the right; the
+   tabs drop to their own full-width, horizontally scrolling row underneath */
+body.phone-mode .brand { margin-right: auto; }
+body.phone-mode #tabs { order: 10; flex: 1 1 100%; }
+body.phone-mode #topbar .icon-btn { padding: 5px 9px; }
+body.phone-mode #auth-btn { padding: 6px 11px; }
 body.phone-mode #wx { display: none; }            /* top-bar weather widget: save room */
 body.phone-mode #tabs { flex-wrap: nowrap; overflow-x: auto; -webkit-overflow-scrolling: touch; }
 body.phone-mode #tabs::-webkit-scrollbar { height: 0; }

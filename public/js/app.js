@@ -102,22 +102,40 @@ $$('#tabs button').forEach((btn) =>
 document.addEventListener('visibilitychange', () => { if (mapVisible()) renderAircraft(); });
 
 // ----------------------------------------------------------------- phone-friendly view
-// A manual toggle (📱 in the top bar, next to the status LED) that forces the
-// compact, touch-optimised layout on any device. Remembered per browser.
+// The compact, touch-optimised layout switches on automatically on phone-sized
+// screens (narrow portrait, or a touch screen with a short landscape height) and
+// follows rotation/resizes. The 📱 button in the top bar is a manual override,
+// remembered per browser; toggling back to what auto-detection would pick clears
+// the override again, so the view returns to automatic.
+const PHONE_MQ = window.matchMedia('(max-width: 760px), (pointer: coarse) and (max-height: 500px)');
+function phoneOverride() {
+  try { const v = localStorage.getItem('vmp-phone'); return v === '1' ? true : v === '0' ? false : null; }
+  catch { return null; } // storage blocked
+}
 function applyPhoneMode(on) {
   document.body.classList.toggle('phone-mode', on);
   const btn = $('#phone-btn');
-  if (btn) { btn.classList.toggle('active', on); btn.setAttribute('aria-pressed', on ? 'true' : 'false'); }
+  if (btn) {
+    btn.classList.toggle('active', on);
+    btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+    btn.title = 'Phone-friendly view: ' + (on ? 'on' : 'off') + (phoneOverride() === null ? ' (automatic)' : ' (manual, press to go back to automatic)');
+  }
   try { if (map) setTimeout(() => map.invalidateSize(), 60); } catch { /* map not created yet */ }
 }
+function refreshPhoneMode() {
+  const o = phoneOverride();
+  applyPhoneMode(o === null ? PHONE_MQ.matches : o);
+}
 (function initPhoneMode() {
-  let on = false;
-  try { on = localStorage.getItem('vmp-phone') === '1'; } catch { /* storage blocked */ }
-  applyPhoneMode(on);
+  refreshPhoneMode();
+  PHONE_MQ.addEventListener?.('change', refreshPhoneMode);
   $('#phone-btn')?.addEventListener('click', () => {
     const next = !document.body.classList.contains('phone-mode');
+    try {
+      if (next === PHONE_MQ.matches) localStorage.removeItem('vmp-phone'); // back to automatic
+      else localStorage.setItem('vmp-phone', next ? '1' : '0');
+    } catch { /* storage blocked */ }
     applyPhoneMode(next);
-    try { localStorage.setItem('vmp-phone', next ? '1' : '0'); } catch { /* storage blocked */ }
   });
 })();
 
