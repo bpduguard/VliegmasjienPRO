@@ -139,6 +139,29 @@ function refreshPhoneMode() {
   });
 })();
 
+// ----------------------------------------------------------------- collapsible map toolbar
+// The ▴/▾ button folds the overlay bar down to just the aircraft-type filters,
+// leaving more room for the map (mostly useful on phones). Remembered per browser.
+(function initFilterbarCollapse() {
+  const bar = $('#filterbar'), btn = $('#filterbar-collapse');
+  if (!bar || !btn) return;
+  const apply = (collapsed) => {
+    bar.classList.toggle('collapsed', collapsed);
+    btn.textContent = collapsed ? '▾' : '▴';
+    btn.title = collapsed ? 'Show search & map tools' : 'Hide search & map tools';
+    btn.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
+    if (collapsed) for (const m of bar.querySelectorAll('.menu-pop')) m.classList.add('hidden');
+  };
+  let collapsed = false;
+  try { collapsed = localStorage.getItem('vmp-filterbar-collapsed') === '1'; } catch { /* storage blocked */ }
+  apply(collapsed);
+  btn.addEventListener('click', () => {
+    const next = !bar.classList.contains('collapsed');
+    apply(next);
+    try { localStorage.setItem('vmp-filterbar-collapsed', next ? '1' : '0'); } catch { /* storage blocked */ }
+  });
+})();
+
 // Register the service worker (makes the app installable + offline-capable).
 // Conservative/network-first, so it never serves stale data; see public/sw.js.
 if ('serviceWorker' in navigator) {
