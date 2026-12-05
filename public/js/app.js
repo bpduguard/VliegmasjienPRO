@@ -13,6 +13,7 @@ const state = {
   filter: 'all',
   airlineQuery: '',
   showLabels: true,
+  showAllTrails: false,
   zones: [],
   config: null,
   weatherOn: false,
@@ -221,7 +222,7 @@ const I18N = {
     'layer.airspace': '🛫 Luchtruim (OpenAIP)', 'layer.metar': '🌬 Luchtvaartweer (METAR)',
     'layer.tz': '🕑 Tijdzones (UTC)', 'layer.space': '🛰 Ruimtevaart (ISS, Hubble)', 'layer.heatmap': '🔥 Heatmap',
     'layer.terminator': '🌓 Dag / nacht', 'layer.measure': '📏 Afstand meten',
-    'layer.labels': '🏷 Vliegtuiglabels', 'layer.airportsOnly': 'Alleen vliegvelden',
+    'layer.labels': '🏷 Vliegtuiglabels', 'layer.trails': '〰 Sporen van alle vliegtuigen', 'layer.airportsOnly': 'Alleen vliegvelden',
     'h2.stats': 'Statistieken', 'h2.zones': 'Monitoringzones', 'h2.alerts': 'Waarschuwingslog', 'h2.detections': 'Detecties',
     'h2.watchlist': 'Volglijst <span class="muted">(plane-alert-db-compatibel)</span>',
     'h2.spotted': 'Gespot <span class="muted">(plane-alert-db-vliegtuigen die je ontvanger zag)</span>',
@@ -266,6 +267,28 @@ function applyLang(lang) {
     el.title = v != null ? v : orig;
   }
   try { document.documentElement.lang = lang; } catch { /* ignore */ }
+  wrapMenuIcons();
+}
+// Layers menu labels start with an emoji/symbol, and those differ in width, so the
+// text after them started at a different spot on every row. Move the symbol into
+// its own fixed-width .menu-ico column next to the label. Runs after every
+// language switch, since applyLang rewrites the label text (symbol included).
+function wrapMenuIcons() {
+  const seg = typeof Intl.Segmenter === 'function' ? new Intl.Segmenter() : null;
+  for (const label of document.querySelectorAll('#layers-menu .menu-item > span[data-i18n]')) {
+    const text = label.textContent;
+    const first = seg ? seg.segment(text)[Symbol.iterator]().next().value?.segment : [...text][0];
+    if (!first || /^[\p{L}\p{N}]/u.test(first)) continue; // already split, or no symbol
+    let ico = label.previousElementSibling;
+    if (!ico || !ico.classList.contains('menu-ico')) {
+      ico = document.createElement('span');
+      ico.className = 'menu-ico';
+      ico.setAttribute('aria-hidden', 'true');
+      label.before(ico);
+    }
+    ico.textContent = first;
+    label.textContent = text.slice(first.length).trimStart();
+  }
 }
 function currentLang() { try { return localStorage.getItem('vmp-lang') === 'nl' ? 'nl' : 'en'; } catch { return 'en'; } }
 applyLang(currentLang());
@@ -520,6 +543,58 @@ $('#labels-toggle').addEventListener('change', (e) => {
   state.showLabels = e.target.checked;
   renderAircraft();
 });
+$('#trails-toggle').addEventListener('change', (e) => {
+  state.showAllTrails = e.target.checked;
+  if (!state.showAllTrails) clearAllTrails();
+  renderAircraft();
+  refreshTrackHud();
+  refreshLayersBtn();
+});
+
+// ---- remember the Layers menu between visits (one JSON object in localStorage).
+// Measure distance is left out on purpose: it's a one-off tool, not a view setting.
+// Sub-options come before their layer so the layer is drawn with them applied.
+const LAYER_PREFS_KEY = 'vmp-layers';
+const LAYER_PREF_IDS = [
+  'weather-toggle', 'freq-toggle', 'rings-toggle', 'range-toggle', 'arrivals-toggle',
+  'webcam-airports-only', 'webcam-toggle', 'airspace-toggle', 'metar-toggle', 'tz-toggle',
+  'terminator-toggle', 'space-toggle', 'hm-range', 'hm-opacity', 'heatmap-toggle', 'labels-toggle', 'trails-toggle'
+];
+function readLayerPrefs() {
+  try { return JSON.parse(localStorage.getItem(LAYER_PREFS_KEY)) || {}; } catch { return {}; }
+}
+// Location-revealing layers only exist for a logged-in user: don't restore them in
+// the public view, and don't let the public view overwrite what was saved for them.
+const layerPrefUsable = (el) => !el.closest('.auth-only') || isAuthed();
+function saveLayerPrefs() {
+  const prefs = readLayerPrefs();
+  for (const id of LAYER_PREF_IDS) {
+    const el = document.getElementById(id);
+    if (el && layerPrefUsable(el)) prefs[id] = el.type === 'checkbox' ? el.checked : el.value;
+  }
+  try { localStorage.setItem(LAYER_PREFS_KEY, JSON.stringify(prefs)); } catch { /* storage blocked */ }
+}
+let layerPrefsRestoring = false;
+// Re-apply saved choices by setting each control and firing its normal change
+// handler. Distance rings wait until the receiver location is known (they need it).
+function restoreLayerPrefs(ids = LAYER_PREF_IDS) {
+  const prefs = readLayerPrefs();
+  layerPrefsRestoring = true;
+  try {
+    for (const id of ids) {
+      const el = document.getElementById(id);
+      if (!el || !(id in prefs) || !layerPrefUsable(el)) continue;
+      if (id === 'rings-toggle' && prefs[id] && state.receiver?.lat == null) continue;
+      const cur = el.type === 'checkbox' ? el.checked : el.value;
+      if (cur === prefs[id]) continue;
+      if (el.type === 'checkbox') el.checked = !!prefs[id]; else el.value = prefs[id];
+      el.dispatchEvent(new Event('change', { bubbles: true }));
+    }
+  } finally { layerPrefsRestoring = false; }
+}
+// Bubbles up after each control's own handler, so a layer that switched itself
+// back off (e.g. no frequency data yet) is saved as off.
+$('#layers-menu').addEventListener('change', () => { if (!layerPrefsRestoring) saveLayerPrefs(); });
 
 // layers dropdown (Weather / Frequencies / Labels)
 function refreshLayersBtn() {
@@ -527,13 +602,32 @@ function refreshLayersBtn() {
     || $('#range-toggle').checked || $('#arrivals-toggle').checked || $('#space-toggle').checked
     || $('#heatmap-toggle').checked || $('#airspace-toggle').checked || $('#metar-toggle').checked
     || $('#webcam-toggle').checked || $('#tz-toggle').checked
-    || $('#terminator-toggle').checked || $('#measure-toggle').checked;
+    || $('#terminator-toggle').checked || $('#measure-toggle').checked || $('#trails-toggle').checked;
   $('#layers-btn').classList.toggle('has-active', anyOn);
+}
+// Heatmap opacity (a CSS variable on the map, so it also applies to a heatmap drawn later)
+function applyHeatOpacity() {
+  const v = Math.min(100, Math.max(10, parseInt($('#hm-opacity').value, 10) || 100));
+  map.getContainer().style.setProperty('--hm-opacity', String(v / 100));
+  $('#hm-opacity-val').textContent = `${v}%`;
+}
+$('#hm-opacity').addEventListener('input', applyHeatOpacity);
+$('#hm-opacity').addEventListener('change', applyHeatOpacity); // also fired when restoring the saved value
+
+// The menu is taller than a phone screen (or a short window) once sub-options are
+// open: cap it above the bottom-of-map controls and let it scroll.
+function fitLayersMenu() {
+  const menu = $('#layers-menu');
+  if (menu.classList.contains('hidden')) return;
+  const top = menu.getBoundingClientRect().top;
+  menu.style.maxHeight = `${Math.max(160, window.innerHeight - top - 96)}px`;
 }
 $('#layers-btn').addEventListener('click', (e) => {
   e.stopPropagation();
   $('#layers-menu').classList.toggle('hidden');
+  fitLayersMenu();
 });
+window.addEventListener('resize', fitLayersMenu);
 // close the menu when clicking elsewhere
 document.addEventListener('click', (e) => {
   if (!e.target.closest('.menu')) $$('.menu-pop').forEach((m) => m.classList.add('hidden'));
@@ -1783,6 +1877,38 @@ function drawSelTrail() {
   refreshTrackHud();
 }
 
+// "Trails for all aircraft" layer: every plane's recent trail (the tail the live
+// feed already carries), thinner than the selected trail and drawn on one shared
+// canvas so dozens of them stay cheap. A plane's trail is only rebuilt when it
+// gained a point; signal gaps just break the line (no markers, to limit clutter).
+const allTrailsRenderer = L.canvas({ padding: 0.3 });
+function drawAllTrail(entry, ac) {
+  const P = (ac.trail || []).filter((p) => p && p[0] != null && p[1] != null);
+  const key = P.length ? `${P.length}:${P[P.length - 1][3]}` : '';
+  if (entry.trail && entry.trailKey === key) return;
+  if (entry.trail) map.removeLayer(entry.trail);
+  entry.trail = null; entry.trailKey = key;
+  if (P.length < 2) return;
+  const group = L.layerGroup();
+  const opts = (alt) => ({ renderer: allTrailsRenderer, color: altColor(alt), weight: 1.6, opacity: 0.75, interactive: false });
+  let seg = [[P[0][0], P[0][1]]], band = altBand(P[0][2]), segAlt = P[0][2];
+  const flush = () => { if (seg.length >= 2) L.polyline(seg, opts(segAlt)).addTo(group); };
+  for (let i = 1; i < P.length; i++) {
+    const pt = [P[i][0], P[i][1]];
+    if (P[i][3] - P[i - 1][3] > TRAIL_GAP_MS) { flush(); seg = [pt]; band = altBand(P[i][2]); segAlt = P[i][2]; continue; }
+    seg.push(pt);
+    const b = altBand(P[i][2]);
+    if (b !== band) { flush(); seg = [pt]; band = b; segAlt = P[i][2]; }
+  }
+  flush();
+  entry.trail = group.addTo(map);
+}
+function removeAllTrail(entry) {
+  if (entry.trail) map.removeLayer(entry.trail);
+  entry.trail = null; entry.trailKey = '';
+}
+function clearAllTrails() { for (const entry of markers.values()) removeAllTrail(entry); }
+
 // Historical track: the recorded path of a *past* sighting session, drawn when
 // the user clicks a date in the "seen before" list. Its own layer + style so it's
 // clearly distinct from the live trail. Only one shown at a time.
@@ -1848,7 +1974,7 @@ function drawHistTrack(track) {
 function refreshTrackHud() {
   const hud = $('#track-hud');
   const hasHist = histTrackLayer.getLayers().length > 0;
-  const hasSel = selTrailLayer.getLayers().length > 0;
+  const hasSel = selTrailLayer.getLayers().length > 0 || state.showAllTrails;
   if (!hasHist && !hasSel) { hud.classList.add('hidden'); return; }
   $('#hud-bar').style.background = ALT_GRADIENT;
   $('#hud-hi').textContent = state.units === 'metric' ? `${Math.round(ALT_MAX * 0.3048 / 100) / 10} km` : `${ALT_MAX / 1000}k ft`;
@@ -1946,6 +2072,8 @@ function renderAircraft() {
     } else if (entry.labeled && entry.marker.getTooltip()?.getContent() !== labelText) {
       entry.marker.setTooltipContent(labelText);
     }
+    if (state.showAllTrails && state.selected !== ac.hex) drawAllTrail(entry, ac);
+    else if (entry.trail) removeAllTrail(entry);
     // selected: accumulate + draw the full trail (with visible gaps) + follow
     if (state.selected === ac.hex) {
       if (selTrailHex !== ac.hex) { clearSelTrail(); selTrailHex = ac.hex; }
@@ -1959,6 +2087,7 @@ function renderAircraft() {
   for (const [hex, entry] of markers) {
     if (!live.has(hex)) {
       map.removeLayer(entry.marker);
+      removeAllTrail(entry);
       markers.delete(hex);
     }
   }
@@ -2557,6 +2686,7 @@ function connectStream() {
         radius: 6, color: '#38bdf8', fillOpacity: 0.9
       }).bindTooltip('Receiver').addTo(map);
       if (state.ringsOn) drawRings(); // receiver now known
+      else restoreLayerPrefs(['rings-toggle']); // saved as on: needed the receiver first
       loadWeather(); // location available -> fetch local weather
     } else if (!centeredOnce && !isAuthed()) {
       // public: no receiver location — fit the view to the aircraft instead
@@ -4167,6 +4297,7 @@ function renderSkyObjects(d) {
     applyBasemapKey();
   } catch { /* server starting */ }
   if (isAuthed()) loadZones();
+  restoreLayerPrefs();
   connectStream();
   if (isAuthed()) {
     loadWeather();

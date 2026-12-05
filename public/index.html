@@ -96,10 +96,15 @@
                 <option value="72">3 days</option>
               </select>
             </label>
+            <label class="hm-opacity">Opacity
+              <input type="range" id="hm-opacity" min="10" max="100" step="5" value="100" />
+              <span id="hm-opacity-val" class="muted">100%</span>
+            </label>
             <div class="hm-grad" title="position density: low → high"></div>
             <div id="hm-info" class="muted"></div>
           </div>
           <label class="menu-item"><input type="checkbox" id="labels-toggle" checked /> <span data-i18n="layer.labels">🏷 Aircraft labels</span></label>
+          <label class="menu-item"><input type="checkbox" id="trails-toggle" /> <span data-i18n="layer.trails">〰 Trails for all aircraft</span></label>
         </div>
       </div>
     </div>
