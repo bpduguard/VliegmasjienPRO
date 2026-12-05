@@ -2557,9 +2557,11 @@ function connectStream() {
       // authenticated: centre on (and mark) the receiver
       centeredOnce = true;
       map.setView([snap.receiver.lat, snap.receiver.lon], 9);
-      receiverMarker = L.circleMarker([snap.receiver.lat, snap.receiver.lon], {
-        radius: 6, color: '#38bdf8', fillOpacity: 0.9
-      }).bindTooltip('Receiver').addTo(map);
+      // An HTML marker (not a vector circleMarker): vector layers are scaled with
+      // the map while zooming and snap back afterwards; this keeps its size.
+      receiverMarker = L.marker([snap.receiver.lat, snap.receiver.lon], {
+        icon: L.divIcon({ className: 'receiver-dot', iconSize: [15, 15], iconAnchor: [7.5, 7.5], tooltipAnchor: [8, 0] })
+      }).bindTooltip('Receiver', { direction: 'right' }).addTo(map);
       if (state.ringsOn) drawRings(); // receiver now known
       loadWeather(); // location available -> fetch local weather
     } else if (!centeredOnce && !isAuthed()) {
