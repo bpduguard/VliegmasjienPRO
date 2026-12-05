@@ -18,6 +18,8 @@ The app version is shown in **Settings** and reported by `GET /api/status`.
   button instead of pushing the button up the screen, and tapping anywhere else (or Escape) closes it.
 - **Altitude bar no longer covers the aircraft details on small screens.** When the detail panel is a
   bottom sheet, the altitude colour bar / track scrubber moves up to sit just above it.
+- **Tap the map to close the aircraft details.** A tap or click on empty map now closes the detail
+  panel, like ✕; tapping another plane still switches to it.
 
 ## 1.55.0
 - **Request timing to catch speed regressions (`/metrics`).** The app now records how long each request
