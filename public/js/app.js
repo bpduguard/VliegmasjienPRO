@@ -1656,21 +1656,30 @@ const CLASS_COLORS = {
 
 // Distinct silhouettes per aircraft kind. All drawn nose-up in a 26×26 box and
 // rotated by ground track. Helicopters get a rotor cross; light/GA get straight
-// wings; airliners swept wings; heavy 4 engines; military a delta; etc.
+// wings; jets swept wings with their engine pods (two for airliners and widebody
+// twins, four for 747/A380/A340-class heavies); military a delta; etc.
 const SHAPES = {
   airliner:
-    'M13 1.5 L15 9 L24 14.5 L24 17 L15 14 L14.6 20.5 L17.5 23 L17.5 24.8 L13 23.4 L8.5 24.8 L8.5 23 L11.4 20.5 L11 14 L2 17 L2 14.5 L11 9 Z',
+    'M13 1.4 C14.1 1.4 14.4 3 14.4 4.5 L14.4 10 L23.8 15.4 L23.8 17.4 L14.4 14.8 L14.2 20.4 L17.6 22.9 L17.6 24.5 L13 23.5 L8.4 24.5 L8.4 22.9 L11.8 20.4 L11.6 14.8 L2.2 17.4 L2.2 15.4 L11.6 10 L11.6 4.5 C11.6 3 11.9 1.4 13 1.4 Z',
   // straight wings + straight tailplane = light / general-aviation
   light:
     'M13 3 L13.9 10 L23 11.3 L23 12.7 L13.9 12 L13.7 18 L16.6 20.4 L16.6 21.6 L13 20.6 L9.4 21.6 L9.4 20.4 L12.3 18 L12.1 12 L3 12.7 L3 11.3 L12.1 10 Z',
   // strong delta = military / fast jet
   military:
     'M13 1.5 L14 12 L22.5 21 L22.5 22.4 L13.6 18.4 L13.4 22 L15.4 24.4 L15.4 25.4 L13 24.2 L10.6 25.4 L10.6 24.4 L12.6 22 L12.4 18.4 L3.5 22.4 L3.5 21 L12 12 Z',
-  // heavy: swept wings with 4 engine nacelles hinted
+  // heavy: wider body and longer span than the airliner (heavy4 shares this outline)
   heavy:
-    'M13 1.5 L15 9 L24 15 L24 17.2 L15 14 L14.6 20.5 L17.6 23 L17.6 24.6 L13 23.4 L8.4 24.6 L8.4 23 L11.4 20.5 L11 14 L2 17.2 L2 15 L11 9 Z',
+    'M13 0.8 C14.3 0.8 14.7 2.4 14.7 4 L14.7 9.4 L25.2 16 L25.2 17.8 L14.7 14.6 L14.4 20.6 L18.4 23.3 L18.4 24.9 L13 23.8 L7.6 24.9 L7.6 23.3 L11.6 20.6 L11.3 14.6 L0.8 17.8 L0.8 16 L11.3 9.4 L11.3 4 C11.3 2.4 11.7 0.8 13 0.8 Z',
   glider:
     'M13 4 L13.7 11 L24 12 L24 13 L13.7 12.6 L13.5 19 L15.5 21 L15.5 22 L13 21.2 L10.5 22 L10.5 21 L12.5 19 L12.3 12.6 L2 13 L2 12 L12.3 11 Z'
+};
+SHAPES.heavy4 = SHAPES.heavy;
+// Engine pods drawn on top of the wing, sticking out ahead of the leading edge:
+// [centre x, top y, width, length].
+const ENGINES = {
+  airliner: [[7.4, 9.0, 2.5, 5], [18.6, 9.0, 2.5, 5]],
+  heavy: [[7.2, 9.3, 2.6, 5.2], [18.8, 9.3, 2.6, 5.2]],
+  heavy4: [[8.5, 7.8, 2.2, 4.6], [4.6, 10.3, 2.2, 4.6], [17.5, 7.8, 2.2, 4.6], [21.4, 10.3, 2.2, 4.6]]
 };
 
 function planeSvg(kind, color, track, onGround) {
@@ -1693,8 +1702,10 @@ function planeSvg(kind, color, track, onGround) {
   } else if (kind === 'drone') {
     shape = `<g transform="rotate(${rot} 13 13)"><circle cx="6" cy="6" r="3" fill="${color}"/><circle cx="20" cy="6" r="3" fill="${color}"/><circle cx="6" cy="20" r="3" fill="${color}"/><circle cx="20" cy="20" r="3" fill="${color}"/><rect x="5" y="11.5" width="16" height="3" rx="1.5" fill="${color}"/><rect x="11.5" y="5" width="3" height="16" rx="1.5" fill="${color}"/></g>`;
   } else {
-    const d = SHAPES[kind] || SHAPES.airliner;
-    shape = `<path transform="rotate(${rot} 13 13)" fill="${color}" ${stroke} d="${d}"/>`;
+    const k = SHAPES[kind] ? kind : 'airliner';
+    const pods = (ENGINES[k] || []).map(([x, y, w, h]) =>
+      `<rect x="${x - w / 2}" y="${y}" width="${w}" height="${h}" rx="${w / 2}" fill="${color}" ${stroke}/>`).join('');
+    shape = `<g transform="rotate(${rot} 13 13)"><path fill="${color}" ${stroke} d="${SHAPES[k]}"/>${pods}</g>`;
   }
   return `<svg width="26" height="26" viewBox="0 0 26 26" xmlns="http://www.w3.org/2000/svg">${shape}</svg>`;
 }
