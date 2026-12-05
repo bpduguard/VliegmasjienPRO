@@ -550,6 +550,16 @@ button.danger:hover { background: rgba(239,68,68,0.12); border-color: var(--dang
 
 /* plane markers */
 .plane-icon { transition: transform 0.5s linear; }
+/* Leaflet places markers with `transform` too, so while zooming (wheel, pinch,
+   flyTo) the glide above would make planes lag behind the map and float back
+   afterwards. Switch it off for the duration of a zoom — except during Leaflet's
+   own animated zoom step (wheel, +/-, the settle after a pinch), where the
+   markers must keep Leaflet's transition to move in step with the tiles. */
+.map-zooming .plane-icon { transition: none; }
+.map-zooming .leaflet-zoom-anim .plane-icon.leaflet-zoom-animated { transition: transform 0.25s cubic-bezier(0,0,0.25,1); }
+.map-dot svg { display: block; overflow: visible; }
+/* receiver location: same look as the former 6 px Leaflet circleMarker */
+.receiver-dot { box-sizing: border-box; border: 3px solid #38bdf8; border-radius: 50%; background: rgba(56, 189, 248, 0.9); }
 .plane-icon svg { display: block; filter: drop-shadow(0 1px 2px rgba(0,0,0,.7)); }
 .plane-label {
   background: rgba(10, 16, 30, 0.82);
