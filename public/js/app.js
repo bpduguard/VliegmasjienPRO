@@ -321,6 +321,9 @@ function applyAuthMode() {
   loadFavorites();
   const btn = $('#auth-btn');
   if (btn) { btn.textContent = authed ? '🔓 Logout' : '🔒 Login'; btn.title = authed ? 'Log out' : 'Log in for full access'; }
+  // AUTH_MODE=proxy: sign-in/out is the SSO proxy's job, so there is no button.
+  // (inline style: the stylesheet only defines element-scoped .hidden rules)
+  if (btn) btn.style.display = state.auth.proxyAuth ? 'none' : '';
   renderAuthGate();
 }
 
@@ -340,6 +343,17 @@ function authMsg(t, cls) { const el = $('#auth-msg'); if (el) { el.textContent =
 
 function renderAuthGate() {
   const gate = $('#auth-gate'); if (!gate) return;
+  if (state.auth.proxyAuth) {
+    gate.innerHTML = isAuthed()
+      ? `<div class="auth-card"><h3>🔓 Signed in via SSO — full access</h3>
+          <p class="muted">Authentication is handled by the reverse proxy in front of this app (AUTH_MODE=proxy);
+            the built-in password and 2FA are disabled.</p>
+          ${state.auth.user ? `<p>Signed in as <strong>${esc(state.auth.user)}</strong></p>` : ''}</div>`
+      : `<div class="auth-card"><h3>🔒 Public view</h3>
+          <p class="muted">This instance uses single sign-on via its reverse proxy, but this request did not carry a
+            signed-in user. Open it through the SSO-protected address for full access.</p></div>`;
+    return;
+  }
   if (isAuthed()) {
     const twoFA = state.auth.twoFactorEnabled;
     gate.innerHTML = `<div class="auth-card"><h3>🔓 Authenticated — full access</h3>

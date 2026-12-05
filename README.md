@@ -217,6 +217,8 @@ later start, so the app never "forgets" a URL you set in the UI:
 | `PORT` | HTTP port (default 8390) |
 | `DATA_DIR` | Data directory (default `/data` in Docker) |
 | `TRUST_PROXY` | Set to `1` behind a reverse proxy / Cloudflare Tunnel so rate-limiting and logging use the real client IP (`CF-Connecting-IP` / `X-Forwarded-For`) instead of the proxy's address |
+| `AUTH_MODE` | `password` (default) or `proxy` — let an SSO reverse proxy (Authelia, Authentik, oauth2-proxy…) handle login instead of the built-in password. See [Single sign-on via a reverse proxy](#single-sign-on-via-a-reverse-proxy) |
+| `AUTH_PROXY_HEADER` | With `AUTH_MODE=proxy`: header the proxy sets to the signed-in user (e.g. `Remote-User`). Requests without it get the public view. Unset = trust every request |
 
 > **Changing a URL later:** because the saved value wins, editing the env var after the first run has no
 > effect — change it in *Settings → Receiver* instead (or delete `config.json` from the data volume to
@@ -245,6 +247,31 @@ ingress:
   Obfuscation** — they inject/rewrite inline scripts, which the strict `script-src 'self'` CSP blocks
   (it would break the page). Everything else (Bot Fight Mode, WAF, Cloudflare Access for an extra auth
   layer) is fine.
+
+### Single sign-on via a reverse proxy
+
+If the app sits behind an SSO proxy such as **Authelia**, you can skip the built-in password and trust the
+proxy instead:
+
+```bash
+AUTH_MODE=proxy
+AUTH_PROXY_HEADER=Remote-User   # recommended — the header your SSO proxy sets
+TRUST_PROXY=1
+```
+
+- The built-in password, login/logout and 2FA endpoints are **disabled**; Settings shows *Signed in via SSO*.
+- With `AUTH_PROXY_HEADER` set, only requests carrying a non-empty user header get full access; anything else
+  gets the public view. With Caddy + Authelia, the standard `forward_auth` snippet already passes it:
+
+  ```caddy
+  forward_auth authelia:9091 {
+      uri /api/authz/forward-auth
+      copy_headers Remote-User Remote-Groups Remote-Email Remote-Name
+  }
+  ```
+
+- ⚠ **Only enable this when the app's port is reachable exclusively through the proxy** (firewall it, or bind
+  it to the proxy's network). Anyone who can reach the port directly can send that header themselves.
 
 ## External services used
 
