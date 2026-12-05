@@ -114,6 +114,7 @@ function stripAircraftLocation(a) {
 function publicSnapshot(s) {
   return {
     ts: s.ts,
+    ...(s.delta ? { delta: true, trailMax: s.trailMax } : {}),
     status: s.status,
     receiver: { lat: null, lon: null },
     aircraft: (s.aircraft || []).map(stripAircraftLocation)
