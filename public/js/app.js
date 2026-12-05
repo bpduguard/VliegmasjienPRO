@@ -102,22 +102,75 @@ $$('#tabs button').forEach((btn) =>
 document.addEventListener('visibilitychange', () => { if (mapVisible()) renderAircraft(); });
 
 // ----------------------------------------------------------------- phone-friendly view
-// A manual toggle (📱 in the top bar, next to the status LED) that forces the
-// compact, touch-optimised layout on any device. Remembered per browser.
+// The compact, touch-optimised layout switches on automatically on phone-sized
+// screens (narrow portrait, or a touch screen with a short landscape height) and
+// follows rotation/resizes. The 📱 button in the top bar is a manual override,
+// remembered per browser; toggling back to what auto-detection would pick clears
+// the override again, so the view returns to automatic.
+const PHONE_MQ = window.matchMedia('(max-width: 760px), (pointer: coarse) and (max-height: 500px)');
+function phoneOverride() {
+  try { const v = localStorage.getItem('vmp-phone'); return v === '1' ? true : v === '0' ? false : null; }
+  catch { return null; } // storage blocked
+}
 function applyPhoneMode(on) {
   document.body.classList.toggle('phone-mode', on);
   const btn = $('#phone-btn');
-  if (btn) { btn.classList.toggle('active', on); btn.setAttribute('aria-pressed', on ? 'true' : 'false'); }
+  if (btn) {
+    btn.classList.toggle('active', on);
+    btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+    btn.title = 'Phone-friendly view: ' + (on ? 'on' : 'off') + (phoneOverride() === null ? ' (automatic)' : ' (manual, press to go back to automatic)');
+  }
+  refreshFilterbar(); // the toolbar's default collapsed state follows phone mode
   try { if (map) setTimeout(() => map.invalidateSize(), 60); } catch { /* map not created yet */ }
 }
+function refreshPhoneMode() {
+  const o = phoneOverride();
+  applyPhoneMode(o === null ? PHONE_MQ.matches : o);
+}
 (function initPhoneMode() {
-  let on = false;
-  try { on = localStorage.getItem('vmp-phone') === '1'; } catch { /* storage blocked */ }
-  applyPhoneMode(on);
+  refreshPhoneMode();
+  PHONE_MQ.addEventListener?.('change', refreshPhoneMode);
   $('#phone-btn')?.addEventListener('click', () => {
     const next = !document.body.classList.contains('phone-mode');
+    try {
+      if (next === PHONE_MQ.matches) localStorage.removeItem('vmp-phone'); // back to automatic
+      else localStorage.setItem('vmp-phone', next ? '1' : '0');
+    } catch { /* storage blocked */ }
     applyPhoneMode(next);
-    try { localStorage.setItem('vmp-phone', next ? '1' : '0'); } catch { /* storage blocked */ }
+  });
+})();
+
+// ----------------------------------------------------------------- collapsible map toolbar
+// The ▴/▾ button folds the overlay bar down to just the aircraft-type filters,
+// leaving more room for the map. By default it follows the phone-friendly view
+// (collapsed on phones, expanded otherwise); pressing the button stores a manual
+// override, and pressing it back to what the default would pick clears it again.
+function filterbarOverride() {
+  try { const v = localStorage.getItem('vmp-filterbar'); return v === '1' ? true : v === '0' ? false : null; }
+  catch { return null; } // storage blocked
+}
+function applyFilterbarCollapsed(collapsed) {
+  const bar = $('#filterbar'), btn = $('#filterbar-collapse');
+  if (!bar || !btn) return;
+  bar.classList.toggle('collapsed', collapsed);
+  btn.textContent = collapsed ? '▾' : '▴';
+  btn.title = collapsed ? 'Show search & map tools' : 'Hide search & map tools';
+  btn.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
+  if (collapsed) for (const m of bar.querySelectorAll('.menu-pop')) m.classList.add('hidden');
+}
+function refreshFilterbar() {
+  const o = filterbarOverride();
+  applyFilterbarCollapsed(o === null ? document.body.classList.contains('phone-mode') : o);
+}
+(function initFilterbarCollapse() {
+  refreshFilterbar();
+  $('#filterbar-collapse')?.addEventListener('click', () => {
+    const next = !$('#filterbar').classList.contains('collapsed');
+    try {
+      if (next === document.body.classList.contains('phone-mode')) localStorage.removeItem('vmp-filterbar'); // back to default
+      else localStorage.setItem('vmp-filterbar', next ? '1' : '0');
+    } catch { /* storage blocked */ }
+    applyFilterbarCollapsed(next);
   });
 })();
 
@@ -541,9 +594,16 @@ document.addEventListener('click', (e) => {
 ['#weather-toggle', '#freq-toggle'].forEach((sel) => $(sel).addEventListener('change', refreshLayersBtn));
 
 // legend
+function setLegendOpen(open) {
+  $('#legend-body').classList.toggle('hidden', !open);
+  $('#legend').classList.toggle('open', open);
+}
+// close on a tap/click anywhere outside the legend, or on Escape
+document.addEventListener('click', (e) => { if (!e.target.closest('#legend')) setLegendOpen(false); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') setLegendOpen(false); });
 $('#legend-toggle').addEventListener('click', () => {
   const body = $('#legend-body');
-  body.classList.toggle('hidden');
+  setLegendOpen(body.classList.contains('hidden'));
   if (!body.dataset.filled) {
     $$('#legend-body .leg-ico').forEach((el) => {
       const kind = el.dataset.kind;
@@ -1855,7 +1915,25 @@ function refreshTrackHud() {
   $('#hud-lo').textContent = 'grd';
   hud.classList.toggle('has-scrub', hasHist);
   hud.classList.remove('hidden');
+  placeTrackHud();
 }
+// On narrow screens the detail panel is a bottom sheet sitting right where the
+// HUD lives (and the HUD is stacked above it). Lift the HUD to just above the
+// sheet instead of drawing it over the aircraft details.
+function placeTrackHud() {
+  const hud = $('#track-hud');
+  const detail = $('#detail');
+  hud.style.bottom = '';
+  if (hud.classList.contains('hidden') || detail.classList.contains('hidden')) return;
+  const d = detail.getBoundingClientRect();
+  const h = hud.getBoundingClientRect();
+  const box = $('#tab-map').getBoundingClientRect();
+  const overlapsX = d.left < h.right && d.right > h.left;
+  const isBottomSheet = d.top > box.top + box.height * 0.3; // desktop panel runs full height
+  if (overlapsX && isBottomSheet) hud.style.bottom = `${Math.round(box.bottom - d.top + 8)}px`;
+}
+new ResizeObserver(placeTrackHud).observe($('#detail'));
+window.addEventListener('resize', placeTrackHud);
 function showTrackScrub() {
   const slider = $('#scrub-range');
   if (histTrackPts.length < 2) return;
@@ -1951,7 +2029,7 @@ function renderAircraft() {
       if (selTrailHex !== ac.hex) { clearSelTrail(); selTrailHex = ac.hex; }
       mergeSelTrail(ac.trail);
       drawSelTrail();
-      if (state.follow) map.panTo([ac.lat, ac.lon], { animate: true });
+      if (state.follow) map.panTo(centerShowing([ac.lat, ac.lon]), { animate: true });
       updateDetailLive(ac);
     }
   }
@@ -2007,7 +2085,7 @@ function autoSelect(hex, ac) {
   state.follow = true;
   $('#detail').classList.remove('hidden');
   $('#d-follow').classList.add('active');
-  if (ac.lat != null) map.setView([ac.lat, ac.lon], Math.max(map.getZoom(), 9));
+  if (ac.lat != null) { const z = Math.max(map.getZoom(), 9); map.setView(centerShowing([ac.lat, ac.lon], z), z); }
   try { updateDetailLive(ac); } catch (e) { console.warn('detail render error', e); }
   loadDetailExtras(hex);
   loadNote(hex);
@@ -2282,6 +2360,45 @@ $('#airline-filter').addEventListener('input', (e) => {
 });
 
 // ----------------------------------------------------------------- detail panel
+// ---- keep the selected plane out from under the detail panel.
+// The part of the map that is actually visible, in map-container pixels: minus the
+// detail panel (a bottom sheet on phones / narrow screens, a right-hand column on
+// desktop), the aircraft list on the left and the filter toolbar over the top. The bottom sheet grows to its
+// max-height once the photo / route load, so plan for that height up front.
+function visibleMapBox() {
+  const box = map.getContainer().getBoundingClientRect();
+  const v = { top: 0, left: 0, right: box.width, bottom: box.height };
+  const fb = $('#filterbar')?.getBoundingClientRect();
+  if (fb && fb.height && fb.bottom > box.top && fb.top < box.top + box.height / 2) v.top = fb.bottom - box.top;
+  const list = $('#ac-list-panel')?.getBoundingClientRect(); // desktop aircraft list (left)
+  if (list && list.width && list.right - box.left < box.width * 0.5) v.left = list.right - box.left;
+  const det = $('#detail');
+  if (!det.classList.contains('hidden')) {
+    const d = det.getBoundingClientRect();
+    if (d.top - box.top > box.height * 0.3) { // bottom sheet
+      let h = d.height;
+      const mh = getComputedStyle(det).maxHeight;
+      if (mh.endsWith('%') && det.offsetParent) h = Math.max(h, (parseFloat(mh) / 100) * det.offsetParent.clientHeight);
+      else if (mh.endsWith('px')) h = Math.max(h, parseFloat(mh));
+      v.bottom = Math.min(v.bottom, d.bottom - box.top - h);
+    } else if (d.left - box.left > box.width * 0.3) { // right-hand panel
+      v.right = Math.min(v.right, d.left - box.left);
+    }
+  }
+  if (v.bottom - v.top < 80) v.top = 0; // tiny screen: don't over-constrain
+  return v;
+}
+// Map centre that puts `ll` in the middle of the visible part at zoom `z`.
+function centerShowing(ll, z = map.getZoom()) {
+  const v = visibleMapBox(), size = map.getSize();
+  const off = L.point((v.left + v.right) / 2 - size.x / 2, (v.top + v.bottom) / 2 - size.y / 2);
+  return map.unproject(map.project(L.latLng(ll), z).subtract(off), z);
+}
+function inVisibleMap(ll, margin = 24) {
+  const p = map.latLngToContainerPoint(L.latLng(ll)), v = visibleMapBox();
+  return p.x >= v.left + margin && p.x <= v.right - margin && p.y >= v.top + margin && p.y <= v.bottom - margin;
+}
+
 async function selectAircraft(hex, pan = false) {
   // A manual pick takes over from auto-follow.
   if (state.autoFollow) { state.autoFollow = false; $('#autofollow-btn').classList.remove('active'); }
@@ -2291,7 +2408,10 @@ async function selectAircraft(hex, pan = false) {
   $('#d-follow').classList.remove('active');
   $('#detail').classList.remove('hidden');
   const ac = state.aircraft.get(hex);
-  if (ac && pan && ac.lat != null) map.panTo([ac.lat, ac.lon]);
+  // Centre it in the part of the map the panel leaves free: always when jumping to
+  // it from elsewhere (list, Arrivals, a toast…), and for a tap on the map only if
+  // the panel that just opened covers it.
+  if (ac && ac.lat != null && (pan || !inVisibleMap([ac.lat, ac.lon]))) map.panTo(centerShowing([ac.lat, ac.lon]));
   renderAircraft();
   // Guard the live panel so a render glitch can never block the route / photo /
   // "seen before" fetches that follow.
@@ -2518,11 +2638,18 @@ $('#d-close').addEventListener('click', () => {
   $('#detail').classList.add('hidden');
   renderAircraft();
 });
+// Tapping/clicking empty map closes the details too. Leaflet doesn't pass marker
+// clicks on to the map, so tapping another plane still just switches selection;
+// left alone while measuring, where map clicks place points.
+map.on('click', () => {
+  if (state.measureOn || $('#detail').classList.contains('hidden')) return;
+  $('#d-close').click();
+});
 $('#d-follow').addEventListener('click', () => {
   state.follow = !state.follow;
   $('#d-follow').classList.toggle('active', state.follow);
   const ac = state.aircraft.get(state.selected);
-  if (state.follow && ac?.lat != null) map.setView([ac.lat, ac.lon], Math.max(map.getZoom(), 9));
+  if (state.follow && ac?.lat != null) { const z = Math.max(map.getZoom(), 9); map.setView(centerShowing([ac.lat, ac.lon], z), z); }
 });
 $('#d-watch-add').addEventListener('click', async () => {
   const ac = state.aircraft.get(state.selected);

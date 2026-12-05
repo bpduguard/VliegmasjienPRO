@@ -2,6 +2,30 @@
 
 The app version is shown in **Settings** and reported by `GET /api/status`.
 
+## 1.56.0
+- **Phone-friendly view switches on automatically.** On phone-sized screens (narrow portrait, or a touch
+  screen with a short landscape height) the compact layout is now used without pressing 📱, and it
+  follows rotation and window resizes. The 📱 button still works as a manual override, remembered per
+  browser; toggling it back to what auto-detection would choose returns the view to automatic. Its
+  tooltip shows whether the current view is automatic or manual.
+- **Compact phone header.** In the phone view the 📱 toggle, connection dot and login button now sit on
+  the same line as the logo (top right) instead of taking up a row of their own below the tabs.
+- **Collapsible map toolbar.** A ▴/▾ button next to the aircraft-type filters folds the map toolbar down
+  to just that filter row, hiding search, Source, Replay, Auto-follow and Layers so the map gets more
+  room. It is collapsed by default in the phone view and expanded otherwise; pressing the button stores
+  a manual choice per browser, and pressing it back to the default clears it again.
+- **Icon legend opens upwards and closes on an outside tap.** The legend is now a popover above its
+  button instead of pushing the button up the screen, and tapping anywhere else (or Escape) closes it.
+- **Altitude bar no longer covers the aircraft details on small screens.** When the detail panel is a
+  bottom sheet, the altitude colour bar / track scrubber moves up to sit just above it.
+- **Tap the map to close the aircraft details.** A tap or click on empty map now closes the detail
+  panel, like ✕; tapping another plane still switches to it.
+- **Legend button tucked into the bottom-left corner in the phone view.** It shows as an icon-only ❔
+  next to the altitude colour bar, on the same row, instead of taking up a row of its own underneath.
+- **The selected plane stays visible next to the detail panel.** Jumping to a plane (from Arrivals, the
+  list, a notification, Follow) centres it in the part of the map the panel leaves free instead of under
+  the panel; tapping a plane the panel would cover moves the map just enough to show it.
+
 ## 1.55.0
 - **Request timing to catch speed regressions (`/metrics`).** The app now records how long each request
   takes in an in-memory histogram per route and logs a `[slow] …` line when one crosses a threshold
