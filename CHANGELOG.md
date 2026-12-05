@@ -10,6 +10,10 @@ The app version is shown in **Settings** and reported by `GET /api/status`.
   tooltip shows whether the current view is automatic or manual.
 - **Compact phone header.** In the phone view the 📱 toggle, connection dot and login button now sit on
   the same line as the logo (top right) instead of taking up a row of their own below the tabs.
+- **Collapsible map toolbar.** A ▴/▾ button next to the aircraft-type filters folds the map toolbar down
+  to just that filter row, hiding search, Source, Replay, Auto-follow and Layers so the map gets more
+  room. It is collapsed by default in the phone view and expanded otherwise; pressing the button stores
+  a manual choice per browser, and pressing it back to the default clears it again.
 
 ## 1.55.0
 - **Request timing to catch speed regressions (`/metrics`).** The app now records how long each request
