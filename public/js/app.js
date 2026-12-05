@@ -510,25 +510,34 @@ L.Renderer.include({
   }
 });
 // The heatmap plugin follows Leaflet's animated zoom but not a pinch: its canvas
-// stayed put until the pinch ended. Move/scale it with the map while pinching
-// (it is redrawn properly at the end of the zoom).
+// stayed put and was only redrawn once the pinch ended. While pinching, move/scale
+// the last drawing with the map on every frame (cheap) and redraw it properly at
+// the live zoom every ~60 ms (a 32k-cell heatmap takes ~25 ms on a phone-class CPU).
 if (L.HeatLayer) {
   const heatReset = L.HeatLayer.prototype._reset;
   const heatOnAdd = L.HeatLayer.prototype.onAdd;
   const heatOnRemove = L.HeatLayer.prototype.onRemove;
+  const HEAT_PINCH_REDRAW_MS = 60;
   L.HeatLayer.include({
     _reset() {
       heatReset.call(this);
       this._drawZoom = this._map.getZoom();
       this._drawOrigin = this._map.containerPointToLatLng([0, 0]);
+      this._drawnAt = performance.now();
     },
     _pinchZoom() {
       if (this._map._animatingZoom || this._drawOrigin == null) return;
       const scale = this._map.getZoomScale(this._map.getZoom(), this._drawZoom);
       L.DomUtil.setTransform(this._canvas, this._map.latLngToLayerPoint(this._drawOrigin), scale);
+      if (this._pinchRedraw) return;
+      const wait = Math.max(0, HEAT_PINCH_REDRAW_MS - (performance.now() - (this._drawnAt || 0)));
+      this._pinchRedraw = setTimeout(() => requestAnimationFrame(() => {
+        this._pinchRedraw = null;
+        if (this._map && !this._map._animatingZoom) this._reset();
+      }), wait);
     },
     onAdd(m) { heatOnAdd.call(this, m); m.on('zoom', this._pinchZoom, this); },
-    onRemove(m) { m.off('zoom', this._pinchZoom, this); heatOnRemove.call(this, m); }
+    onRemove(m) { m.off('zoom', this._pinchZoom, this); clearTimeout(this._pinchRedraw); this._pinchRedraw = null; heatOnRemove.call(this, m); }
   });
 }
 L.control.zoom({ position: 'bottomright' }).addTo(map);
