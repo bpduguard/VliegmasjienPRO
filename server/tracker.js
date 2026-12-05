@@ -427,7 +427,7 @@ async function pollOnce() {
 
   // Only build the (per-aircraft) snapshot when a browser is actually listening —
   // pure wasted CPU on the Pi in headless / notification-only operation.
-  if (broadcast && hasListeners()) broadcast('aircraft', snapshot());
+  if (broadcast && hasListeners()) broadcast('aircraft', snapshotDelta());
 }
 
 function computeZones(ac, cfg) {
@@ -583,7 +583,9 @@ function backgroundAircraftLookup(ac, now) {
 
 // Compact snapshot for the SSE stream / list endpoint.
 // Build the wire object for a single aircraft. `tail` bounds the trail length.
-function snapshotAircraft(ac, tail) {
+// With `since` set (a live delta update), only the trail points recorded after
+// that time are sent, as `trailAdd`, instead of the whole `trail`.
+function snapshotAircraft(ac, tail, since = null) {
   return {
     hex: ac.hex,
     flight: ac.flight || null,
@@ -618,7 +620,35 @@ function snapshotAircraft(ac, tail) {
     distKm: ac.distKm ?? null,
     firstSeen: ac.firstSeen,
     zones: ac.zones || [],
-    trail: ac.trail.length > tail ? ac.trail.slice(-tail) : ac.trail
+    ...(since == null
+      ? { trail: ac.trail.length > tail ? ac.trail.slice(-tail) : ac.trail }
+      : { trailAdd: trailSince(ac.trail, since, tail) })
+  };
+}
+function trailSince(trail, since, tail) {
+  let i = trail.length;
+  while (i > 0 && trail.length - i < tail && trail[i - 1][3] > since) i--;
+  return trail.slice(i);
+}
+
+// Live updates: the full trails (up to trailLength points per aircraft, ~5 KB per
+// plane) made up most of every broadcast, although only the newest point changes.
+// A browser gets one full snapshot() when it connects and then these deltas, which
+// carry only the points recorded since the previous one; it keeps the trails
+// itself (the SSE stream is ordered, and a reconnect starts with a full snapshot).
+let lastDeltaTs = 0;
+export function snapshotDelta() {
+  const tail = getConfig().trailLength || 120;
+  const since = lastDeltaTs;
+  const ts = Date.now();
+  lastDeltaTs = ts;
+  return {
+    ts,
+    delta: true,
+    trailMax: tail,
+    receiver: getConfig().receiver,
+    status: { lastPollOk, lastPollError, messagesTotal },
+    aircraft: getAircraftList().map((ac) => snapshotAircraft(ac, tail, since))
   };
 }
 

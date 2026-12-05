@@ -2823,6 +2823,20 @@ function connectStream() {
     const snap = JSON.parse(e.data);
     // Boarding: mark "live radar" done only when the feed poll actually succeeded.
     try { if (window.__boarding && !snap.status?.lastPollError) window.__boarding.step('feed', 'done'); } catch { /* */ }
+    // After the first (full) snapshot the server only sends each plane's new trail
+    // points (trailAdd); extend the trails we already have, capped at trailMax.
+    if (snap.delta) {
+      const max = snap.trailMax || 120;
+      for (const a of snap.aircraft) {
+        const prev = state.aircraft.get(a.hex)?.trail || [];
+        const lastTs = prev.length ? prev[prev.length - 1][3] : -Infinity;
+        const add = (a.trailAdd || []).filter((p) => p[3] > lastTs);
+        let trail = add.length ? prev.concat(add) : prev;
+        if (trail.length > max) trail = trail.slice(-max);
+        a.trail = trail;
+        delete a.trailAdd;
+      }
+    }
     state.receiver = snap.receiver;
     state.aircraft = new Map(snap.aircraft.map((a) => [a.hex, a]));
     $('#conn-status').classList.toggle('ok', !snap.status.lastPollError);
