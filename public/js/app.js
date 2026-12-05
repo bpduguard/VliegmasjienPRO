@@ -13,6 +13,7 @@ const state = {
   filter: 'all',
   airlineQuery: '',
   showLabels: true,
+  showAllTrails: (() => { try { return localStorage.getItem('vmp-trails') === '1'; } catch { return false; } })(),
   zones: [],
   config: null,
   weatherOn: false,
@@ -221,7 +222,7 @@ const I18N = {
     'layer.airspace': '🛫 Luchtruim (OpenAIP)', 'layer.metar': '🌬 Luchtvaartweer (METAR)',
     'layer.tz': '🕑 Tijdzones (UTC)', 'layer.space': '🛰 Ruimtevaart (ISS, Hubble)', 'layer.heatmap': '🔥 Heatmap',
     'layer.terminator': '🌓 Dag / nacht', 'layer.measure': '📏 Afstand meten',
-    'layer.labels': '🏷 Vliegtuiglabels', 'layer.airportsOnly': 'Alleen vliegvelden',
+    'layer.labels': '🏷 Vliegtuiglabels', 'layer.trails': '〰 Sporen van alle vliegtuigen', 'layer.airportsOnly': 'Alleen vliegvelden',
     'h2.stats': 'Statistieken', 'h2.zones': 'Monitoringzones', 'h2.alerts': 'Waarschuwingslog', 'h2.detections': 'Detecties',
     'h2.watchlist': 'Volglijst <span class="muted">(plane-alert-db-compatibel)</span>',
     'h2.spotted': 'Gespot <span class="muted">(plane-alert-db-vliegtuigen die je ontvanger zag)</span>',
@@ -520,6 +521,17 @@ $('#labels-toggle').addEventListener('change', (e) => {
   state.showLabels = e.target.checked;
   renderAircraft();
 });
+$('#trails-toggle').checked = state.showAllTrails;
+// remembered as on: show the altitude scale + layer highlight once everything below is defined
+if (state.showAllTrails) setTimeout(() => { refreshTrackHud(); refreshLayersBtn(); });
+$('#trails-toggle').addEventListener('change', (e) => {
+  state.showAllTrails = e.target.checked;
+  try { localStorage.setItem('vmp-trails', state.showAllTrails ? '1' : '0'); } catch { /* storage blocked */ }
+  if (!state.showAllTrails) clearAllTrails();
+  renderAircraft();
+  refreshTrackHud();
+  refreshLayersBtn();
+});
 
 // layers dropdown (Weather / Frequencies / Labels)
 function refreshLayersBtn() {
@@ -527,7 +539,7 @@ function refreshLayersBtn() {
     || $('#range-toggle').checked || $('#arrivals-toggle').checked || $('#space-toggle').checked
     || $('#heatmap-toggle').checked || $('#airspace-toggle').checked || $('#metar-toggle').checked
     || $('#webcam-toggle').checked || $('#tz-toggle').checked
-    || $('#terminator-toggle').checked || $('#measure-toggle').checked;
+    || $('#terminator-toggle').checked || $('#measure-toggle').checked || $('#trails-toggle').checked;
   $('#layers-btn').classList.toggle('has-active', anyOn);
 }
 $('#layers-btn').addEventListener('click', (e) => {
@@ -1783,6 +1795,38 @@ function drawSelTrail() {
   refreshTrackHud();
 }
 
+// "Trails for all aircraft" layer: every plane's recent trail (the tail the live
+// feed already carries), thinner than the selected trail and drawn on one shared
+// canvas so dozens of them stay cheap. A plane's trail is only rebuilt when it
+// gained a point; signal gaps just break the line (no markers, to limit clutter).
+const allTrailsRenderer = L.canvas({ padding: 0.3 });
+function drawAllTrail(entry, ac) {
+  const P = (ac.trail || []).filter((p) => p && p[0] != null && p[1] != null);
+  const key = P.length ? `${P.length}:${P[P.length - 1][3]}` : '';
+  if (entry.trail && entry.trailKey === key) return;
+  if (entry.trail) map.removeLayer(entry.trail);
+  entry.trail = null; entry.trailKey = key;
+  if (P.length < 2) return;
+  const group = L.layerGroup();
+  const opts = (alt) => ({ renderer: allTrailsRenderer, color: altColor(alt), weight: 1.6, opacity: 0.75, interactive: false });
+  let seg = [[P[0][0], P[0][1]]], band = altBand(P[0][2]), segAlt = P[0][2];
+  const flush = () => { if (seg.length >= 2) L.polyline(seg, opts(segAlt)).addTo(group); };
+  for (let i = 1; i < P.length; i++) {
+    const pt = [P[i][0], P[i][1]];
+    if (P[i][3] - P[i - 1][3] > TRAIL_GAP_MS) { flush(); seg = [pt]; band = altBand(P[i][2]); segAlt = P[i][2]; continue; }
+    seg.push(pt);
+    const b = altBand(P[i][2]);
+    if (b !== band) { flush(); seg = [pt]; band = b; segAlt = P[i][2]; }
+  }
+  flush();
+  entry.trail = group.addTo(map);
+}
+function removeAllTrail(entry) {
+  if (entry.trail) map.removeLayer(entry.trail);
+  entry.trail = null; entry.trailKey = '';
+}
+function clearAllTrails() { for (const entry of markers.values()) removeAllTrail(entry); }
+
 // Historical track: the recorded path of a *past* sighting session, drawn when
 // the user clicks a date in the "seen before" list. Its own layer + style so it's
 // clearly distinct from the live trail. Only one shown at a time.
@@ -1848,7 +1892,7 @@ function drawHistTrack(track) {
 function refreshTrackHud() {
   const hud = $('#track-hud');
   const hasHist = histTrackLayer.getLayers().length > 0;
-  const hasSel = selTrailLayer.getLayers().length > 0;
+  const hasSel = selTrailLayer.getLayers().length > 0 || state.showAllTrails;
   if (!hasHist && !hasSel) { hud.classList.add('hidden'); return; }
   $('#hud-bar').style.background = ALT_GRADIENT;
   $('#hud-hi').textContent = state.units === 'metric' ? `${Math.round(ALT_MAX * 0.3048 / 100) / 10} km` : `${ALT_MAX / 1000}k ft`;
@@ -1946,6 +1990,8 @@ function renderAircraft() {
     } else if (entry.labeled && entry.marker.getTooltip()?.getContent() !== labelText) {
       entry.marker.setTooltipContent(labelText);
     }
+    if (state.showAllTrails && state.selected !== ac.hex) drawAllTrail(entry, ac);
+    else if (entry.trail) removeAllTrail(entry);
     // selected: accumulate + draw the full trail (with visible gaps) + follow
     if (state.selected === ac.hex) {
       if (selTrailHex !== ac.hex) { clearSelTrail(); selTrailHex = ac.hex; }
@@ -1959,6 +2005,7 @@ function renderAircraft() {
   for (const [hex, entry] of markers) {
     if (!live.has(hex)) {
       map.removeLayer(entry.marker);
+      removeAllTrail(entry);
       markers.delete(hex);
     }
   }
