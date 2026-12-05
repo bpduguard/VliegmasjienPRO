@@ -485,6 +485,52 @@ const map = L.map('map', { center: [52.3, 4.9], zoom: 8, layers: [darkTiles], zo
 // The class comes off a frame after zoomend so the final re-position isn't animated.
 map.on('zoomstart', () => map.getContainer().classList.add('map-zooming'));
 map.on('zoomend', () => requestAnimationFrame(() => requestAnimationFrame(() => map.getContainer().classList.remove('map-zooming'))));
+
+// ---- zoom behaviour of everything else on the map
+// Fixed-size dots as HTML markers: Leaflet's circleMarker is drawn in the vector
+// layer, which is scaled like a picture while zooming, so the dots grew/shrank and
+// snapped back afterwards. Same options as circleMarker (radius, color, weight,
+// fillColor, fillOpacity, interactive).
+function dotMarker(latlng, o = {}) {
+  const r = o.radius ?? 5, w = o.weight ?? 3, size = 2 * r + w;
+  const html = `<svg width="${size}" height="${size}" viewBox="0 0 ${size} ${size}"><circle cx="${size / 2}" cy="${size / 2}" r="${r}"`
+    + ` fill="${o.fillColor || o.color || '#38bdf8'}" fill-opacity="${o.fillOpacity ?? 0.2}" stroke="${o.color || '#38bdf8'}" stroke-width="${w}"/></svg>`;
+  return L.marker(latlng, {
+    interactive: o.interactive ?? false,
+    icon: L.divIcon({ className: 'map-dot', html, iconSize: [size, size], iconAnchor: [size / 2, size / 2] })
+  });
+}
+// Lines and shapes: while pinch-zooming Leaflet only scales the vector layer, so
+// line widths swelled/shrank and snapped back when the fingers lifted. Redraw at
+// the live zoom instead. (Leaflet's own animated zoom steps, ~0.25 s, still scale.)
+L.Renderer.include({
+  _onZoom() {
+    if (this._map._animatingZoom) { this._updateTransform(this._map.getCenter(), this._map.getZoom()); return; }
+    this._reset();
+  }
+});
+// The heatmap plugin follows Leaflet's animated zoom but not a pinch: its canvas
+// stayed put until the pinch ended. Move/scale it with the map while pinching
+// (it is redrawn properly at the end of the zoom).
+if (L.HeatLayer) {
+  const heatReset = L.HeatLayer.prototype._reset;
+  const heatOnAdd = L.HeatLayer.prototype.onAdd;
+  const heatOnRemove = L.HeatLayer.prototype.onRemove;
+  L.HeatLayer.include({
+    _reset() {
+      heatReset.call(this);
+      this._drawZoom = this._map.getZoom();
+      this._drawOrigin = this._map.containerPointToLatLng([0, 0]);
+    },
+    _pinchZoom() {
+      if (this._map._animatingZoom || this._drawOrigin == null) return;
+      const scale = this._map.getZoomScale(this._map.getZoom(), this._drawZoom);
+      L.DomUtil.setTransform(this._canvas, this._map.latLngToLayerPoint(this._drawOrigin), scale);
+    },
+    onAdd(m) { heatOnAdd.call(this, m); m.on('zoom', this._pinchZoom, this); },
+    onRemove(m) { m.off('zoom', this._pinchZoom, this); heatOnRemove.call(this, m); }
+  });
+}
 L.control.zoom({ position: 'bottomright' }).addTo(map);
 L.control.layers({ Dark: darkTiles, Light: lightTiles }, {}, { position: 'bottomright' }).addTo(map);
 
@@ -1347,8 +1393,8 @@ async function loadMetar() {
   if (token !== metarLoadToken || !state.metarOn) return;
   metarLayer.clearLayers();
   for (const m of data.stations || []) {
-    L.circleMarker([m.lat, m.lon], {
-      radius: 6, color: '#0b1220', weight: 1, fillColor: FLT_CAT_COLORS[m.fltCat] || '#94a3b8', fillOpacity: 0.95
+    dotMarker([m.lat, m.lon], {
+      radius: 6, color: '#0b1220', weight: 1, fillColor: FLT_CAT_COLORS[m.fltCat] || '#94a3b8', fillOpacity: 0.95, interactive: true
     }).bindPopup(metarPopup(m), { maxWidth: 340, maxHeight: 360 }).bindTooltip(m.id, { direction: 'top' }).addTo(metarLayer);
   }
 }
@@ -1488,7 +1534,7 @@ function mBearing(a, b) {
 }
 function redrawMeasure() {
   measureLayer.clearLayers();
-  for (const p of measurePts) L.circleMarker(p, { radius: 4, color: '#38bdf8', weight: 2, fillColor: '#38bdf8', fillOpacity: 1 }).addTo(measureLayer);
+  for (const p of measurePts) dotMarker(p, { radius: 4, color: '#38bdf8', weight: 2, fillColor: '#38bdf8', fillOpacity: 1 }).addTo(measureLayer);
   if (measurePts.length >= 2) {
     L.polyline(measurePts, { color: '#38bdf8', weight: 2, dashArray: '5 5' }).addTo(measureLayer);
     let total = 0;
@@ -1767,8 +1813,8 @@ function drawAltTrack(layer, pts, weight) {
       const a = [P[i - 1][0], P[i - 1][1]], b = [P[i][0], P[i][1]];
       L.polyline([a, b], { color: '#fbbf24', weight: 2, opacity: 0.85, dashArray: '3 8' })
         .bindTooltip('Signal gap', { sticky: true }).addTo(layer);
-      L.circleMarker(a, { radius: 3, color: '#fbbf24', weight: 1.5, fillColor: '#1b2238', fillOpacity: 1 }).addTo(layer);
-      L.circleMarker(b, { radius: 3, color: '#fbbf24', weight: 1.5, fillColor: '#1b2238', fillOpacity: 1 }).addTo(layer);
+      dotMarker(a, { radius: 3, color: '#fbbf24', weight: 1.5, fillColor: '#1b2238', fillOpacity: 1 }).addTo(layer);
+      dotMarker(b, { radius: 3, color: '#fbbf24', weight: 1.5, fillColor: '#1b2238', fillOpacity: 1 }).addTo(layer);
       seg = [[P[i][0], P[i][1]]]; band = altBand(P[i][2]); segAlt = P[i][2];
     } else {
       seg.push([P[i][0], P[i][1]]);
@@ -1833,9 +1879,9 @@ function drawHistTrack(track) {
   if (!pts.length) return;
   drawAltTrack(histTrackLayer, pts, 3.5); // coloured by altitude
   const start = pts[0], end = pts[pts.length - 1];
-  L.circleMarker([start[0], start[1]], { radius: 5, color: '#22c55e', weight: 2, fillColor: '#0a1024', fillOpacity: 1 })
+  dotMarker([start[0], start[1]], { radius: 5, color: '#22c55e', weight: 2, fillColor: '#0a1024', fillOpacity: 1, interactive: true })
     .bindTooltip(`Track start · ${fmt.dateTime(start[3])}`).addTo(histTrackLayer);
-  L.circleMarker([end[0], end[1]], { radius: 5, color: '#ef4444', weight: 2, fillColor: '#0a1024', fillOpacity: 1 })
+  dotMarker([end[0], end[1]], { radius: 5, color: '#ef4444', weight: 2, fillColor: '#0a1024', fillOpacity: 1, interactive: true })
     .bindTooltip(`Track end · ${fmt.dateTime(end[3])}`).addTo(histTrackLayer);
   // Stop following the live plane so the fit doesn't get yanked away, then frame it.
   state.follow = false; $('#d-follow').classList.remove('active');
@@ -1871,7 +1917,7 @@ function updateTrackScrub(idx) {
   scrubLayer.clearLayers();
   const p = histTrackPts[idx];
   if (!p) return;
-  L.circleMarker([p.lat, p.lon], { radius: 7, color: '#fff', weight: 2, fillColor: altColor(p.alt), fillOpacity: 1 })
+  dotMarker([p.lat, p.lon], { radius: 7, color: '#fff', weight: 2, fillColor: altColor(p.alt), fillOpacity: 1 })
     .addTo(scrubLayer);
   const parts = [fmt.dateTime(p.ts), fmt.alt(p.alt)];
   if (p.gs != null) parts.push(fmt.spd(p.gs));
@@ -3900,7 +3946,7 @@ async function initWxRadar() {
     const rmap = L.map('wx-radar', { center, zoom: 7, zoomControl: true, attributionControl: false });
     L.tileLayer(cartoUrl('dark_all'), { subdomains: 'abcd', maxZoom: 12 }).addTo(rmap);
     if (rcv && rcv.lat != null) {
-      L.circleMarker(center, { radius: 5, color: '#38bdf8', weight: 2, fillColor: '#38bdf8', fillOpacity: 0.7 }).addTo(rmap);
+      dotMarker(center, { radius: 5, color: '#38bdf8', weight: 2, fillColor: '#38bdf8', fillOpacity: 0.7 }).addTo(rmap);
     }
     wxRadar = { map: rmap, frames: [], layers: [], idx: 0, timer: null, playing: true, cloudLayer: null };
     $('#wx-radar-play').addEventListener('click', toggleWxRadar);
