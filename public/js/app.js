@@ -1951,7 +1951,8 @@ const SHAPES = {
     'M13 4 L13.7 11 L24 12 L24 13 L13.7 12.6 L13.5 19 L15.5 21 L15.5 22 L13 21.2 L10.5 22 L10.5 21 L12.5 19 L12.3 12.6 L2 13 L2 12 L12.3 11 Z'
 };
 SHAPES.heavy4 = SHAPES.heavy;
-// Engine pods drawn on top of the wing, sticking out ahead of the leading edge:
+// Engine pods hung under the wing (drawn first, so the wing covers their back
+// half), sticking out ahead of the leading edge:
 // [centre x, top y, width, length].
 const ENGINES = {
   airliner: [[7.4, 9.0, 2.5, 5], [18.6, 9.0, 2.5, 5]],
@@ -1982,7 +1983,7 @@ function planeSvg(kind, color, track, onGround) {
     const k = SHAPES[kind] ? kind : 'airliner';
     const pods = (ENGINES[k] || []).map(([x, y, w, h]) =>
       `<rect x="${x - w / 2}" y="${y}" width="${w}" height="${h}" rx="${w / 2}" fill="${color}" ${stroke}/>`).join('');
-    shape = `<g transform="rotate(${rot} 13 13)"><path fill="${color}" ${stroke} d="${SHAPES[k]}"/>${pods}</g>`;
+    shape = `<g transform="rotate(${rot} 13 13)">${pods}<path fill="${color}" ${stroke} d="${SHAPES[k]}"/></g>`;
   }
   return `<svg width="26" height="26" viewBox="0 0 26 26" xmlns="http://www.w3.org/2000/svg">${shape}</svg>`;
 }
