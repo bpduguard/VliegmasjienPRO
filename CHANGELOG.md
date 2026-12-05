@@ -14,6 +14,10 @@ The app version is shown in **Settings** and reported by `GET /api/status`.
   to just that filter row, hiding search, Source, Replay, Auto-follow and Layers so the map gets more
   room. It is collapsed by default in the phone view and expanded otherwise; pressing the button stores
   a manual choice per browser, and pressing it back to the default clears it again.
+- **Icon legend opens upwards and closes on an outside tap.** The legend is now a popover above its
+  button instead of pushing the button up the screen, and tapping anywhere else (or Escape) closes it.
+- **Altitude bar no longer covers the aircraft details on small screens.** When the detail panel is a
+  bottom sheet, the altitude colour bar / track scrubber moves up to sit just above it.
 
 ## 1.55.0
 - **Request timing to catch speed regressions (`/metrics`).** The app now records how long each request
