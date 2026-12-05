@@ -20,6 +20,8 @@ The app version is shown in **Settings** and reported by `GET /api/status`.
   bottom sheet, the altitude colour bar / track scrubber moves up to sit just above it.
 - **Tap the map to close the aircraft details.** A tap or click on empty map now closes the detail
   panel, like ✕; tapping another plane still switches to it.
+- **Legend button tucked into the bottom-left corner in the phone view.** It shows as an icon-only ❔
+  next to the altitude colour bar, on the same row, instead of taking up a row of its own underneath.
 
 ## 1.55.0
 - **Request timing to catch speed regressions (`/metrics`).** The app now records how long each request

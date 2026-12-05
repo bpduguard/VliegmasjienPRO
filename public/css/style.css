@@ -695,6 +695,16 @@ body.phone-mode #tabs button { padding: 9px 14px; font-size: 1rem; flex: 0 0 aut
 body.phone-mode button, body.phone-mode .btnlink { padding: 9px 14px; }
 body.phone-mode input, body.phone-mode select { padding: 9px 11px; font-size: 16px; } /* 16px avoids iOS zoom-on-focus */
 body.phone-mode .webcam-panel { right: 10px; left: 10px; width: auto; }
+/* bottom row: icon-only ❔ legend button at the bottom-left, level with the altitude
+   bar (which drops into the row the button used to take); both stay just above
+   the attribution line. The legend popover then opens from the left edge. */
+body.phone-mode .track-hud { bottom: 22px; min-height: 34px; padding-top: 4px; padding-bottom: 4px; }
+/* with the track scrubber it's (nearly) full width: keep it above the button row */
+body.phone-mode .track-hud.has-scrub { bottom: 64px; }
+body.phone-mode #legend { left: 10px; bottom: 22px; transform: none; }
+body.phone-mode #legend-toggle { height: 34px; padding: 0 10px; }
+body.phone-mode #legend-toggle .legend-label { display: none; }
+body.phone-mode #legend-body { left: 0; transform: none; }
 body.phone-mode .fids-table .col-ac, body.phone-mode .fids-table .col-prog { display: none; }
 body.phone-mode #settings-top { gap: 12px; }
 body.phone-mode .wx-acts { grid-template-columns: 1fr 1fr; }
