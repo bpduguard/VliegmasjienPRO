@@ -13,6 +13,70 @@
   <link rel="stylesheet" href="css/style.css" />
 </head>
 <body>
+  <!-- Boarding / loading screen. Lives in the HTML so the scene paints on the
+       very first frame (before app.js runs); app.js ticks the real checklist and
+       flies it away once the app is ready. See initBoarding() in app.js. -->
+  <div id="boarding" class="boarding" role="status" aria-live="polite" aria-label="VliegmasjienPRO wordt geladen">
+    <div class="bd-scene" aria-hidden="true">
+      <div class="bd-stars"></div>
+      <div class="bd-moon"></div>
+      <svg class="bd-runway" viewBox="0 0 800 450" preserveAspectRatio="xMidYMax slice">
+        <defs>
+          <linearGradient id="bd-horizon" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="#16305e" stop-opacity="0.9"/>
+            <stop offset="1" stop-color="#0a0f1c" stop-opacity="0"/>
+          </linearGradient>
+          <radialGradient id="bd-beacon-g" cx="0.5" cy="0.5" r="0.5">
+            <stop offset="0" stop-color="#fff2c2"/>
+            <stop offset="1" stop-color="#fff2c2" stop-opacity="0"/>
+          </radialGradient>
+        </defs>
+        <!-- horizon haze -->
+        <rect x="0" y="210" width="800" height="90" fill="url(#bd-horizon)"/>
+        <!-- apron / ground -->
+        <rect x="0" y="236" width="800" height="214" fill="#0a0f1c"/>
+        <!-- runway -->
+        <polygon class="bd-rw" points="300,420 500,420 422,238 378,238"/>
+        <line class="bd-center" x1="400" y1="414" x2="400" y2="242"/>
+        <!-- threshold lights -->
+        <g class="bd-thresh">
+          <circle cx="312" cy="418" r="3"/><circle cx="350" cy="418" r="3"/>
+          <circle cx="400" cy="418" r="3"/><circle cx="450" cy="418" r="3"/><circle cx="488" cy="418" r="3"/>
+        </g>
+        <!-- edge lead-in lights (chase toward the horizon) -->
+        <g class="bd-edge">
+          <circle cx="300" cy="420" r="3.4"/><circle cx="316" cy="384" r="3.1"/><circle cx="332" cy="348" r="2.8"/>
+          <circle cx="347" cy="312" r="2.5"/><circle cx="362" cy="276" r="2.2"/><circle cx="378" cy="240" r="1.9"/>
+          <circle cx="500" cy="420" r="3.4"/><circle cx="484" cy="384" r="3.1"/><circle cx="468" cy="348" r="2.8"/>
+          <circle cx="453" cy="312" r="2.5"/><circle cx="438" cy="276" r="2.2"/><circle cx="422" cy="240" r="1.9"/>
+        </g>
+        <!-- control tower -->
+        <g class="bd-tower">
+          <rect x="590" y="250" width="16" height="188" fill="#141c33"/>
+          <rect x="576" y="226" width="44" height="30" rx="4" fill="#1b2540" stroke="#2b3b63"/>
+          <rect x="582" y="232" width="32" height="13" rx="2" fill="#ffd27a" opacity="0.85"/>
+          <rect x="586" y="438" width="24" height="10" fill="#0d1526"/>
+          <circle class="bd-beacon-dot" cx="598" cy="220" r="3" fill="#fff2c2"/>
+          <circle class="bd-beacon" cx="598" cy="220" r="26" fill="url(#bd-beacon-g)"/>
+        </g>
+      </svg>
+      <div class="bd-plane"><span class="bd-vapor"></span><span class="bd-jet">✈</span></div>
+    </div>
+    <div class="bd-panel" role="dialog" aria-label="Incheckstatus">
+      <div class="bd-head">
+        <span class="bd-brand">✈ <strong>Vliegmasjien</strong>PRO</span>
+        <span class="bd-tagline" id="bd-tagline">Klaarmaken voor vertrek…</span>
+      </div>
+      <ul class="bd-board" id="bd-board"></ul>
+      <div class="bd-prog"><span class="bd-prog-fill" id="bd-bar"></span></div>
+      <div class="bd-foot">
+        <span class="bd-pct"><b id="bd-pct">0</b>%</span>
+        <span class="bd-note" id="bd-note">Aan de gate…</span>
+        <button type="button" class="bd-skip" id="bd-skip">Direct naar de kaart →</button>
+      </div>
+    </div>
+  </div>
+
   <header id="topbar">
     <div class="brand" id="brand">✈ <strong>Vliegmasjien</strong>PRO</div>
     <div id="season-fx" aria-hidden="true"></div>

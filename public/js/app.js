@@ -484,6 +484,121 @@ const map = L.map('map', { center: [52.3, 4.9], zoom: 8, layers: [darkTiles], zo
 L.control.zoom({ position: 'bottomright' }).addTo(map);
 L.control.layers({ Dark: darkTiles, Light: lightTiles }, {}, { position: 'bottomright' }).addTo(map);
 
+// ----------------------------------------------------------------- boarding / loading screen
+// A night-airport "check-in" screen shown while the app warms up after a
+// (re)start. It ticks off the REAL warm-up steps (see /api/warmup + client
+// events) on a split-flap board, then flies away to reveal the map. Fail-safe:
+// it always dismisses — on completion, a grace timeout, a hard cap, Skip, or any
+// error — so it can never trap the viewer.
+(function initBoarding() {
+  const el = document.getElementById('boarding');
+  if (!el) return;
+  const HARD_CAP = 12000, MAP_FALLBACK = 4500, FEED_GRACE = 6500, EXTRA = 2500;
+  // absolute last resort: whatever happens below, the screen goes away
+  const failsafe = setTimeout(() => { try { el.classList.add('bd-gone'); } catch { /* */ } }, HARD_CAP + 3000);
+  try {
+    const boardEl = document.getElementById('bd-board');
+    const barEl = document.getElementById('bd-bar');
+    const pctEl = document.getElementById('bd-pct');
+    const noteEl = document.getElementById('bd-note');
+    const skipEl = document.getElementById('bd-skip');
+    const FLAP = { pending: 'WACHT', active: 'BEZIG', done: 'OK', warn: 'LET OP' };
+    const rows = [
+      { k: 'config',  ico: '🎫', name: 'Boarding pass',       essential: true,  authOnly: false },
+      { k: 'map',     ico: '🧳', name: 'Check-in',            essential: true,  authOnly: false },
+      { k: 'feed',    ico: '🛂', name: 'Douane · live radar', essential: true,  authOnly: false },
+      { k: 'stats',   ico: '📋', name: 'Vluchtplan · stats',  essential: false, authOnly: true },
+      { k: 'weather', ico: '⛽', name: 'Bijtanken · weer',    essential: false, authOnly: true }
+    ];
+    const st = {}, node = {};
+    rows.forEach((r) => { st[r.k] = 'pending'; r.hidden = r.authOnly; });
+    let essentialsAt = null, departed = false;
+    const visible = () => rows.filter((r) => !r.hidden);
+    const done = (k) => st[k] === 'done' || st[k] === 'warn';
+
+    function render() {
+      boardEl.innerHTML = '';
+      for (const r of visible()) {
+        const li = document.createElement('li');
+        li.className = 'bd-row' + (done(r.k) ? '' : ' bd-pending');
+        li.innerHTML = '<span class="bd-row-ico"></span><span class="bd-row-name"></span>';
+        li.querySelector('.bd-row-ico').textContent = r.ico;
+        li.querySelector('.bd-row-name').textContent = r.name;
+        const flap = document.createElement('span');
+        flap.className = 'bd-flap'; flap.dataset.s = st[r.k]; flap.textContent = FLAP[st[r.k]];
+        li.appendChild(flap);
+        boardEl.appendChild(li);
+        node[r.k] = { li, flap };
+      }
+    }
+    function setState(k, s) {
+      const r = rows.find((x) => x.k === k);
+      if (!r || departed || st[k] === s) return;
+      if (done(k) && s !== 'done') return; // never downgrade a finished row
+      st[k] = s;
+      const n = node[k];
+      if (n) {
+        n.li.classList.toggle('bd-pending', !done(k));
+        n.flap.classList.remove('bd-flip'); void n.flap.offsetWidth; n.flap.classList.add('bd-flip');
+        setTimeout(() => { if (n.flap) { n.flap.dataset.s = s; n.flap.textContent = FLAP[s]; } }, 170);
+      }
+      update();
+    }
+    function setAuthed(isAuth) {
+      rows.forEach((r) => { if (r.authOnly) r.hidden = !isAuth; });
+      render(); update();
+    }
+    function update() {
+      if (departed) return;
+      const vis = visible();
+      const complete = vis.filter((r) => done(r.k)).length;
+      const pct = vis.length ? Math.round((complete / vis.length) * 100) : 0;
+      barEl.style.width = pct + '%'; pctEl.textContent = String(pct);
+      const next = vis.find((r) => !done(r.k));
+      noteEl.textContent = next
+        ? 'Bezig: ' + next.name.replace(/·.*/, '').trim() + '…'
+        : (vis.some((r) => st[r.k] === 'warn') ? 'Ingestapt — let op enkele checks' : 'Klaar voor vertrek ✈');
+      const essentialsDone = vis.filter((r) => r.essential).every((r) => done(r.k));
+      if (vis.every((r) => done(r.k))) return depart();
+      if (essentialsDone) {
+        if (essentialsAt == null) essentialsAt = Date.now();
+        else if (Date.now() - essentialsAt > EXTRA) return depart();
+      }
+    }
+    function depart() {
+      if (departed) return; departed = true;
+      clearTimeout(failsafe);
+      for (const r of visible()) if (!done(r.k)) { st[r.k] = 'warn'; const n = node[r.k]; if (n) { n.flap.dataset.s = 'warn'; n.flap.textContent = FLAP.warn; n.li.classList.remove('bd-pending'); } }
+      const warn = visible().some((r) => st[r.k] === 'warn');
+      barEl.style.width = '100%'; pctEl.textContent = '100';
+      noteEl.textContent = warn ? 'Opstijgen — enkele checks overgeslagen' : 'Opstijgen ✈';
+      el.classList.add('bd-departing');
+      setTimeout(() => { el.classList.add('bd-gone'); try { map.invalidateSize(); } catch { /* */ } }, 1000);
+    }
+
+    render();
+    setTimeout(() => { ['config', 'map', 'feed'].forEach((k) => { if (st[k] === 'pending') setState(k, 'active'); }); }, 350);
+    try { darkTiles.on('load', () => setState('map', 'done')); } catch { /* */ }
+    setTimeout(() => setState('map', 'done'), MAP_FALLBACK);     // slow/blocked tiles: proceed anyway
+    setTimeout(() => { if (!done('feed')) setState('feed', 'warn'); }, FEED_GRACE); // no live feed: enter with a warning
+    setTimeout(depart, HARD_CAP);                                 // never trap the viewer
+    (async function poll() {
+      if (departed) return;
+      try {
+        const w = await (await fetch('/api/warmup', { cache: 'no-store' })).json();
+        if (w.feed && w.feed.live) setState('feed', 'done');
+        if (w.warm && w.warm.stats) setState('stats', 'done');
+        if (w.warm && (w.warm.weather || w.warm.weatherApplicable === false)) setState('weather', 'done');
+      } catch { /* server still coming up — keep polling */ }
+      if (!departed) setTimeout(poll, 600);
+    })();
+    skipEl.addEventListener('click', depart);
+    window.__boarding = { step: setState, authed: setAuthed };
+  } catch (e) {
+    el.classList.add('bd-gone'); // anything unexpected: reveal the app rather than block it
+  }
+})();
+
 let receiverMarker = null;
 let centeredOnce = false;
 
@@ -2543,6 +2658,8 @@ function connectStream() {
   const es = new EventSource('/api/stream');
   es.addEventListener('aircraft', (e) => {
     const snap = JSON.parse(e.data);
+    // Boarding: mark "live radar" done only when the feed poll actually succeeded.
+    try { if (window.__boarding && !snap.status?.lastPollError) window.__boarding.step('feed', 'done'); } catch { /* */ }
     state.receiver = snap.receiver;
     state.aircraft = new Map(snap.aircraft.map((a) => [a.hex, a]));
     $('#conn-status').classList.toggle('ok', !snap.status.lastPollError);
@@ -4161,6 +4278,8 @@ function renderSkyObjects(d) {
 
 (async function boot() {
   await loadAuth();
+  // Boarding screen: session resolved → "boarding pass" done; reveal auth-only rows.
+  try { window.__boarding && (window.__boarding.authed(isAuthed()), window.__boarding.step('config', 'done')); } catch { /* */ }
   try {
     state.config = await (await fetch('/api/config')).json();
     state.units = state.config.ui?.units || 'aviation';

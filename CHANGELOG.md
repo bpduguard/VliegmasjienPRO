@@ -2,6 +2,17 @@
 
 The app version is shown in **Settings** and reported by `GET /api/status`.
 
+## 1.57.0
+- **Boarding / loading screen after a (re)start.** Opening the app now shows a night-airport scene —
+  runway with chasing edge lights, control tower, moon and a departing jet — with a split-flap “check-in”
+  board that ticks off the **real** warm-up steps: Boarding pass (session), Check-in (map ready), Douane
+  (live radar feed), Vluchtplan (statistics cache) and Bijtanken (weather prefetch). Progress is honest —
+  it reads a new lightweight `GET /api/warmup` plus live client events, so the percentage reflects what
+  the server is actually doing, not a fake timer. It flies away by itself the moment the essentials are
+  ready (revealing the map), and can never trap you: a “Direct naar de kaart →” skip button, a feed grace
+  period (enters with a warning if there’s no live radar yet), a hard cap, and a pure-CSS failsafe if the
+  scripts never load. Honours `prefers-reduced-motion` (static scene, no animation).
+
 ## 1.56.0
 - **Stargazing outlook now agrees between the Weather tab and Sky Watch.** The “Star gazing” activity on
   the Weather tab used its own simplified scorer (best single hour, ignoring the Moon and dew), which made

@@ -479,6 +479,9 @@ function makeTtlCache(ttlMs, max = 40) {
 }
 const statsCache = makeTtlCache(30000);
 const spottedCache = makeTtlCache(20000);
+// Real warm-up progress (set by warmCaches), surfaced by GET /api/warmup so the
+// boarding/loading screen's progress reflects what the server is actually doing.
+const warmState = { stats: false, weather: false };
 
 app.get('/api/stats', (req, res) => {
   const days = Math.min(365, Math.max(1, parseInt(req.query.days, 10) || 7));
@@ -551,6 +554,23 @@ app.get('/api/status', (req, res) => {
   };
   if (!authed(req)) status.receiver = { lat: null, lon: null }; // never expose the location publicly
   res.json(status);
+});
+
+// Lightweight, public readiness signal for the boarding/loading screen. No
+// location data (aircraft count is already public on the live map); just
+// booleans + counts so the checklist can tick off real steps and show an honest
+// percentage. Registered before the /api 404 catch-all.
+app.get('/api/warmup', (req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  const t = trackerStatus();
+  const feedLive = !!(t.lastPollOk && Date.now() - t.lastPollOk < 60000);
+  const r = getConfig().receiver;
+  res.json({
+    ready: true,
+    uptimeMs: Math.round(process.uptime() * 1000),
+    feed: { live: feedLive, aircraft: t.aircraftCount ?? 0 },
+    warm: { stats: warmState.stats, weather: warmState.weather, weatherApplicable: r?.lat != null && r?.lon != null }
+  });
 });
 
 // Read-only diagnostics for the Settings "System health" panel (auth-only — it
@@ -1305,11 +1325,16 @@ function warmCaches() {
   try { statsCache.set('s:7', statsSummary(7)); } catch (e) { /* best-effort */ }
   try { statsCache.set('s:30', statsSummary(30)); } catch (e) { /* best-effort */ }
   try { statsCache.set('r:30', recordsSummary(30)); } catch (e) { /* best-effort */ }
+  warmState.stats = true;
   // Weather: prefetch the forecast for the receiver so the Weather tab and Sky
   // Watch (both use getForecast) don't pay the first network fetch on first open.
   const r = getConfig().receiver;
   if (r?.lat != null && r?.lon != null) {
-    getForecast(r.lat, r.lon).then(() => console.log('[warm] forecast prefetched')).catch(() => {});
+    getForecast(r.lat, r.lon)
+      .then(() => { warmState.weather = true; console.log('[warm] forecast prefetched'); })
+      .catch(() => { /* leave weather flag false; the loader doesn't block on it */ });
+  } else {
+    warmState.weather = true; // nothing to prefetch — consider it done
   }
   console.log('[warm] stats cache primed');
 }
