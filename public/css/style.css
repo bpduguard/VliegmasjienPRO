@@ -1315,3 +1315,15 @@ body.kiosk-ctrl .kio-ctrl { opacity: 1; pointer-events: auto; }
 .ai-input button { background: var(--accent); border: none; color: #04121f; font-weight: 700;
   border-radius: 8px; padding: 0 14px; cursor: pointer; }
 body.kiosk .ai-fab, body.kiosk .ai-panel { display: none !important; }
+
+/* Kiosk "World time" scene */
+.wt-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+.wt-card { background: rgba(12,20,40,.6); border: 1px solid #22304f; border-radius: 14px; padding: 16px 18px; text-align: center; }
+.wt-top { display: flex; align-items: center; justify-content: center; gap: 10px; margin-bottom: 6px; }
+.wt-flag { width: 1.5em; height: 1.1em; border-radius: 3px; box-shadow: 0 1px 3px rgba(0,0,0,.5); }
+.wt-city { font-size: 18px; color: #cdd8ee; font-weight: 600; }
+.wt-time { font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace; font-weight: 800;
+  font-size: 44px; letter-spacing: 1px; color: #eaf1ff; font-variant-numeric: tabular-nums;
+  text-shadow: 0 2px 14px rgba(60,120,200,.3); line-height: 1.1; }
+.wt-wx { margin-top: 6px; font-size: 22px; color: #9fd0ff; font-variant-numeric: tabular-nums; }
+@media (max-width: 760px) { .wt-grid { grid-template-columns: repeat(2, 1fr); } .wt-time { font-size: 34px; } }

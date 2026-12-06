@@ -119,6 +119,44 @@ export async function getForecast(lat, lon) {
   }
 }
 
+// --------------------------------------------------- world clock weather
+// Current temperature + condition for a few fixed world cities, for the kiosk
+// "World time" scene. One batched Open-Meteo call, cached (weather changes
+// slowly). The city list (name, timezone, flag) lives client-side; here we only
+// return temp/code/is_day keyed by id.
+const WORLD_CITIES = [
+  { id: 'nyc', lat: 40.7128, lon: -74.0060 },
+  { id: 'lon', lat: 51.5074, lon: -0.1278 },
+  { id: 'syd', lat: -33.8688, lon: 151.2093 },
+  { id: 'tyo', lat: 35.6762, lon: 139.6503 },
+  { id: 'lax', lat: 34.0522, lon: -118.2437 },
+  { id: 'ams', lat: 52.3676, lon: 4.9041 }
+];
+let worldCache = { ts: 0, data: null };
+export async function getWorldWeather() {
+  if (worldCache.data && Date.now() - worldCache.ts < 20 * 60000) return worldCache.data;
+  const lats = WORLD_CITIES.map((c) => c.lat).join(',');
+  const lons = WORLD_CITIES.map((c) => c.lon).join(',');
+  const url = `${OPEN_METEO_BASE}?latitude=${lats}&longitude=${lons}&current=temperature_2m,weather_code,is_day&timezone=UTC`;
+  try {
+    const resp = await extFetch(url, { signal: AbortSignal.timeout(12000) });
+    if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+    const j = await resp.json();
+    const arr = Array.isArray(j) ? j : [j];
+    const data = WORLD_CITIES.map((c, i) => ({
+      id: c.id,
+      temp: arr[i]?.current?.temperature_2m ?? null,
+      code: arr[i]?.current?.weather_code ?? null,
+      isDay: arr[i]?.current?.is_day ?? 1
+    }));
+    worldCache = { ts: Date.now(), data };
+    return data;
+  } catch (e) {
+    if (worldCache.data) return worldCache.data; // stale is fine for a world clock
+    throw e;
+  }
+}
+
 // --------------------------------------------------------------- warnings
 // Fixed thresholds on the trusted forecast. Each level escalates: advisory <
 // warning < severe. Kept deliberately conservative so an "extreme" warning

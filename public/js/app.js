@@ -254,6 +254,7 @@ const I18N = {
     'kio.busiestAirline': 'drukste maatschappij', 'kio.newTypes': 'nieuwe types', 'kio.newOperators': 'nieuwe operators',
     'kio.notAvailable': 'Niet beschikbaar.', 'kio.recentCatches': 'Laatste vangsten',
     'kio.noCatches': 'Nog geen vangsten in de laatste 24 uur.',
+    'kio.worldtime': 'Wereldtijd', 'kio.city.tokyo': 'Tokio',
     // boarding / loading screen
     'bd.tagline': 'Klaarmaken voor vertrek…', 'bd.skip': 'Direct naar de kaart →', 'bd.gate': 'Aan de gate…',
     'bd.boardingpass': 'Boarding pass', 'bd.checkin': 'Check-in', 'bd.customs': 'Douane · live radar',
@@ -4370,7 +4371,7 @@ async function aiAsk(q) {
 // has (live SSE state + the cached stats/spotted endpoints). It reuses the one
 // map instance behind a transparent overlay — no second map, no new network load.
 const kiosk = (function () {
-  let active = false, idx = 0, paused = false, timer = null, idleTimer = null, clockTimer = null;
+  let active = false, idx = 0, paused = false, timer = null, idleTimer = null, clockTimer = null, worldClockTimer = null;
   const PERIOD = 12000;
   const stageEl = () => document.getElementById('kio-stage');
   const liveAircraft = () => [...state.aircraft.values()].filter((a) => !a.onGround && a.lat != null);
@@ -4379,9 +4380,47 @@ const kiosk = (function () {
   const scenes = [
     { id: 'live', live: true, render: renderLive },
     { id: 'overhead', live: true, render: renderOverhead },
+    { id: 'worldtime', live: false, render: renderWorldTime },
     { id: 'today', live: false, render: renderToday },
     { id: 'catches', live: false, render: renderCatches }
   ];
+  // World cities: name, IANA timezone, flag (ISO code for flag-icons).
+  const WORLD = [
+    { id: 'ams', name: 'Amsterdam',   tz: 'Europe/Amsterdam',    cc: 'nl' },
+    { id: 'lon', name: 'London',      tz: 'Europe/London',       cc: 'gb' },
+    { id: 'nyc', name: 'New York',    tz: 'America/New_York',    cc: 'us' },
+    { id: 'lax', name: 'Los Angeles', tz: 'America/Los_Angeles', cc: 'us' },
+    { id: 'tyo', name: 'Tokyo',       tz: 'Asia/Tokyo',          cc: 'jp' },
+    { id: 'syd', name: 'Sydney',      tz: 'Australia/Sydney',    cc: 'au' }
+  ];
+  const wtTime = (tz) => { try { return new Date().toLocaleTimeString('en-GB', { timeZone: tz, hour12: false, hour: '2-digit', minute: '2-digit', second: '2-digit' }); } catch { return '--:--:--'; } };
+  let wtWeather = { ts: 0, byId: {} };
+  async function renderWorldTime() {
+    // refresh the (slowly-changing) weather at most every 5 min
+    if (Date.now() - wtWeather.ts > 5 * 60000) {
+      try {
+        const d = await (await fetch('/api/worldclock')).json();
+        const byId = {}; for (const c of (d.cities || [])) byId[c.id] = c;
+        wtWeather = { ts: Date.now(), byId };
+      } catch { /* keep last; times still work without weather */ }
+    }
+    const names = { Tokyo: tr('kio.city.tokyo', 'Tokyo'), 'New York': tr('kio.city.newyork', 'New York'), 'Los Angeles': tr('kio.city.losangeles', 'Los Angeles') };
+    const cards = WORLD.map((c) => {
+      const w = wtWeather.byId[c.id];
+      const wx = w && w.code != null ? `${wxCondition(w.code, w.isDay)[0]} ${w.temp != null ? Math.round(w.temp) + '°' : ''}` : '';
+      return `<div class="wt-card">
+        <div class="wt-top"><span class="fi fi-${esc(c.cc)} wt-flag"></span><span class="wt-city">${esc(names[c.name] || c.name)}</span></div>
+        <div class="wt-time" data-tz="${esc(c.tz)}">${wtTime(c.tz)}</div>
+        <div class="wt-wx">${wx}</div>
+      </div>`;
+    }).join('');
+    return `<div class="kio-card kio-wide"><h2 class="kio-h">🌍 ${tr('kio.worldtime', 'World time')}</h2><div class="wt-grid">${cards}</div></div>`;
+  }
+  function updateWorldClocks() {
+    for (const el of document.querySelectorAll('#kio-stage .wt-time')) {
+      const tz = el.getAttribute('data-tz'); if (tz) el.textContent = wtTime(tz);
+    }
+  }
 
   function renderLive() {
     const list = liveAircraft();
@@ -4478,7 +4517,7 @@ const kiosk = (function () {
     show(idx, false);
   }
   function tick() {
-    const c = document.getElementById('kio-clock'); if (c) c.textContent = new Date().toLocaleTimeString(numLoc(), { hour: '2-digit', minute: '2-digit' });
+    const c = document.getElementById('kio-clock'); if (c) c.textContent = new Date().toLocaleTimeString(numLoc(), { hour12: false, hour: '2-digit', minute: '2-digit' });
     const l = document.getElementById('kio-live'); if (l) l.textContent = `${liveAircraft().length} ${tr('kio.airborne', 'airborne')}`;
   }
   function armIdle() { clearTimeout(idleTimer); document.body.classList.add('kiosk-ctrl'); document.body.classList.remove('kiosk-idle'); idleTimer = setTimeout(() => { document.body.classList.remove('kiosk-ctrl'); document.body.classList.add('kiosk-idle'); }, 3500); }
@@ -4492,13 +4531,14 @@ const kiosk = (function () {
     try { map.invalidateSize(); } catch { /* */ }
     show(0); resetTimer(); tick();
     clearInterval(clockTimer); clockTimer = setInterval(tick, 15000);
+    clearInterval(worldClockTimer); worldClockTimer = setInterval(updateWorldClocks, 1000); // ticking seconds on the World time scene
     try { document.documentElement.requestFullscreen?.().catch(() => {}); } catch { /* */ }
     armIdle();
   }
   function exit() {
     if (!active) return;
     active = false; paused = false;
-    clearInterval(timer); clearInterval(clockTimer); clearTimeout(idleTimer);
+    clearInterval(timer); clearInterval(clockTimer); clearInterval(worldClockTimer); clearTimeout(idleTimer);
     document.body.classList.remove('kiosk', 'kiosk-idle', 'kiosk-ctrl');
     const k = document.getElementById('kiosk'); k.classList.add('hidden'); k.setAttribute('aria-hidden', 'true');
     try { if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {}); } catch { /* */ }

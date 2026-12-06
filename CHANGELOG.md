@@ -2,6 +2,13 @@
 
 The app version is shown in **Settings** and reported by `GET /api/status`.
 
+## 1.65.0
+- **Kiosk mode: new “World time” scene.** A board of big, bold 24-hour clocks ticking with seconds for
+  Amsterdam, London, New York, Los Angeles, Tokyo and Sydney — each with its country flag and the current
+  local temperature + a weather icon (☀️/⛅/☁️/🌧…). Times are computed client-side per time zone; the
+  weather comes from one cached Open-Meteo call (`GET /api/worldclock`). The kiosk header clock is now 24-hour
+  too.
+
 ## 1.64.0
 - **Event-loop lag monitor (diagnoses the “map freezes / everything slow” problem).** Because the database
   is synchronous, a slow query (big database or a slow/failing SD card) blocks the whole app — the live map

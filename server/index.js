@@ -25,7 +25,7 @@ import { startResourceMonitor, loopLagMs } from './resmon.js';
 import { icaoToCountry } from './country.js';
 import { rangeOutline, clearRange } from './range.js';
 import { getTles, startPassNotifier } from './space.js';
-import { getForecast, weatherWarnings, activityForecast, startWeatherNotifier } from './weather.js';
+import { getForecast, weatherWarnings, activityForecast, startWeatherNotifier, getWorldWeather } from './weather.js';
 import { skyAssessment, tonightSky } from './skywatch.js';
 import { askAssistant, buildContext } from './ai.js';
 import { getAircraftList } from './tracker.js';
@@ -574,6 +574,14 @@ app.get('/api/warmup', (req, res) => {
     feed: { live: feedLive, aircraft: t.aircraftCount ?? 0 },
     warm: { stats: warmState.stats, weather: warmState.weather, weatherApplicable: r?.lat != null && r?.lon != null }
   });
+});
+
+// Current weather for the kiosk "World time" scene (fixed cities, no location
+// data). Cached in weather.js; public like the other map/kiosk data.
+app.get('/api/worldclock', async (req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  try { res.json({ cities: await getWorldWeather() }); }
+  catch { res.status(502).json({ error: 'world weather unavailable' }); }
 });
 
 // Optional AI assistant. Auth-only (it uses the owner's key + their data). A tiny
