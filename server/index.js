@@ -597,7 +597,7 @@ app.post('/api/ai/ask', requireAuth, async (req, res) => {
       spotted: (() => { try { return spottedSince(Date.now() - 24 * 3600000, 30).map((r) => ({ callsign: r.callsign, registration: r.registration, hex: r.hex, max_alt: r.max_alt })); } catch { return []; } })(),
       detections: (() => { try { return recentDetectionList(20); } catch { return []; } })()
     });
-    const answer = await askAssistant(q, context);
+    const answer = await askAssistant(q, context, req.body?.lang === 'nl' ? 'nl' : 'en');
     res.json({ answer });
   } catch (e) {
     const msg = e.code === 'api' ? `Provider error: ${e.message}` : (e.message || 'AI request failed');

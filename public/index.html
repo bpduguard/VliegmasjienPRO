@@ -65,14 +65,14 @@
     <div class="bd-panel" role="dialog" aria-label="Incheckstatus">
       <div class="bd-head">
         <span class="bd-brand">✈ <strong>Vliegmasjien</strong>PRO</span>
-        <span class="bd-tagline" id="bd-tagline">Klaarmaken voor vertrek…</span>
+        <span class="bd-tagline" id="bd-tagline" data-i18n="bd.tagline">Preparing for departure…</span>
       </div>
       <ul class="bd-board" id="bd-board"></ul>
       <div class="bd-prog"><span class="bd-prog-fill" id="bd-bar"></span></div>
       <div class="bd-foot">
         <span class="bd-pct"><b id="bd-pct">0</b>%</span>
-        <span class="bd-note" id="bd-note">Aan de gate…</span>
-        <button type="button" class="bd-skip" id="bd-skip">Direct naar de kaart →</button>
+        <span class="bd-note" id="bd-note" data-i18n="bd.gate">At the gate…</span>
+        <button type="button" class="bd-skip" id="bd-skip" data-i18n="bd.skip">Skip to the map →</button>
       </div>
     </div>
   </div>
@@ -101,12 +101,12 @@
     <div class="ai-head"><span>✨ Assistant</span><button id="ai-close" title="Sluiten" aria-label="Sluiten">✕</button></div>
     <div id="ai-log" class="ai-log" aria-live="polite"></div>
     <div class="ai-suggest" id="ai-suggest">
-      <button type="button" class="ai-chip" data-q="Geef een korte samenvatting van de laatste 24 uur.">📋 Dag-recap</button>
-      <button type="button" class="ai-chip" data-q="Welke bijzondere of militaire toestellen zijn er nu of recent?">🪖 Bijzonder</button>
-      <button type="button" class="ai-chip" data-q="Wat is er nu overhead en wat is het dichtstbij?">🛫 Nu overhead</button>
+      <button type="button" class="ai-chip" data-qk="ai.q.recap" data-q="Give a short summary of the last 24 hours." data-i18n="ai.chip.recap">📋 Daily recap</button>
+      <button type="button" class="ai-chip" data-qk="ai.q.special" data-q="Any notable or military aircraft now or recently?" data-i18n="ai.chip.special">🪖 Notable</button>
+      <button type="button" class="ai-chip" data-qk="ai.q.overhead" data-q="What's overhead now and what's closest?" data-i18n="ai.chip.overhead">🛫 Overhead</button>
     </div>
     <div class="ai-input">
-      <input id="ai-q" placeholder="Vraag iets over je data…" autocomplete="off" />
+      <input id="ai-q" placeholder="Ask about your data…" data-i18n-ph="ai.ph" autocomplete="off" />
       <button id="ai-send" title="Vraag">➤</button>
     </div>
   </div>
@@ -659,12 +659,6 @@
 
       <div id="settings-top">
         <div id="auth-gate"></div>
-        <section class="kiosk-card">
-          <h3>🖥️ Kiosk mode</h3>
-          <p class="muted">Full-screen, auto-rotating display for a wall-mounted screen — live map, what's overhead now, the last 24 h, and recent catches. Press Esc (or ✕) to leave; ← / → to switch, space to pause.</p>
-          <button type="button" id="kiosk-start" class="btn-primary">Start kiosk mode</button>
-          <span class="muted" style="font-size:.85em; margin-left:8px">or open with <code>?kiosk=1</code></span>
-        </section>
         <section id="changelog-card" class="changelog-card">
           <h3>📜 Changelog <span id="cl-version" class="muted"></span></h3>
           <div id="changelog-body" class="changelog-body"><div class="wx-loading">Loading…</div></div>
@@ -679,6 +673,8 @@
         <a href="#cat-layers" data-i18n="navcat.layers">🗺️ Map layers</a>
         <a href="#cat-aircraft" data-i18n="navcat.aircraft">✈️ Aircraft data</a>
         <a href="#cat-storage" data-i18n="navcat.storage">💾 Storage &amp; backup</a>
+        <a href="#cat-ai" data-i18n="navcat.ai">✨ AI assistant</a>
+        <a href="#cat-system" data-i18n="navcat.system">🩺 System</a>
       </nav>
 
       <section class="settings-cat" id="cat-connection">
@@ -773,6 +769,15 @@
                 <option value="9">Bortle 9 — inner city</option>
               </select>
             </label>
+          </div>
+        </div>
+
+        <div class="settings-block">
+          <h3 data-i18n="set.kiosk.title">Kiosk mode</h3>
+          <p class="muted" data-i18n="set.kiosk.desc">Full-screen, auto-rotating display for a wall-mounted screen — live map, what's overhead now, the last 24 h and recent catches. Esc (or ✕) to leave, ← / → to switch, space to pause.</p>
+          <div class="row wrap">
+            <button type="button" id="kiosk-start" class="btn-primary" data-i18n="set.kiosk.start">Start kiosk mode</button>
+            <span class="muted" style="font-size:.85em" data-i18n-html="set.kiosk.hint">or open with <code>?kiosk=1</code></span>
           </div>
         </div>
       </section>
@@ -1048,6 +1053,28 @@
           <div id="s-ab-status" class="muted">—</div>
         </div>
 
+      </section>
+
+      <section class="settings-cat" id="cat-ai">
+        <h3 class="cat-h" data-i18n-html="cat.ai"><span class="cat-ico">✨</span> AI assistant</h3>
+        <div class="settings-block">
+          <h3>Assistant</h3>
+          <p class="muted">Opt-in, off by default. Ask questions about your own flight data in plain language,
+            and get a daily recap. You supply your own API key (Anthropic/Claude) — it's stored on the server,
+            masked, and never sent to the browser. When you ask something, a compact summary of your own data
+            (live aircraft, the last 24 h, recent catches &amp; anomalies) is sent to your provider —
+            <strong>never your receiver location, account details or any secret</strong>.</p>
+          <div class="row wrap">
+            <label class="toggle"><input type="checkbox" id="s-ai-enabled" /> Enable assistant</label>
+            <label>Model <input id="s-ai-model" size="26" placeholder="claude-3-5-haiku-latest" /></label>
+            <label>API key <input id="s-ai-key" type="password" size="26" placeholder="(your Anthropic key)" /></label>
+          </div>
+        </div>
+      </section>
+
+      <section class="settings-cat" id="cat-system">
+        <h3 class="cat-h" data-i18n-html="cat.system"><span class="cat-ico">🩺</span> System &amp; monitoring</h3>
+
         <div class="settings-block">
           <h3>System health</h3>
           <div id="s-health" class="muted">Loading…</div>
@@ -1062,22 +1089,6 @@
           <div class="row wrap">
             <label class="toggle"><input type="checkbox" id="s-metrics-enabled" /> Enable <code>/metrics</code></label>
             <label>Token <input id="s-metrics-token" size="26" placeholder="(optional)" /></label>
-          </div>
-        </div>
-      </section>
-
-      <section class="settings-cat" id="cat-ai">
-        <h3>✨ AI assistant</h3>
-        <div class="setting-block">
-          <p class="muted">Opt-in, off by default. Ask questions about your own flight data in plain language,
-            and get a daily recap. You supply your own API key (Anthropic/Claude) — it's stored on the server,
-            masked, and never sent to the browser. When you ask something, a compact summary of your own data
-            (live aircraft, the last 24 h, recent catches &amp; anomalies) is sent to your provider —
-            <strong>never your receiver location, account details or any secret</strong>.</p>
-          <div class="row wrap">
-            <label class="toggle"><input type="checkbox" id="s-ai-enabled" /> Enable assistant</label>
-            <label>Model <input id="s-ai-model" size="26" placeholder="claude-3-5-haiku-latest" /></label>
-            <label>API key <input id="s-ai-key" type="password" size="26" placeholder="(your Anthropic key)" /></label>
           </div>
         </div>
       </section>

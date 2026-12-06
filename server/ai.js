@@ -45,11 +45,12 @@ const SYSTEM = [
   'You are the built-in assistant for VliegmasjienPRO, a self-hosted ADS-B flight tracker.',
   'Answer the user\'s question using ONLY the JSON context provided (the user\'s own live and recent flight data).',
   'Be concise and factual. If the context does not contain the answer, say so plainly rather than guessing.',
-  'Units: altitudes are feet, speeds knots, distances km. Reply in the user\'s language (default Dutch).'
+  'Units: altitudes are feet, speeds knots, distances km.'
 ].join(' ');
 
 // Call the provider. Returns the answer text. Throws on configuration / API errors.
-export async function askAssistant(question, context) {
+// `lang` ('en'|'nl') picks the reply language so it follows the UI.
+export async function askAssistant(question, context, lang = 'en') {
   const cfg = getConfig().ai || {};
   if (!cfg.enabled) { const e = new Error('assistant disabled'); e.code = 'disabled'; throw e; }
   if (!cfg.apiKey) { const e = new Error('no API key configured'); e.code = 'no_key'; throw e; }
@@ -60,7 +61,7 @@ export async function askAssistant(question, context) {
   const body = {
     model: cfg.model || 'claude-3-5-haiku-latest',
     max_tokens: MAX_TOKENS,
-    system: SYSTEM,
+    system: `${SYSTEM} Reply in ${lang === 'nl' ? 'Dutch' : 'English'}.`,
     messages: [{ role: 'user', content: `Context (JSON):\n${JSON.stringify(context)}\n\nQUESTION: ${q}` }]
   };
   const resp = await extFetch(`${ANTHROPIC_BASE}/v1/messages`, {

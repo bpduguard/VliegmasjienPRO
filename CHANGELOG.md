@@ -2,6 +2,16 @@
 
 The app version is shown in **Settings** and reported by `GET /api/status`.
 
+## 1.63.0
+- **Settings page tidied up.** Authentication and the Changelog sit side by side at the top again; the
+  Kiosk-mode launcher moved into **Display** as a normal card; the **AI assistant** is now in a proper
+  card like everything else; and **System health** moved back to the very bottom, grouped with Prometheus
+  metrics under a new **System & monitoring** section (with nav links for both).
+- **Kiosk mode, the loading screen and the AI panel now follow the language setting.** They were hard-coded
+  Dutch even when the UI was set to English. All their text now goes through the same i18n system (English
+  default, Dutch overlay), so they match your chosen language. The AI assistant also replies in the UI
+  language.
+
 ## 1.62.0
 - **Kiosk mode no longer flickers.** The live scenes (**Live**, **Nu overhead**) re-render whenever fresh
   ADS-B data arrives; they were replaying the card's entrance animation on every frame, which looked like

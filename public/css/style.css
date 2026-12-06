@@ -1282,9 +1282,6 @@ body.kiosk-ctrl .kio-ctrl { opacity: 1; pointer-events: auto; }
 .kio-ctrl button { pointer-events: auto; width: 46px; height: 46px; border-radius: 10px;
   background: rgba(9,15,30,.9); border: 1px solid #2b3b63; color: #cfe3ff; font-size: 20px; cursor: pointer; }
 .kio-ctrl button:hover { border-color: #38bdf8; }
-.kiosk-card { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 16px 18px; margin-bottom: 14px; }
-.kiosk-card h3 { margin: 0 0 6px; }
-.kiosk-card p { margin: 0 0 12px; }
 @media (max-width: 760px) {
   .kio-stats, .kio-catches { grid-template-columns: repeat(2, 1fr); }
   .kio-big-n { font-size: 54px; } .kio-clock { font-size: 24px; }

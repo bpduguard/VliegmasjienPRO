@@ -238,7 +238,35 @@ const I18N = {
     'navcat.connection': '📡 Ontvanger & bronnen', 'navcat.display': '🖥️ Weergave',
     'navcat.notify': '🔔 Notificaties', 'navcat.detect': '🛰️ Detecties',
     'navcat.layers': '🗺️ Kaartlagen', 'navcat.aircraft': '✈️ Vliegtuigdata',
-    'navcat.storage': '💾 Opslag & backup'
+    'navcat.storage': '💾 Opslag & backup', 'navcat.ai': '✨ AI-assistent', 'navcat.system': '🩺 Systeem',
+    'cat.ai': '<span class="cat-ico">✨</span> AI-assistent',
+    'cat.system': '<span class="cat-ico">🩺</span> Systeem &amp; monitoring',
+    'set.kiosk.title': 'Kioskmodus',
+    'set.kiosk.desc': 'Volledig-scherm, automatisch roterende weergave voor een opgehangen scherm — live kaart, wat er nu overhead is, de laatste 24 u en recente vangsten. Esc (of ✕) om te sluiten, ← / → om te wisselen, spatie om te pauzeren.',
+    'set.kiosk.start': 'Start kioskmodus', 'set.kiosk.hint': 'of open met <code>?kiosk=1</code>',
+    // kiosk runtime
+    'kio.airborne': 'in de lucht', 'kio.airborneNow': 'nu in de lucht',
+    'kio.closest': 'Dichtstbij', 'kio.highest': 'Hoogste', 'kio.fastest': 'Snelste',
+    'kio.overhead': 'Nu overhead', 'kio.flight': 'Vlucht', 'kio.type': 'Type', 'kio.alt': 'Hoogte',
+    'kio.speed': 'Snelheid', 'kio.dist': 'Afstand', 'kio.operator': 'Operator',
+    'kio.noAircraft': 'Geen vliegtuigen in zicht.', 'kio.last24': 'Laatste 24 uur',
+    'kio.aircraft': 'vliegtuigen', 'kio.sightings': 'waarnemingen', 'kio.busiestType': 'drukste type',
+    'kio.busiestAirline': 'drukste maatschappij', 'kio.newTypes': 'nieuwe types', 'kio.newOperators': 'nieuwe operators',
+    'kio.notAvailable': 'Niet beschikbaar.', 'kio.recentCatches': 'Laatste vangsten',
+    'kio.noCatches': 'Nog geen vangsten in de laatste 24 uur.',
+    // boarding / loading screen
+    'bd.tagline': 'Klaarmaken voor vertrek…', 'bd.skip': 'Direct naar de kaart →', 'bd.gate': 'Aan de gate…',
+    'bd.boardingpass': 'Boarding pass', 'bd.checkin': 'Check-in', 'bd.customs': 'Douane · live radar',
+    'bd.flightplan': 'Vluchtplan · stats', 'bd.fueling': 'Bijtanken · weer',
+    'bd.wait': 'WACHT', 'bd.busy': 'BEZIG', 'bd.ok': 'OK', 'bd.check': 'LET OP',
+    'bd.busyPrefix': 'Bezig: ', 'bd.ready': 'Klaar voor vertrek ✈', 'bd.boarded': 'Ingestapt — let op enkele checks',
+    'bd.takeoff': 'Opstijgen ✈', 'bd.takeoffWarn': 'Opstijgen — enkele checks overgeslagen',
+    // AI assistant panel
+    'ai.ph': 'Vraag iets over je data…', 'ai.noAnswer': '(geen antwoord)', 'ai.connFail': '⚠ Verbinding mislukt.',
+    'ai.chip.recap': '📋 Dag-recap', 'ai.chip.special': '🪖 Bijzonder', 'ai.chip.overhead': '🛫 Nu overhead',
+    'ai.q.recap': 'Geef een korte samenvatting van de laatste 24 uur.',
+    'ai.q.special': 'Welke bijzondere of militaire toestellen zijn er nu of recent?',
+    'ai.q.overhead': 'Wat is er nu overhead en wat is het dichtstbij?'
   }
 };
 const _i18nCache = new WeakMap(); // el -> { text, html, ph, title } original (English) values
@@ -268,6 +296,9 @@ function applyLang(lang) {
   try { document.documentElement.lang = lang; } catch { /* ignore */ }
 }
 function currentLang() { try { return localStorage.getItem('vmp-lang') === 'nl' ? 'nl' : 'en'; } catch { return 'en'; } }
+// Translate a programmatic string: Dutch overlay when the UI is set to Dutch,
+// otherwise the English fallback. Mirror of applyLang for JS-built strings.
+function tr(key, en) { return (currentLang() === 'nl' && I18N.nl[key] != null) ? I18N.nl[key] : en; }
 applyLang(currentLang());
 { const _sl = $('#s-lang'); if (_sl) _sl.value = currentLang(); }
 $('#s-lang')?.addEventListener('change', (e) => {
@@ -502,13 +533,13 @@ L.control.layers({ Dark: darkTiles, Light: lightTiles }, {}, { position: 'bottom
     const pctEl = document.getElementById('bd-pct');
     const noteEl = document.getElementById('bd-note');
     const skipEl = document.getElementById('bd-skip');
-    const FLAP = { pending: 'WACHT', active: 'BEZIG', done: 'OK', warn: 'LET OP' };
+    const FLAP = { pending: tr('bd.wait', 'WAIT'), active: tr('bd.busy', 'BUSY'), done: tr('bd.ok', 'OK'), warn: tr('bd.check', 'CHECK') };
     const rows = [
-      { k: 'config',  ico: '🎫', name: 'Boarding pass',       essential: true,  authOnly: false },
-      { k: 'map',     ico: '🧳', name: 'Check-in',            essential: true,  authOnly: false },
-      { k: 'feed',    ico: '🛂', name: 'Douane · live radar', essential: true,  authOnly: false },
-      { k: 'stats',   ico: '📋', name: 'Vluchtplan · stats',  essential: false, authOnly: true },
-      { k: 'weather', ico: '⛽', name: 'Bijtanken · weer',    essential: false, authOnly: true }
+      { k: 'config',  ico: '🎫', name: tr('bd.boardingpass', 'Boarding pass'),    essential: true,  authOnly: false },
+      { k: 'map',     ico: '🧳', name: tr('bd.checkin', 'Check-in'),              essential: true,  authOnly: false },
+      { k: 'feed',    ico: '🛂', name: tr('bd.customs', 'Customs · live radar'),  essential: true,  authOnly: false },
+      { k: 'stats',   ico: '📋', name: tr('bd.flightplan', 'Flight plan · stats'), essential: false, authOnly: true },
+      { k: 'weather', ico: '⛽', name: tr('bd.fueling', 'Fueling · weather'),     essential: false, authOnly: true }
     ];
     const st = {}, node = {};
     rows.forEach((r) => { st[r.k] = 'pending'; r.hidden = r.authOnly; });
@@ -556,8 +587,8 @@ L.control.layers({ Dark: darkTiles, Light: lightTiles }, {}, { position: 'bottom
       barEl.style.width = pct + '%'; pctEl.textContent = String(pct);
       const next = vis.find((r) => !done(r.k));
       noteEl.textContent = next
-        ? 'Bezig: ' + next.name.replace(/·.*/, '').trim() + '…'
-        : (vis.some((r) => st[r.k] === 'warn') ? 'Ingestapt — let op enkele checks' : 'Klaar voor vertrek ✈');
+        ? tr('bd.busyPrefix', 'Busy: ') + next.name.replace(/·.*/, '').trim() + '…'
+        : (vis.some((r) => st[r.k] === 'warn') ? tr('bd.boarded', 'Boarded — mind a few checks') : tr('bd.ready', 'Ready for departure ✈'));
       const essentialsDone = vis.filter((r) => r.essential).every((r) => done(r.k));
       if (vis.every((r) => done(r.k))) return depart();
       if (essentialsDone) {
@@ -571,7 +602,7 @@ L.control.layers({ Dark: darkTiles, Light: lightTiles }, {}, { position: 'bottom
       for (const r of visible()) if (!done(r.k)) { st[r.k] = 'warn'; const n = node[r.k]; if (n) { n.flap.dataset.s = 'warn'; n.flap.textContent = FLAP.warn; n.li.classList.remove('bd-pending'); } }
       const warn = visible().some((r) => st[r.k] === 'warn');
       barEl.style.width = '100%'; pctEl.textContent = '100';
-      noteEl.textContent = warn ? 'Opstijgen — enkele checks overgeslagen' : 'Opstijgen ✈';
+      noteEl.textContent = warn ? tr('bd.takeoffWarn', 'Taking off — some checks skipped') : tr('bd.takeoff', 'Taking off ✈');
       el.classList.add('bd-departing');
       setTimeout(() => { el.classList.add('bd-gone'); try { map.invalidateSize(); } catch { /* */ } }, 1000);
     }
@@ -4312,10 +4343,10 @@ async function aiAsk(q) {
   const pending = aiAppend('bot', '…');
   const input = document.getElementById('ai-q'); if (input) input.value = '';
   try {
-    const r = await fetch('/api/ai/ask', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ question: q }) });
+    const r = await fetch('/api/ai/ask', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ question: q, lang: currentLang() }) });
     const j = await r.json().catch(() => ({}));
-    pending.textContent = r.ok ? (j.answer || '(geen antwoord)') : ('⚠ ' + (j.error || ('fout ' + r.status)));
-  } catch { pending.textContent = '⚠ Verbinding mislukt.'; }
+    pending.textContent = r.ok ? (j.answer || tr('ai.noAnswer', '(no answer)')) : ('⚠ ' + (j.error || ('error ' + r.status)));
+  } catch { pending.textContent = tr('ai.connFail', '⚠ Connection failed.'); }
   aiBusy = false;
   const log = document.getElementById('ai-log'); if (log) log.scrollTop = log.scrollHeight;
 }
@@ -4325,7 +4356,7 @@ async function aiAsk(q) {
   document.getElementById('ai-close')?.addEventListener('click', () => document.getElementById('ai-panel')?.classList.add('hidden'));
   document.getElementById('ai-send')?.addEventListener('click', () => aiAsk(document.getElementById('ai-q').value));
   document.getElementById('ai-q')?.addEventListener('keydown', (e) => { if (e.key === 'Enter') aiAsk(document.getElementById('ai-q').value); });
-  document.querySelectorAll('#ai-suggest .ai-chip').forEach((btn) => btn.addEventListener('click', () => aiAsk(btn.dataset.q)));
+  document.querySelectorAll('#ai-suggest .ai-chip').forEach((btn) => btn.addEventListener('click', () => aiAsk(tr(btn.dataset.qk, btn.dataset.q))));
 })();
 
 // ----------------------------------------------------------------- kiosk / wall dashboard
@@ -4355,11 +4386,11 @@ const kiosk = (function () {
       ? `<div class="kio-tile"><div class="kio-tile-l">${label}</div><div class="kio-tile-v">${val}</div><div class="kio-tile-s">${cs(a)}${a.type ? ` · ${esc(a.type)}` : ''}</div></div>`
       : `<div class="kio-tile"><div class="kio-tile-l">${label}</div><div class="kio-tile-v">—</div></div>`;
     return `<div class="kio-card kio-live-card">
-      <div class="kio-big"><span class="kio-big-n">${list.length}</span><span class="kio-big-l">nu in de lucht</span></div>
+      <div class="kio-big"><span class="kio-big-n">${list.length}</span><span class="kio-big-l">${tr('kio.airborneNow', 'airborne now')}</span></div>
       <div class="kio-tiles">
-        ${tile('Dichtstbij', byDist[0], byDist[0] ? fmt.dist(byDist[0].distKm) : '')}
-        ${tile('Hoogste', byAlt[0], byAlt[0] ? fmt.alt(byAlt[0].alt) : '')}
-        ${tile('Snelste', bySpd[0], bySpd[0] ? fmt.spd(bySpd[0].gs) : '')}
+        ${tile(tr('kio.closest', 'Closest'), byDist[0], byDist[0] ? fmt.dist(byDist[0].distKm) : '')}
+        ${tile(tr('kio.highest', 'Highest'), byAlt[0], byAlt[0] ? fmt.alt(byAlt[0].alt) : '')}
+        ${tile(tr('kio.fastest', 'Fastest'), bySpd[0], bySpd[0] ? fmt.spd(bySpd[0].gs) : '')}
       </div></div>`;
   }
   function renderOverhead() {
@@ -4370,41 +4401,44 @@ const kiosk = (function () {
       <td class="num">${a.gs != null ? fmt.spd(a.gs) : '—'}</td>
       <td class="num">${fmt.dist(a.distKm)}</td>
       <td class="kio-op">${esc(a.operator || a.airline || '')}</td></tr>`).join('')
-      || '<tr><td colspan="6" class="muted">Geen vliegtuigen in zicht.</td></tr>';
-    return `<div class="kio-card kio-wide"><h2 class="kio-h">🛫 Nu overhead</h2>
-      <table class="kio-table"><thead><tr><th>Vlucht</th><th>Type</th><th>Hoogte</th><th>Snelheid</th><th>Afstand</th><th>Operator</th></tr></thead>
+      || `<tr><td colspan="6" class="muted">${tr('kio.noAircraft', 'No aircraft in range.')}</td></tr>`;
+    return `<div class="kio-card kio-wide"><h2 class="kio-h">🛫 ${tr('kio.overhead', 'Overhead now')}</h2>
+      <table class="kio-table"><thead><tr><th>${tr('kio.flight', 'Flight')}</th><th>${tr('kio.type', 'Type')}</th><th>${tr('kio.alt', 'Altitude')}</th><th>${tr('kio.speed', 'Speed')}</th><th>${tr('kio.dist', 'Distance')}</th><th>${tr('kio.operator', 'Operator')}</th></tr></thead>
       <tbody>${rows}</tbody></table></div>`;
   }
-  let todayCache = { ts: 0, html: '' };
+  const numLoc = () => (currentLang() === 'nl' ? 'nl-NL' : 'en-US');
+  let todayCache = { ts: 0, lang: '', html: '' };
   async function renderToday() {
-    if (Date.now() - todayCache.ts < 60000 && todayCache.html) return todayCache.html;
+    if (Date.now() - todayCache.ts < 60000 && todayCache.html && todayCache.lang === currentLang()) return todayCache.html;
     let s = null; try { s = await (await fetch('/api/stats?days=1')).json(); } catch { /* */ }
-    if (!s || !s.totals) return '<div class="kio-card kio-wide"><h2 class="kio-h">📊 Laatste 24 uur</h2><p class="muted">Niet beschikbaar.</p></div>';
+    const title = tr('kio.last24', 'Last 24 hours');
+    if (!s || !s.totals) return `<div class="kio-card kio-wide"><h2 class="kio-h">📊 ${title}</h2><p class="muted">${tr('kio.notAvailable', 'Not available.')}</p></div>`;
+    const loc = numLoc();
     const tType = s.topTypes?.[0], tAir = s.topAirlines?.[0];
     const stat = (n, l) => `<div class="kio-stat"><span class="kio-stat-n">${n}</span><span class="kio-stat-l">${l}</span></div>`;
-    const html = `<div class="kio-card kio-wide"><h2 class="kio-h">📊 Laatste 24 uur</h2><div class="kio-stats">
-      ${stat((s.totals.aircraft ?? 0).toLocaleString('nl-NL'), 'vliegtuigen')}
-      ${stat((s.totals.sightings ?? 0).toLocaleString('nl-NL'), 'waarnemingen')}
-      ${stat(tType ? esc(tType.type) : '—', 'drukste type' + (tType ? ` (${tType.count})` : ''))}
-      ${stat(tAir ? esc(tAir.airline) : '—', 'drukste maatschappij')}
-      ${stat(s.firstSeen?.newTypes?.length ?? 0, 'nieuwe types')}
-      ${stat(s.firstSeen?.newOperators?.length ?? 0, 'nieuwe operators')}
+    const html = `<div class="kio-card kio-wide"><h2 class="kio-h">📊 ${title}</h2><div class="kio-stats">
+      ${stat((s.totals.aircraft ?? 0).toLocaleString(loc), tr('kio.aircraft', 'aircraft'))}
+      ${stat((s.totals.sightings ?? 0).toLocaleString(loc), tr('kio.sightings', 'sightings'))}
+      ${stat(tType ? esc(tType.type) : '—', tr('kio.busiestType', 'busiest type') + (tType ? ` (${tType.count})` : ''))}
+      ${stat(tAir ? esc(tAir.airline) : '—', tr('kio.busiestAirline', 'busiest airline'))}
+      ${stat(s.firstSeen?.newTypes?.length ?? 0, tr('kio.newTypes', 'new types'))}
+      ${stat(s.firstSeen?.newOperators?.length ?? 0, tr('kio.newOperators', 'new operators'))}
     </div></div>`;
-    todayCache = { ts: Date.now(), html };
+    todayCache = { ts: Date.now(), lang: currentLang(), html };
     return html;
   }
-  let catchCache = { ts: 0, html: '' };
+  let catchCache = { ts: 0, lang: '', html: '' };
   async function renderCatches() {
-    if (Date.now() - catchCache.ts < 60000 && catchCache.html) return catchCache.html;
+    if (Date.now() - catchCache.ts < 60000 && catchCache.html && catchCache.lang === currentLang()) return catchCache.html;
     let d = null; try { d = await (await fetch(`/api/spotted?since=${Date.now() - 24 * 3600000}`)).json(); } catch { /* */ }
     const cards = (d?.spotted || []).slice(0, 6).map((s) => {
       const hex = esc(String(s.hex || '').replace(/[^0-9a-fA-F]/g, '').slice(0, 6));
       const name = esc(s.callsign || s.registration || hex.toUpperCase());
       return `<div class="kio-catch"><img class="kio-catch-img" src="/api/photo/${hex}" loading="lazy" alt="" onerror="this.style.visibility='hidden'">
         <div class="kio-catch-cs">${name}</div><div class="kio-catch-meta muted">${esc(s.registration || '')}${s.max_alt ? ` · ${fmt.alt(s.max_alt)}` : ''}</div></div>`;
-    }).join('') || '<p class="muted">Nog geen vangsten in de laatste 24 uur.</p>';
-    const html = `<div class="kio-card kio-wide"><h2 class="kio-h">📸 Laatste vangsten</h2><div class="kio-catches">${cards}</div></div>`;
-    catchCache = { ts: Date.now(), html };
+    }).join('') || `<p class="muted">${tr('kio.noCatches', 'No catches in the last 24 h.')}</p>`;
+    const html = `<div class="kio-card kio-wide"><h2 class="kio-h">📸 ${tr('kio.recentCatches', 'Recent catches')}</h2><div class="kio-catches">${cards}</div></div>`;
+    catchCache = { ts: Date.now(), lang: currentLang(), html };
     return html;
   }
 
@@ -4438,8 +4472,8 @@ const kiosk = (function () {
     show(idx, false);
   }
   function tick() {
-    const c = document.getElementById('kio-clock'); if (c) c.textContent = new Date().toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit' });
-    const l = document.getElementById('kio-live'); if (l) l.textContent = `${liveAircraft().length} in de lucht`;
+    const c = document.getElementById('kio-clock'); if (c) c.textContent = new Date().toLocaleTimeString(numLoc(), { hour: '2-digit', minute: '2-digit' });
+    const l = document.getElementById('kio-live'); if (l) l.textContent = `${liveAircraft().length} ${tr('kio.airborne', 'airborne')}`;
   }
   function armIdle() { clearTimeout(idleTimer); document.body.classList.add('kiosk-ctrl'); document.body.classList.remove('kiosk-idle'); idleTimer = setTimeout(() => { document.body.classList.remove('kiosk-ctrl'); document.body.classList.add('kiosk-idle'); }, 3500); }
 
