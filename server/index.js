@@ -26,6 +26,7 @@ import { rangeOutline, clearRange } from './range.js';
 import { getTles, startPassNotifier } from './space.js';
 import { getForecast, weatherWarnings, activityForecast, startWeatherNotifier } from './weather.js';
 import { skyAssessment, tonightSky } from './skywatch.js';
+import { getTraffic } from './traffic.js';
 import {
   authed, requireAuth, isPasswordSet, setPassword, verifyPassword, setAuthCookie, clearAuthCookie,
   isTotpEnabled, verifyTotp, newTotpSecret, otpauthUri, setPendingTotp, getPendingTotp, enableTotp, disableTotp,
@@ -571,6 +572,32 @@ app.get('/api/warmup', (req, res) => {
     feed: { live: feedLive, aircraft: t.aircraftCount ?? 0 },
     warm: { stats: warmState.stats, weather: warmState.weather, weatherApplicable: r?.lat != null && r?.lon != null }
   });
+});
+
+// NL road-traffic overlay (NDW open data). On-demand + cached in traffic.js, so
+// NDW is only hit when someone actually shows the layer. Optionally filtered to a
+// radius around the receiver to keep the marker count sane. No location leak: the
+// points are public NDW data, and we never echo the receiver coordinates.
+app.get('/api/traffic', async (req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  try {
+    const data = await getTraffic();
+    const rc = getConfig().receiver;
+    const radiusKm = Math.min(500, Math.max(0, parseFloat(req.query.radiusKm) || getConfig().traffic?.radiusKm || 120));
+    let points = data.points || [];
+    if (radiusKm > 0 && rc?.lat != null && rc?.lon != null) {
+      const toR = Math.PI / 180, R = 6371;
+      const near = (la, lo) => {
+        const dLat = (la - rc.lat) * toR, dLon = (lo - rc.lon) * toR;
+        const s = Math.sin(dLat / 2) ** 2 + Math.cos(rc.lat * toR) * Math.cos(la * toR) * Math.sin(dLon / 2) ** 2;
+        return 2 * R * Math.asin(Math.sqrt(s));
+      };
+      points = points.filter((p) => near(p.lat, p.lon) <= radiusKm);
+    }
+    res.json({ generatedAt: data.generatedAt, stale: !!data.stale, count: points.length, points });
+  } catch (e) {
+    res.status(502).json({ error: 'traffic data unavailable (NDW unreachable?)' });
+  }
 });
 
 // Read-only diagnostics for the Settings "System health" panel (auth-only — it

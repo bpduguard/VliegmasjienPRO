@@ -101,6 +101,9 @@ const DEFAULTS = {
   // Sky Watch: light-pollution level at the receiver on the Bortle scale (1 = pristine
   // dark sky … 9 = inner city). Used to estimate what's visible for stargazing.
   skywatch: { bortle: 4 },
+  // NL road-traffic overlay (NDW open data). radiusKm filters markers to around
+  // the receiver; 0 = show everything NDW returns (capped server-side).
+  traffic: { radiusKm: 120 },
   // Detection & anomaly layer — anomaly detectors that run on the live
   // state-vector stream (no extra data source). Each can be toggled off.
   detections: {

@@ -2,6 +2,17 @@
 
 The app version is shown in **Settings** and reported by `GET /api/status`.
 
+## 1.59.0
+- **Road-traffic layer for the Netherlands (NDW open data).** A new optional **🚗 Road traffic (NL)** map
+  layer (Layers menu) shows current **incidents**, **roadworks** and **bridge openings** from NDW's open
+  data (opendata.ndw.nu, CC0 — no key needed), as markers with a popup (what, and the time window). The
+  server fetches the gzipped DATEX II feeds, parses them and caches the result (refresh ~3 min, with a
+  stale fallback if NDW is briefly down), so the browser only ever talks to `/api/traffic` and the strict
+  CSP is unchanged. Markers are filtered to a radius around the receiver (`traffic.radiusKm`, default
+  120 km) to keep the count sane, and all NDW-sourced text is escaped. The heavy live speed/flow feed is
+  intentionally left out to stay light on a Pi. Requires the device to reach opendata.ndw.nu. Belgium
+  (its national access point) can follow as a later addition.
+
 ## 1.58.0
 - **Kiosk / wall-dashboard mode.** A full-screen, auto-rotating display for a wall-mounted screen,
   started from **Settings → Kiosk mode** or by opening the app with `?kiosk=1`. It cycles through four
