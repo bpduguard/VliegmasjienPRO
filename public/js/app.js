@@ -4417,7 +4417,7 @@ const kiosk = (function () {
         <div class="wt-wx">${wx}</div>
       </div>`;
     }).join('');
-    return `<div class="kio-card kio-wide"><h2 class="kio-h">🌍 ${tr('kio.worldtime', 'World time')}</h2><div class="wt-grid">${cards}</div></div>`;
+    return `<div class="kio-card kio-world"><h2 class="kio-h">🌍 ${tr('kio.worldtime', 'World time')}</h2><div class="wt-grid">${cards}</div></div>`;
   }
   function updateWorldClocks() {
     for (const el of document.querySelectorAll('#kio-stage .wt-time')) {

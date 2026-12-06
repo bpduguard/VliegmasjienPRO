@@ -1227,7 +1227,7 @@ body.kiosk .leaflet-control-container { display: none !important; }
 .kio-stage { flex: 1; position: relative; display: flex; padding: 10px 28px 28px; min-height: 0; }
 /* the "live" scene keeps the map visible: card sits bottom-left, translucent */
 .kio-scene-live { align-items: flex-end; justify-content: flex-start; }
-.kio-scene-overhead, .kio-scene-today, .kio-scene-catches { align-items: center; justify-content: center; }
+.kio-scene-overhead, .kio-scene-today, .kio-scene-catches, .kio-scene-worldtime { align-items: center; justify-content: center; }
 
 .kio-card {
   pointer-events: none; background: rgba(9,15,30,.80); backdrop-filter: blur(7px);
@@ -1317,7 +1317,9 @@ body.kiosk-ctrl .kio-ctrl { opacity: 1; pointer-events: auto; }
 body.kiosk .ai-fab, body.kiosk .ai-panel { display: none !important; }
 
 /* Kiosk "World time" scene */
-.wt-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+/* content-sized block so it hugs the cities instead of a fixed-width panel */
+.kio-world { width: fit-content; max-width: 94vw; max-height: 100%; }
+.wt-grid { display: grid; grid-template-columns: repeat(3, 230px); gap: 16px; }
 .wt-card { background: rgba(12,20,40,.6); border: 1px solid #22304f; border-radius: 14px; padding: 16px 18px; text-align: center; }
 .wt-top { display: flex; align-items: center; justify-content: center; gap: 10px; margin-bottom: 6px; }
 .wt-flag { width: 1.5em; height: 1.1em; border-radius: 3px; box-shadow: 0 1px 3px rgba(0,0,0,.5); }
@@ -1326,4 +1328,4 @@ body.kiosk .ai-fab, body.kiosk .ai-panel { display: none !important; }
   font-size: 44px; letter-spacing: 1px; color: #eaf1ff; font-variant-numeric: tabular-nums;
   text-shadow: 0 2px 14px rgba(60,120,200,.3); line-height: 1.1; }
 .wt-wx { margin-top: 6px; font-size: 22px; color: #9fd0ff; font-variant-numeric: tabular-nums; }
-@media (max-width: 760px) { .wt-grid { grid-template-columns: repeat(2, 1fr); } .wt-time { font-size: 34px; } }
+@media (max-width: 760px) { .wt-grid { grid-template-columns: repeat(2, minmax(140px, 1fr)); } .wt-time { font-size: 34px; } }

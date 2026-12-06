@@ -2,6 +2,11 @@
 
 The app version is shown in **Settings** and reported by `GET /api/status`.
 
+## 1.67.0
+- **World time block is now centered and content-sized.** The scene was missing from the centering rule, so
+  the panel sat top-left and stretched to the full height with empty space. It now centers both ways and
+  shrinks to hug the grid, so it adapts to however many cities are shown.
+
 ## 1.66.0
 - **World time scene expanded to 9 cities (3×3).** Added **São Paulo**, **Dubai** and **Singapore** to the
   World time board and laid the nine out west-to-east: Los Angeles · New York · São Paulo / London ·
