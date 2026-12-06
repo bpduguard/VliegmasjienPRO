@@ -3413,6 +3413,7 @@ async function loadHealth() {
       hItem('Uptime', esc(dur(h.uptimeSec || 0))) +
       hItem('Memory (RSS)', esc(mb(h.memory?.rssBytes || 0))) +
       hItem('Database', esc(mb(h.db?.bytes || 0) + (h.db?.walBytes ? ` (+${mb(h.db.walBytes)} WAL)` : ''))) +
+      (h.eventLoop ? hItem('Event-loop lag', esc(`${h.eventLoop.p99Ms} ms p99 · ${h.eventLoop.maxMs} ms max`) + (h.eventLoop.maxMs > 1000 ? ' ⚠' : '')) : '') +
       hItem('Feed', feed) +
       hItem('Aircraft now', esc(String(t.aircraftCount ?? '—'))) +
       hItem('MQTT', esc(mqStr)) +
@@ -4353,6 +4354,11 @@ async function aiAsk(q) {
 (function wireAi() {
   const open = () => { document.getElementById('ai-panel')?.classList.remove('hidden'); setTimeout(() => document.getElementById('ai-q')?.focus(), 50); };
   document.getElementById('ai-fab')?.addEventListener('click', open);
+  document.getElementById('ai-open')?.addEventListener('click', () => {
+    if (state.config?.ai?.enabled) { open(); return; }
+    const b = document.getElementById('ai-open'); if (!b) return;
+    const o = b.textContent; b.textContent = 'Enable it + Save settings first'; setTimeout(() => { b.textContent = o; }, 2200);
+  });
   document.getElementById('ai-close')?.addEventListener('click', () => document.getElementById('ai-panel')?.classList.add('hidden'));
   document.getElementById('ai-send')?.addEventListener('click', () => aiAsk(document.getElementById('ai-q').value));
   document.getElementById('ai-q')?.addEventListener('keydown', (e) => { if (e.key === 'Enter') aiAsk(document.getElementById('ai-q').value); });

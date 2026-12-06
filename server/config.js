@@ -106,7 +106,7 @@ const DEFAULTS = {
   ai: { enabled: false, provider: 'anthropic', model: 'claude-3-5-haiku-latest', apiKey: '' },
   // Resource self-monitor: warn via notifications when free disk or memory get
   // tight, so you hear about it before a freeze. Fires only on the healthy→bad edge.
-  resourceAlerts: { enabled: true, diskMinMB: 500, memMaxMB: 700 },
+  resourceAlerts: { enabled: true, diskMinMB: 500, memMaxMB: 700, lagMaxMs: 1500 },
   // Detection & anomaly layer — anomaly detectors that run on the live
   // state-vector stream (no extra data source). Each can be toggled off.
   detections: {

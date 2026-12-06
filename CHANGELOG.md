@@ -2,6 +2,17 @@
 
 The app version is shown in **Settings** and reported by `GET /api/status`.
 
+## 1.64.0
+- **Event-loop lag monitor (diagnoses the “map freezes / everything slow” problem).** Because the database
+  is synchronous, a slow query (big database or a slow/failing SD card) blocks the whole app — the live map
+  stops updating and route/history lookups hang. The app now measures how long the event loop is blocked
+  and shows it under **Settings → System & monitoring → System health** (“Event-loop lag”), and warns via a
+  notification when it crosses a threshold (`resourceAlerts.lagMaxMs`, default 1500 ms). `/api/health` now
+  includes `eventLoop` (mean/p99/max ms).
+- **AI assistant easier to find.** The Settings section now explains that, once you tick **Enable assistant**,
+  add your key and **Save**, a **✨** button appears at the bottom-left of the map — plus an **Open assistant**
+  button right there in Settings.
+
 ## 1.63.0
 - **Settings page tidied up.** Authentication and the Changelog sit side by side at the top again; the
   Kiosk-mode launcher moved into **Display** as a normal card; the **AI assistant** is now in a proper

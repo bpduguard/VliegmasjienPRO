@@ -4,10 +4,24 @@
 // freeze. Fires only on the healthy→bad transition (with hysteresis), so it never
 // spams; notifications also go through notify()'s own cooldown/quiet-hours.
 import fs from 'node:fs';
+import { monitorEventLoopDelay } from 'node:perf_hooks';
 import { getConfig, DATA_DIR } from './config.js';
 import { notify } from './notify.js';
 
-let diskLow = false, memHigh = false, timer = null;
+let diskLow = false, memHigh = false, lagHigh = false, timer = null;
+
+// Event-loop delay monitor. node:sqlite is synchronous, so a slow query blocks
+// the whole loop — which stalls the live map (SSE) and all HTTP requests. This
+// measures exactly how long the loop is blocked so we can prove/catch it.
+const loopDelay = monitorEventLoopDelay({ resolution: 20 });
+loopDelay.enable();
+export function loopLagMs() {
+  return {
+    meanMs: +(loopDelay.mean / 1e6).toFixed(1),
+    p99Ms: +(loopDelay.percentile(99) / 1e6).toFixed(1),
+    maxMs: +(loopDelay.max / 1e6).toFixed(1)
+  };
+}
 
 // Exported pure-ish check for testing / manual use. `nowRss` lets tests inject.
 export async function checkResources(nowRss = process.memoryUsage().rss) {
@@ -44,7 +58,23 @@ export async function checkResources(nowRss = process.memoryUsage().rss) {
   } else if (rssMB < memMaxMB * 0.8 && memHigh) {
     memHigh = false;
   }
-  return { diskLow, memHigh };
+
+  // --- event-loop lag (the thing that freezes the live map) ---
+  const lagMaxMs = Number(cfg.lagMaxMs) || 1500;
+  const maxMs = loopDelay.max / 1e6;
+  if (maxMs > lagMaxMs && !lagHigh) {
+    lagHigh = true;
+    console.warn(`[resmon] event-loop blocked up to ${Math.round(maxMs)} ms (mean ${(loopDelay.mean / 1e6).toFixed(0)} ms) — a slow DB/SD stalls the live map and requests`);
+    notify({
+      key: 'resmon:lag', kind: 'resource', title: '⚠️ App hapert (event-loop geblokkeerd)',
+      message: `De event-loop werd tot ${Math.round(maxMs)} ms geblokkeerd. Meestal een trage/grote database of SD-kaart; de live kaart en opzoekingen stokken dan. Check System health (DB-grootte) en overweeg kortere replay-retentie of een snellere kaart.`
+    }).catch(() => {});
+  } else if (maxMs < lagMaxMs * 0.5 && lagHigh) {
+    lagHigh = false;
+  }
+  loopDelay.reset(); // measure per interval
+
+  return { diskLow, memHigh, lagHigh };
 }
 
 export function startResourceMonitor() {

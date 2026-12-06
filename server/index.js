@@ -21,7 +21,7 @@ import { createBackup, restoreBackup, readManifest } from './backup.js';
 import { startAutoBackup, autoBackupStatus } from './autobackup.js';
 import { startMqtt, applyMqttConfig, mqttStatus } from './mqtt.js';
 import { startFeedMonitor } from './feedmonitor.js';
-import { startResourceMonitor } from './resmon.js';
+import { startResourceMonitor, loopLagMs } from './resmon.js';
 import { icaoToCountry } from './country.js';
 import { rangeOutline, clearRange } from './range.js';
 import { getTles, startPassNotifier } from './space.js';
@@ -617,6 +617,7 @@ app.get('/api/health', requireAuth, (req, res) => {
     uptimeSec: Math.round(process.uptime()),
     memory: { rssBytes: mem.rss, heapUsedBytes: mem.heapUsed },
     db: { bytes: sizeOf(dbPath), walBytes: sizeOf(`${dbPath}-wal`) },
+    eventLoop: loopLagMs(), // {meanMs,p99Ms,maxMs} — high = the loop is being blocked (slow DB/SD)
     tracker: trackerStatus(),
     autoBackup: autoBackupStatus(),
     mqtt: mqttStatus()
