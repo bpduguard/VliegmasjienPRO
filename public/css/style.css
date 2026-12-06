@@ -1192,3 +1192,97 @@ body.phone-mode .wx-acts { grid-template-columns: 1fr 1fr; }
 /* final triumphant climb when boarding completes */
 .boarding.bd-departing .bd-plane { animation: bd-takeoff 1s ease-in forwards; }
 @keyframes bd-takeoff { from { transform: translate(44vw, -32vh) scale(1); opacity: 1; } to { transform: translate(10vw, -96vh) scale(1.5); opacity: 0; } }
+
+/* ===================================================================
+   Kiosk / wall-dashboard mode (see the kiosk controller in app.js).
+   A transparent overlay over the live full-screen map that rotates
+   through info scenes. Reuses the one map instance — no second map.
+   =================================================================== */
+body.kiosk #topbar { display: none; }            /* chrome off → the active tab fills the screen */
+body.kiosk #tab-map { inset: 0; }
+body.kiosk.kiosk-idle { cursor: none; }
+/* hide the normal map chrome so only the kiosk overlay + live map remain */
+body.kiosk #ac-list-panel,
+body.kiosk #detail,
+body.kiosk #filterbar,
+body.kiosk #legend,
+body.kiosk #season-fx,
+body.kiosk .leaflet-control-container { display: none !important; }
+
+#kiosk.kiosk { position: fixed; inset: 0; z-index: 2500; pointer-events: none;
+  display: flex; flex-direction: column; color: #eaf1ff;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+#kiosk.hidden { display: none; }
+
+.kio-top {
+  display: flex; align-items: center; gap: 18px;
+  padding: 14px 24px; background: linear-gradient(180deg, rgba(8,13,28,.82), rgba(8,13,28,0));
+}
+.kio-brand { font-size: 22px; letter-spacing: .3px; text-shadow: 0 2px 10px rgba(0,0,0,.6); }
+.kio-brand strong { font-weight: 800; }
+.kio-live { color: #9fd0ff; font-variant-numeric: tabular-nums; text-shadow: 0 1px 6px rgba(0,0,0,.7); }
+.kio-clock { margin-left: auto; font-size: 30px; font-weight: 700; font-variant-numeric: tabular-nums;
+  text-shadow: 0 2px 10px rgba(0,0,0,.7); }
+
+.kio-stage { flex: 1; position: relative; display: flex; padding: 10px 28px 28px; min-height: 0; }
+/* the "live" scene keeps the map visible: card sits bottom-left, translucent */
+.kio-scene-live { align-items: flex-end; justify-content: flex-start; }
+.kio-scene-overhead, .kio-scene-today, .kio-scene-catches { align-items: center; justify-content: center; }
+
+.kio-card {
+  pointer-events: none; background: rgba(9,15,30,.80); backdrop-filter: blur(7px);
+  border: 1px solid #22304f; border-radius: 18px; box-shadow: 0 24px 60px rgba(0,0,0,.5);
+  padding: 22px 26px; animation: kio-in .5s ease;
+}
+.kio-wide { width: min(1100px, 94vw); max-height: 100%; overflow: hidden; }
+.kio-live-card { background: rgba(9,15,30,.62); }
+@keyframes kio-in { from { opacity: 0; transform: translateY(14px) scale(.99); } to { opacity: 1; transform: none; } }
+.kio-h { margin: 0 0 16px; font-size: 26px; font-weight: 700; }
+
+/* live scene */
+.kio-big { display: flex; align-items: baseline; gap: 14px; margin-bottom: 14px; }
+.kio-big-n { font-size: 72px; font-weight: 800; line-height: 1; color: #7cc0ff; text-shadow: 0 2px 16px rgba(60,120,200,.4); }
+.kio-big-l { font-size: 22px; color: #cdd8ee; }
+.kio-tiles { display: flex; gap: 14px; flex-wrap: wrap; }
+.kio-tile { background: rgba(12,20,40,.7); border: 1px solid #22304f; border-radius: 12px; padding: 12px 18px; min-width: 180px; }
+.kio-tile-l { font-size: 13px; letter-spacing: 1px; text-transform: uppercase; color: #8aa0bf; }
+.kio-tile-v { font-size: 30px; font-weight: 700; margin: 2px 0; }
+.kio-tile-s { font-size: 14px; color: #9fb2d8; }
+
+/* overhead board */
+.kio-table { width: 100%; border-collapse: collapse; font-size: 20px; }
+.kio-table th { text-align: left; font-size: 13px; letter-spacing: 1px; text-transform: uppercase; color: #8aa0bf; padding: 0 14px 10px; border-bottom: 1px solid #22304f; }
+.kio-table td { padding: 10px 14px; border-bottom: 1px solid rgba(34,48,79,.5); }
+.kio-table td.num { text-align: right; font-variant-numeric: tabular-nums; }
+.kio-cs { font-weight: 700; color: #eaf1ff; }
+.kio-op { color: #9fb2d8; }
+
+/* today stats */
+.kio-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
+.kio-stat { background: rgba(12,20,40,.6); border: 1px solid #22304f; border-radius: 14px; padding: 18px 20px; text-align: center; }
+.kio-stat-n { display: block; font-size: 40px; font-weight: 800; color: #7cc0ff; line-height: 1.1; }
+.kio-stat-l { display: block; margin-top: 6px; color: #9fb2d8; font-size: 15px; }
+
+/* recent catches */
+.kio-catches { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+.kio-catch { background: rgba(12,20,40,.6); border: 1px solid #22304f; border-radius: 14px; overflow: hidden; }
+.kio-catch-img { width: 100%; height: 150px; object-fit: cover; display: block; background: #0c1120; }
+.kio-catch-cs { font-weight: 700; padding: 10px 12px 0; }
+.kio-catch-meta { padding: 2px 12px 12px; font-size: 14px; }
+
+/* scene dots + controls */
+.kio-dots { display: flex; gap: 10px; justify-content: center; padding-bottom: 18px; }
+.kio-dot { width: 10px; height: 10px; border-radius: 50%; background: rgba(159,178,216,.35); transition: background .3s; }
+.kio-dot.on { background: #7cc0ff; box-shadow: 0 0 10px #7cc0ff; }
+.kio-ctrl { position: fixed; right: 20px; bottom: 20px; display: flex; gap: 8px; opacity: 0; transition: opacity .25s; pointer-events: none; }
+body.kiosk-ctrl .kio-ctrl { opacity: 1; pointer-events: auto; }
+.kio-ctrl button { pointer-events: auto; width: 46px; height: 46px; border-radius: 10px;
+  background: rgba(9,15,30,.9); border: 1px solid #2b3b63; color: #cfe3ff; font-size: 20px; cursor: pointer; }
+.kio-ctrl button:hover { border-color: #38bdf8; }
+.kiosk-card { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 16px 18px; margin-bottom: 14px; }
+.kiosk-card h3 { margin: 0 0 6px; }
+.kiosk-card p { margin: 0 0 12px; }
+@media (max-width: 760px) {
+  .kio-stats, .kio-catches { grid-template-columns: repeat(2, 1fr); }
+  .kio-big-n { font-size: 54px; } .kio-clock { font-size: 24px; }
+}

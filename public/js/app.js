@@ -2681,6 +2681,7 @@ function connectStream() {
       if (pts.length) { centeredOnce = true; try { map.fitBounds(L.latLngBounds(pts).pad(0.25)); } catch { /* ignore */ } }
     }
     renderAircraft();
+    if (kiosk.active()) kiosk.onData(); // keep live kiosk scenes fresh
   });
   es.addEventListener('alert', (e) => {
     const a = JSON.parse(e.data);
@@ -4276,6 +4277,148 @@ function renderSkyObjects(d) {
   }
 }
 
+// ----------------------------------------------------------------- kiosk / wall dashboard
+// A full-screen, auto-rotating display built entirely from data the app already
+// has (live SSE state + the cached stats/spotted endpoints). It reuses the one
+// map instance behind a transparent overlay — no second map, no new network load.
+const kiosk = (function () {
+  let active = false, idx = 0, paused = false, timer = null, idleTimer = null, clockTimer = null;
+  const PERIOD = 12000;
+  const stageEl = () => document.getElementById('kio-stage');
+  const liveAircraft = () => [...state.aircraft.values()].filter((a) => !a.onGround && a.lat != null);
+  const cs = (a) => esc(a.flight || a.registration || (a.hex || '').toUpperCase());
+
+  const scenes = [
+    { id: 'live', live: true, render: renderLive },
+    { id: 'overhead', live: true, render: renderOverhead },
+    { id: 'today', live: false, render: renderToday },
+    { id: 'catches', live: false, render: renderCatches }
+  ];
+
+  function renderLive() {
+    const list = liveAircraft();
+    const byDist = list.filter((a) => a.distKm != null).sort((x, y) => x.distKm - y.distKm);
+    const byAlt = list.filter((a) => a.alt != null).sort((x, y) => y.alt - x.alt);
+    const bySpd = list.filter((a) => a.gs != null).sort((x, y) => y.gs - x.gs);
+    const tile = (label, a, val) => a
+      ? `<div class="kio-tile"><div class="kio-tile-l">${label}</div><div class="kio-tile-v">${val}</div><div class="kio-tile-s">${cs(a)}${a.type ? ` · ${esc(a.type)}` : ''}</div></div>`
+      : `<div class="kio-tile"><div class="kio-tile-l">${label}</div><div class="kio-tile-v">—</div></div>`;
+    return `<div class="kio-card kio-live-card">
+      <div class="kio-big"><span class="kio-big-n">${list.length}</span><span class="kio-big-l">nu in de lucht</span></div>
+      <div class="kio-tiles">
+        ${tile('Dichtstbij', byDist[0], byDist[0] ? fmt.dist(byDist[0].distKm) : '')}
+        ${tile('Hoogste', byAlt[0], byAlt[0] ? fmt.alt(byAlt[0].alt) : '')}
+        ${tile('Snelste', bySpd[0], bySpd[0] ? fmt.spd(bySpd[0].gs) : '')}
+      </div></div>`;
+  }
+  function renderOverhead() {
+    const list = liveAircraft().filter((a) => a.distKm != null).sort((x, y) => x.distKm - y.distKm).slice(0, 12);
+    const rows = list.map((a) => `<tr>
+      <td class="kio-cs">${cs(a)}</td><td>${esc(a.type || '—')}</td>
+      <td class="num">${a.alt != null ? fmt.alt(a.alt) : '—'}</td>
+      <td class="num">${a.gs != null ? fmt.spd(a.gs) : '—'}</td>
+      <td class="num">${fmt.dist(a.distKm)}</td>
+      <td class="kio-op">${esc(a.operator || a.airline || '')}</td></tr>`).join('')
+      || '<tr><td colspan="6" class="muted">Geen vliegtuigen in zicht.</td></tr>';
+    return `<div class="kio-card kio-wide"><h2 class="kio-h">🛫 Nu overhead</h2>
+      <table class="kio-table"><thead><tr><th>Vlucht</th><th>Type</th><th>Hoogte</th><th>Snelheid</th><th>Afstand</th><th>Operator</th></tr></thead>
+      <tbody>${rows}</tbody></table></div>`;
+  }
+  let todayCache = { ts: 0, html: '' };
+  async function renderToday() {
+    if (Date.now() - todayCache.ts < 60000 && todayCache.html) return todayCache.html;
+    let s = null; try { s = await (await fetch('/api/stats?days=1')).json(); } catch { /* */ }
+    if (!s || !s.totals) return '<div class="kio-card kio-wide"><h2 class="kio-h">📊 Laatste 24 uur</h2><p class="muted">Niet beschikbaar.</p></div>';
+    const tType = s.topTypes?.[0], tAir = s.topAirlines?.[0];
+    const stat = (n, l) => `<div class="kio-stat"><span class="kio-stat-n">${n}</span><span class="kio-stat-l">${l}</span></div>`;
+    const html = `<div class="kio-card kio-wide"><h2 class="kio-h">📊 Laatste 24 uur</h2><div class="kio-stats">
+      ${stat((s.totals.aircraft ?? 0).toLocaleString('nl-NL'), 'vliegtuigen')}
+      ${stat((s.totals.sightings ?? 0).toLocaleString('nl-NL'), 'waarnemingen')}
+      ${stat(tType ? esc(tType.type) : '—', 'drukste type' + (tType ? ` (${tType.count})` : ''))}
+      ${stat(tAir ? esc(tAir.airline) : '—', 'drukste maatschappij')}
+      ${stat(s.firstSeen?.newTypes?.length ?? 0, 'nieuwe types')}
+      ${stat(s.firstSeen?.newOperators?.length ?? 0, 'nieuwe operators')}
+    </div></div>`;
+    todayCache = { ts: Date.now(), html };
+    return html;
+  }
+  let catchCache = { ts: 0, html: '' };
+  async function renderCatches() {
+    if (Date.now() - catchCache.ts < 60000 && catchCache.html) return catchCache.html;
+    let d = null; try { d = await (await fetch(`/api/spotted?since=${Date.now() - 24 * 3600000}`)).json(); } catch { /* */ }
+    const cards = (d?.spotted || []).slice(0, 6).map((s) => {
+      const hex = esc(String(s.hex || '').replace(/[^0-9a-fA-F]/g, '').slice(0, 6));
+      const name = esc(s.callsign || s.registration || hex.toUpperCase());
+      return `<div class="kio-catch"><img class="kio-catch-img" src="/api/photo/${hex}" loading="lazy" alt="" onerror="this.style.visibility='hidden'">
+        <div class="kio-catch-cs">${name}</div><div class="kio-catch-meta muted">${esc(s.registration || '')}${s.max_alt ? ` · ${fmt.alt(s.max_alt)}` : ''}</div></div>`;
+    }).join('') || '<p class="muted">Nog geen vangsten in de laatste 24 uur.</p>';
+    const html = `<div class="kio-card kio-wide"><h2 class="kio-h">📸 Laatste vangsten</h2><div class="kio-catches">${cards}</div></div>`;
+    catchCache = { ts: Date.now(), html };
+    return html;
+  }
+
+  async function show(i) {
+    idx = (i + scenes.length) % scenes.length;
+    const sc = scenes[idx];
+    let html = '';
+    try { html = await sc.render(); } catch { html = ''; }
+    if (!active) return;
+    const st = stageEl();
+    st.className = 'kio-stage kio-scene-' + sc.id;
+    st.innerHTML = html;
+    const dots = document.getElementById('kio-dots');
+    if (dots) dots.innerHTML = scenes.map((s, j) => `<span class="kio-dot${j === idx ? ' on' : ''}"></span>`).join('');
+  }
+  function resetTimer() { clearInterval(timer); if (!paused && active) timer = setInterval(() => show(idx + 1), PERIOD); }
+  function next() { show(idx + 1); resetTimer(); }
+  function prev() { show(idx - 1); resetTimer(); }
+  function togglePause() { paused = !paused; const b = document.getElementById('kio-pause'); if (b) b.textContent = paused ? '▶' : '⏸'; resetTimer(); }
+  function onData() { if (active && scenes[idx].live) show(idx); } // refresh live scenes on fresh SSE data
+  function tick() {
+    const c = document.getElementById('kio-clock'); if (c) c.textContent = new Date().toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit' });
+    const l = document.getElementById('kio-live'); if (l) l.textContent = `${liveAircraft().length} in de lucht`;
+  }
+  function armIdle() { clearTimeout(idleTimer); document.body.classList.add('kiosk-ctrl'); document.body.classList.remove('kiosk-idle'); idleTimer = setTimeout(() => { document.body.classList.remove('kiosk-ctrl'); document.body.classList.add('kiosk-idle'); }, 3500); }
+
+  function enter() {
+    if (active) return;
+    active = true;
+    try { document.querySelector('#tabs button[data-tab="map"]')?.click(); } catch { /* */ }
+    document.body.classList.add('kiosk');
+    const k = document.getElementById('kiosk'); k.classList.remove('hidden'); k.setAttribute('aria-hidden', 'false');
+    try { map.invalidateSize(); } catch { /* */ }
+    show(0); resetTimer(); tick();
+    clearInterval(clockTimer); clockTimer = setInterval(tick, 15000);
+    try { document.documentElement.requestFullscreen?.().catch(() => {}); } catch { /* */ }
+    armIdle();
+  }
+  function exit() {
+    if (!active) return;
+    active = false; paused = false;
+    clearInterval(timer); clearInterval(clockTimer); clearTimeout(idleTimer);
+    document.body.classList.remove('kiosk', 'kiosk-idle', 'kiosk-ctrl');
+    const k = document.getElementById('kiosk'); k.classList.add('hidden'); k.setAttribute('aria-hidden', 'true');
+    try { if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {}); } catch { /* */ }
+    try { map.invalidateSize(); } catch { /* */ }
+  }
+
+  document.addEventListener('keydown', (e) => {
+    if (!active) return;
+    if (e.key === 'Escape') exit();
+    else if (e.key === 'ArrowRight') next();
+    else if (e.key === 'ArrowLeft') prev();
+    else if (e.key === ' ') { e.preventDefault(); togglePause(); }
+  });
+  document.addEventListener('mousemove', () => { if (active) armIdle(); });
+  document.getElementById('kio-next')?.addEventListener('click', next);
+  document.getElementById('kio-prev')?.addEventListener('click', prev);
+  document.getElementById('kio-pause')?.addEventListener('click', togglePause);
+  document.getElementById('kio-exit')?.addEventListener('click', exit);
+  document.getElementById('kiosk-start')?.addEventListener('click', enter);
+
+  return { enter, exit, onData, active: () => active };
+})();
+
 (async function boot() {
   await loadAuth();
   // Boarding screen: session resolved → "boarding pass" done; reveal auth-only rows.
@@ -4295,4 +4438,6 @@ function renderSkyObjects(d) {
     // unobtrusive: ask once after a short delay
     setTimeout(() => Notification.requestPermission(), 4000);
   }
+  // Wall-display shortcut: open straight into kiosk mode with ?kiosk=1
+  try { if (new URLSearchParams(location.search).get('kiosk') === '1') setTimeout(() => kiosk.enter(), 300); } catch { /* */ }
 })();

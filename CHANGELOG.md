@@ -2,6 +2,17 @@
 
 The app version is shown in **Settings** and reported by `GET /api/status`.
 
+## 1.58.0
+- **Kiosk / wall-dashboard mode.** A full-screen, auto-rotating display for a wall-mounted screen,
+  started from **Settings → Kiosk mode** or by opening the app with `?kiosk=1`. It cycles through four
+  scenes every ~12 s: **Live** (how many are up now + closest/highest/fastest over the live map),
+  **Nu overhead** (a departures-style board of what's in range, by distance), **Laatste 24 uur** (the
+  day's totals, busiest type/airline, new types & operators) and **Laatste vangsten** (recent catches with
+  photos). It's built entirely from data the app already has — the live SSE stream plus the cached
+  `/api/stats` and `/api/spotted` endpoints — and reuses the single map instance behind a transparent
+  overlay, so it adds no new network load or second map. Controls: ← / → to switch, space to pause, Esc or
+  ✕ to leave; the control bar and cursor fade out when idle. Leaving restores the normal app untouched.
+
 ## 1.57.0
 - **Boarding / loading screen after a (re)start.** Opening the app now shows a night-airport scene —
   runway with chasing edge lights, control tower, moon and a departing jet — with a split-flap “check-in”

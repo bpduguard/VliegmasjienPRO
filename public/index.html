@@ -77,6 +77,24 @@
     </div>
   </div>
 
+  <!-- Kiosk / wall-dashboard overlay. Sits transparently over the live map and
+       rotates through info scenes. Toggled by kiosk.enter()/exit() in app.js. -->
+  <div id="kiosk" class="kiosk hidden" aria-hidden="true">
+    <div class="kio-top">
+      <span class="kio-brand">✈ <strong>Vliegmasjien</strong>PRO</span>
+      <span class="kio-live" id="kio-live"></span>
+      <span class="kio-clock" id="kio-clock">--:--</span>
+    </div>
+    <div class="kio-stage" id="kio-stage"></div>
+    <div class="kio-dots" id="kio-dots"></div>
+    <div class="kio-ctrl" id="kio-ctrl">
+      <button type="button" id="kio-prev" title="Vorige (←)" aria-label="Vorige">‹</button>
+      <button type="button" id="kio-pause" title="Pauze (spatie)" aria-label="Pauze">⏸</button>
+      <button type="button" id="kio-next" title="Volgende (→)" aria-label="Volgende">›</button>
+      <button type="button" id="kio-exit" title="Afsluiten (Esc)" aria-label="Afsluiten">✕</button>
+    </div>
+  </div>
+
   <header id="topbar">
     <div class="brand" id="brand">✈ <strong>Vliegmasjien</strong>PRO</div>
     <div id="season-fx" aria-hidden="true"></div>
@@ -625,6 +643,12 @@
 
       <div id="settings-top">
         <div id="auth-gate"></div>
+        <section class="kiosk-card">
+          <h3>🖥️ Kiosk mode</h3>
+          <p class="muted">Full-screen, auto-rotating display for a wall-mounted screen — live map, what's overhead now, the last 24 h, and recent catches. Press Esc (or ✕) to leave; ← / → to switch, space to pause.</p>
+          <button type="button" id="kiosk-start" class="btn-primary">Start kiosk mode</button>
+          <span class="muted" style="font-size:.85em; margin-left:8px">or open with <code>?kiosk=1</code></span>
+        </section>
         <section id="changelog-card" class="changelog-card">
           <h3>📜 Changelog <span id="cl-version" class="muted"></span></h3>
           <div id="changelog-body" class="changelog-body"><div class="wx-loading">Loading…</div></div>
