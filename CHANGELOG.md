@@ -2,6 +2,11 @@
 
 The app version is shown in **Settings** and reported by `GET /api/status`.
 
+## 1.61.0
+- **Removed the road-traffic (NDW) layer.** The NL car-traffic overlay added in 1.59.0 is taken back out
+  again, including its server endpoint, the DATEX II parser and the `fast-xml-parser` dependency. Everything
+  else is unchanged.
+
 ## 1.60.0
 - **AI assistant (opt-in, bring-your-own-key).** A new ✨ assistant lets you ask about your own flight data
   in plain language ("what's overhead now?", "any military today?") and get a daily recap. It's **off by

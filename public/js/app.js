@@ -217,7 +217,7 @@ const I18N = {
     'tb.all': 'Alle', 'tb.searchPh': 'Maatschappij / callsign…', 'tb.source': '📡 Bron ▾',
     'tb.replay': '⏮ Herhaling', 'tb.autofollow': '🎯 Auto-volgen', 'tb.layers': '⧉ Lagen ▾', 'tb.legend': '❔ Legenda',
     'layer.weather': '🌦 Weerradar', 'layer.freq': '📻 Frequenties', 'layer.rings': '⊚ Afstandsringen',
-    'layer.range': '📡 Bereikcontour', 'layer.arrivals': '🛬 Aankomsten', 'layer.traffic': '🚗 Wegverkeer (NL)', 'layer.webcams': '📷 Webcams',
+    'layer.range': '📡 Bereikcontour', 'layer.arrivals': '🛬 Aankomsten', 'layer.webcams': '📷 Webcams',
     'layer.airspace': '🛫 Luchtruim (OpenAIP)', 'layer.metar': '🌬 Luchtvaartweer (METAR)',
     'layer.tz': '🕑 Tijdzones (UTC)', 'layer.space': '🛰 Ruimtevaart (ISS, Hubble)', 'layer.heatmap': '🔥 Heatmap',
     'layer.terminator': '🌓 Dag / nacht', 'layer.measure': '📏 Afstand meten',
@@ -642,8 +642,7 @@ function refreshLayersBtn() {
     || $('#range-toggle').checked || $('#arrivals-toggle').checked || $('#space-toggle').checked
     || $('#heatmap-toggle').checked || $('#airspace-toggle').checked || $('#metar-toggle').checked
     || $('#webcam-toggle').checked || $('#tz-toggle').checked
-    || $('#terminator-toggle').checked || $('#measure-toggle').checked
-    || $('#traffic-toggle').checked;
+    || $('#terminator-toggle').checked || $('#measure-toggle').checked;
   $('#layers-btn').classList.toggle('has-active', anyOn);
 }
 $('#layers-btn').addEventListener('click', (e) => {
@@ -831,49 +830,6 @@ $('#arrivals-toggle').addEventListener('change', (e) => {
     map.removeLayer(arrivalsLayer);
     arrivalsLayer.clearLayers();
     if (arrivalsTimer) { clearInterval(arrivalsTimer); arrivalsTimer = null; }
-  }
-  refreshLayersBtn();
-});
-
-// ----------------------------------------------------------------- road-traffic layer (NDW, NL)
-// Optional overlay of NL incidents / roadworks / bridge openings from NDW open
-// data, proxied + cached by the server (/api/traffic). All NDW-sourced text is
-// escaped before it touches the DOM.
-const trafficLayer = L.layerGroup();
-let trafficTimer = null;
-function trafficPinHtml(kind) {
-  const ico = kind === 'incident' ? '🚨' : kind === 'bridge' ? '🌉' : '🚧';
-  return `<div class="traffic-pin traffic-${esc(kind)}">${ico}</div>`;
-}
-function fmtTrafficTime(t) {
-  try { const d = new Date(t); return isNaN(d.getTime()) ? t : d.toLocaleString('nl-NL', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }); }
-  catch { return t; }
-}
-async function drawTraffic() {
-  let data;
-  try { data = await (await fetch('/api/traffic')).json(); } catch { return; }
-  if (!data || !Array.isArray(data.points)) return;
-  trafficLayer.clearLayers();
-  for (const p of data.points) {
-    if (p.lat == null || p.lon == null) continue;
-    const icon = L.divIcon({ className: 'traffic-icon', html: trafficPinHtml(p.kind), iconSize: [26, 26], iconAnchor: [13, 13] });
-    const when = [p.start, p.end].filter(Boolean).map(fmtTrafficTime).join(' → ');
-    const popup = `<div class="traffic-pop"><b>${esc(p.title || 'Verkeer')}</b>${p.desc ? `<br>${esc(p.desc)}` : ''}${when ? `<br><span class="muted">${esc(when)}</span>` : ''}</div>`;
-    L.marker([p.lat, p.lon], { icon }).bindPopup(popup).addTo(trafficLayer);
-  }
-}
-$('#traffic-toggle').addEventListener('change', (e) => {
-  if (e.target.checked) {
-    trafficLayer.addTo(map);
-    drawTraffic();
-    trafficTimer = setInterval(() => {
-      const open = trafficLayer.getLayers().some((l) => l.isPopupOpen && l.isPopupOpen());
-      if (!open) drawTraffic();
-    }, 120000); // NDW updates ~every minute; 2 min is plenty and gentle on the Pi
-  } else {
-    map.removeLayer(trafficLayer);
-    trafficLayer.clearLayers();
-    if (trafficTimer) { clearInterval(trafficTimer); trafficTimer = null; }
   }
   refreshLayersBtn();
 });

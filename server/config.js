@@ -104,9 +104,6 @@ const DEFAULTS = {
   // Optional AI assistant (opt-in, bring-your-own-key). The key is stored here,
   // masked in publicConfig and never sent to the browser. Off by default.
   ai: { enabled: false, provider: 'anthropic', model: 'claude-3-5-haiku-latest', apiKey: '' },
-  // NL road-traffic overlay (NDW open data). radiusKm filters markers to around
-  // the receiver; 0 = show everything NDW returns (capped server-side).
-  traffic: { radiusKm: 120 },
   // Detection & anomaly layer — anomaly detectors that run on the live
   // state-vector stream (no extra data source). Each can be toggled off.
   detections: {

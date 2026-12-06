@@ -1,6 +1,6 @@
 {
   "name": "vliegmasjien-pro",
-  "version": "1.60.0",
+  "version": "1.61.0",
   "description": "Fancy self-hosted ADS-B flight tracker for dump1090 — live map, zones, notifications, stats, weather + frequency overlays, replay and a plane-alert-db spotted log.",
   "type": "module",
   "main": "server/index.js",
@@ -14,7 +14,6 @@
   "dependencies": {
     "adm-zip": "^0.6.0",
     "express": "^4.21.2",
-    "fast-xml-parser": "^4.5.3",
     "flag-icons": "^7.5.0",
     "leaflet": "^1.9.4",
     "leaflet.heat": "^0.2.0",
