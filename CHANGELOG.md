@@ -2,6 +2,11 @@
 
 The app version is shown in **Settings** and reported by `GET /api/status`.
 
+## 1.66.0
+- **World time scene expanded to 9 cities (3×3).** Added **São Paulo**, **Dubai** and **Singapore** to the
+  World time board and laid the nine out west-to-east: Los Angeles · New York · São Paulo / London ·
+  Amsterdam · Dubai / Singapore · Tokyo · Sydney.
+
 ## 1.65.0
 - **Kiosk mode: new “World time” scene.** A board of big, bold 24-hour clocks ticking with seconds for
   Amsterdam, London, New York, Los Angeles, Tokyo and Sydney — each with its country flag and the current

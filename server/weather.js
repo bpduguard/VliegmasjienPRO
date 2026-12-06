@@ -130,7 +130,10 @@ const WORLD_CITIES = [
   { id: 'syd', lat: -33.8688, lon: 151.2093 },
   { id: 'tyo', lat: 35.6762, lon: 139.6503 },
   { id: 'lax', lat: 34.0522, lon: -118.2437 },
-  { id: 'ams', lat: 52.3676, lon: 4.9041 }
+  { id: 'ams', lat: 52.3676, lon: 4.9041 },
+  { id: 'dxb', lat: 25.2048, lon: 55.2708 },
+  { id: 'sin', lat: 1.3521, lon: 103.8198 },
+  { id: 'sao', lat: -23.5505, lon: -46.6333 }
 ];
 let worldCache = { ts: 0, data: null };
 export async function getWorldWeather() {

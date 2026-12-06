@@ -4386,10 +4386,13 @@ const kiosk = (function () {
   ];
   // World cities: name, IANA timezone, flag (ISO code for flag-icons).
   const WORLD = [
-    { id: 'ams', name: 'Amsterdam',   tz: 'Europe/Amsterdam',    cc: 'nl' },
-    { id: 'lon', name: 'London',      tz: 'Europe/London',       cc: 'gb' },
-    { id: 'nyc', name: 'New York',    tz: 'America/New_York',    cc: 'us' },
     { id: 'lax', name: 'Los Angeles', tz: 'America/Los_Angeles', cc: 'us' },
+    { id: 'nyc', name: 'New York',    tz: 'America/New_York',    cc: 'us' },
+    { id: 'sao', name: 'São Paulo',   tz: 'America/Sao_Paulo',   cc: 'br' },
+    { id: 'lon', name: 'London',      tz: 'Europe/London',       cc: 'gb' },
+    { id: 'ams', name: 'Amsterdam',   tz: 'Europe/Amsterdam',    cc: 'nl' },
+    { id: 'dxb', name: 'Dubai',       tz: 'Asia/Dubai',          cc: 'ae' },
+    { id: 'sin', name: 'Singapore',   tz: 'Asia/Singapore',      cc: 'sg' },
     { id: 'tyo', name: 'Tokyo',       tz: 'Asia/Tokyo',          cc: 'jp' },
     { id: 'syd', name: 'Sydney',      tz: 'Australia/Sydney',    cc: 'au' }
   ];
