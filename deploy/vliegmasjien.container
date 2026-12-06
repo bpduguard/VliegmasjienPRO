@@ -1,0 +1,43 @@
+# Quadlet unit for VliegmasjienPRO on rootless Podman + systemd.
+#
+# Setup:
+#   podman build -t vliegmasjien-pro .                     # build the image once
+#   mkdir -p ~/.config/containers/systemd
+#   cp deploy/vliegmasjien.container ~/.config/containers/systemd/
+#   loginctl enable-linger "$USER"                         # survive logout / start on boot
+#   systemctl --user daemon-reload
+#   systemctl --user start vliegmasjien
+#
+# Logs:   journalctl --user -u vliegmasjien -f
+# Update: podman build -t vliegmasjien-pro . && systemctl --user restart vliegmasjien
+
+[Unit]
+Description=VliegmasjienPRO ADS-B flight tracker
+After=network-online.target
+Wants=network-online.target
+
+[Container]
+Image=localhost/vliegmasjien-pro:latest
+ContainerName=vliegmasjien-pro
+PublishPort=8390:8390
+Volume=vliegmasjien-data:/data
+
+# Point this at your dump1090 / readsb aircraft.json (adjust IP/port):
+Environment=DUMP1090_URL=http://192.168.1.50:8080/data/aircraft.json
+# Optional extras:
+# Environment=OWM_API_KEY=
+# Environment=TRUST_PROXY=1
+
+# Resource guardrails (same intent as docker-compose.yml). NOTE: on Raspberry Pi
+# OS the memory cgroup must be enabled (cgroup_enable=memory cgroup_memory=1 in
+# /boot/firmware/cmdline.txt) and, rootless, delegated to your user — otherwise
+# the memory limit is silently ignored. The healthcheck comes from the image.
+PodmanArgs=--memory=768m --memory-swap=768m --cpus=2
+
+[Service]
+# Restart on failure and keep it up; Quadlet + linger handle start-on-boot.
+Restart=always
+TimeoutStartSec=120
+
+[Install]
+WantedBy=default.target

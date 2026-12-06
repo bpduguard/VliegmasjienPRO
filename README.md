@@ -200,6 +200,62 @@ docker compose up -d --build
 Your configuration, watchlist, zones and statistics live in the `vliegmasjien-data` Docker volume and
 survive updates and rebuilds.
 
+## Running on Podman
+
+The image is a plain OCI image (`node:24-alpine`, no native modules — just a Node app and a `/data`
+volume), so it runs on **Podman** too, rootless or rootful.
+
+**Compose** — the existing `docker-compose.yml` works largely unchanged:
+
+```bash
+podman compose up -d --build      # Podman 4.1+ (uses a compose provider)
+# or the standalone tool:
+podman-compose up -d --build
+```
+
+**Or run it directly:**
+
+```bash
+podman build -t vliegmasjien-pro .
+podman volume create vliegmasjien-data
+podman run -d --name vliegmasjien-pro \
+  -p 8390:8390 \
+  -v vliegmasjien-data:/data \
+  -e DUMP1090_URL=http://192.168.1.50:8080/data/aircraft.json \
+  --memory 768m --memory-swap 768m --cpus 2 \
+  --restart unless-stopped \
+  vliegmasjien-pro
+```
+
+**Start on boot (the one real difference from Docker).** Podman has no always-running daemon, so
+`--restart unless-stopped` alone does **not** bring the container back after a reboot. The clean way is a
+systemd **Quadlet** unit — a ready-to-use one is in [`deploy/vliegmasjien.container`](deploy/vliegmasjien.container):
+
+```bash
+podman build -t vliegmasjien-pro .      # build the image once
+# rootless, per-user:
+mkdir -p ~/.config/containers/systemd
+cp deploy/vliegmasjien.container ~/.config/containers/systemd/
+loginctl enable-linger "$USER"          # let the service run without you logged in
+systemctl --user daemon-reload
+systemctl --user start vliegmasjien
+systemctl --user status vliegmasjien
+```
+
+Edit the `DUMP1090_URL` (and other env) in the unit first. It runs the image you built above, keeps data in
+a named volume, applies the same memory/CPU limits, uses the image's built-in healthcheck, and logs to
+journald (`journalctl --user -u vliegmasjien -f`). After a `git pull`, rebuild and restart with
+`podman build -t vliegmasjien-pro . && systemctl --user restart vliegmasjien`.
+
+**Notes for a Raspberry Pi (rootless):**
+
+- The `--memory` limit needs cgroups v2 with the memory controller delegated to your user, **plus** the
+  same `cgroup_enable=memory cgroup_memory=1` in `/boot/firmware/cmdline.txt` that Docker needs (otherwise
+  the limit is silently ignored). See **Stability & Raspberry Pi tips** below.
+- Port 8390 is above 1024, so rootless port binding works without extra setup.
+- Podman logs to journald by default (it rotates itself); the `json-file` rotation in the compose file maps
+  onto Podman's log driver and is also fine.
+
 ## Configuration
 
 Everything can be configured in the web UI (*Settings* tab). Environment variables only **seed the
