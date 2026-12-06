@@ -3,6 +3,13 @@ services:
     build: .
     container_name: vliegmasjien-pro
     restart: unless-stopped
+    # Cap the container logs so they can never fill the SD card over time
+    # (Docker's default json-file driver keeps them forever).
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
     # Resource guardrails so a worst-case runaway can never take the whole Pi
     # down — the container gets killed and restarted instead of the OS freezing
     # or thrashing. The app normally uses well under 300 MB; 768 MB leaves ample
@@ -78,6 +85,11 @@ services:
     image: cloudflare/cloudflared:latest
     container_name: vliegmasjien-cloudflared
     restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
     command: tunnel --no-autoupdate run
     environment:
       - TUNNEL_TOKEN=${CLOUDFLARE_TUNNEL_TOKEN:-}

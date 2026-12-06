@@ -4408,14 +4408,17 @@ const kiosk = (function () {
     return html;
   }
 
-  async function show(i) {
+  // `animate` plays the entrance animation. It's true on a real scene change and
+  // false on a live refresh (new SSE data), so a live scene doesn't re-run the
+  // entrance animation on every frame — which looked like flickering.
+  async function show(i, animate = true) {
     idx = (i + scenes.length) % scenes.length;
     const sc = scenes[idx];
     let html = '';
     try { html = await sc.render(); } catch { html = ''; }
     if (!active) return;
     const st = stageEl();
-    st.className = 'kio-stage kio-scene-' + sc.id;
+    st.className = 'kio-stage kio-scene-' + sc.id + (animate ? ' kio-anim' : '');
     st.innerHTML = html;
     const dots = document.getElementById('kio-dots');
     if (dots) dots.innerHTML = scenes.map((s, j) => `<span class="kio-dot${j === idx ? ' on' : ''}"></span>`).join('');
@@ -4424,7 +4427,16 @@ const kiosk = (function () {
   function next() { show(idx + 1); resetTimer(); }
   function prev() { show(idx - 1); resetTimer(); }
   function togglePause() { paused = !paused; const b = document.getElementById('kio-pause'); if (b) b.textContent = paused ? '▶' : '⏸'; resetTimer(); }
-  function onData() { if (active && scenes[idx].live) show(idx); } // refresh live scenes on fresh SSE data
+  // Refresh a live scene on fresh SSE data — without the entrance animation and
+  // throttled, so rapid frames don't cause flicker or churn.
+  let lastLiveRefresh = 0;
+  function onData() {
+    if (!active || !scenes[idx].live) return;
+    const now = Date.now();
+    if (now - lastLiveRefresh < 2000) return;
+    lastLiveRefresh = now;
+    show(idx, false);
+  }
   function tick() {
     const c = document.getElementById('kio-clock'); if (c) c.textContent = new Date().toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit' });
     const l = document.getElementById('kio-live'); if (l) l.textContent = `${liveAircraft().length} in de lucht`;

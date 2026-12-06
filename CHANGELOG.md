@@ -2,6 +2,23 @@
 
 The app version is shown in **Settings** and reported by `GET /api/status`.
 
+## 1.62.0
+- **Kiosk mode no longer flickers.** The live scenes (**Live**, **Nu overhead**) re-render whenever fresh
+  ADS-B data arrives; they were replaying the card's entrance animation on every frame, which looked like
+  flickering. The entrance animation now plays only on a real scene change, live refreshes update in place
+  (and are throttled), so the live scenes are smooth.
+- **Stability hardening (to make a host freeze less likely and easier to catch).**
+  - **Container log rotation** in `docker-compose.yml` (`max-size: 10m`, `max-file: 3`) so Docker's logs
+    can never slowly fill the card.
+  - The per-request `[slow]` log line is now **opt-in** (`LOG_SLOW_REQUESTS=1`); the timing histogram is
+    still always recorded and available on `/metrics`.
+  - **Low-resource self-alert**: a new monitor warns (log + notification, like the feed-offline alert) when
+    free disk on the data volume or process memory gets tight — a heads-up *before* trouble, firing only on
+    the healthy→bad edge. Configurable via `resourceAlerts` (on by default).
+  - Reminder: on Raspberry Pi OS the container `mem_limit` only takes effect once the memory cgroup is
+    enabled (`cgroup_enable=memory cgroup_memory=1` in `cmdline.txt`); otherwise the limit is silently
+    ignored. See the note in `docker-compose.yml`.
+
 ## 1.61.0
 - **Removed the road-traffic (NDW) layer.** The NL car-traffic overlay added in 1.59.0 is taken back out
   again, including its server endpoint, the DATEX II parser and the `fast-xml-parser` dependency. Everything

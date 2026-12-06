@@ -104,6 +104,9 @@ const DEFAULTS = {
   // Optional AI assistant (opt-in, bring-your-own-key). The key is stored here,
   // masked in publicConfig and never sent to the browser. Off by default.
   ai: { enabled: false, provider: 'anthropic', model: 'claude-3-5-haiku-latest', apiKey: '' },
+  // Resource self-monitor: warn via notifications when free disk or memory get
+  // tight, so you hear about it before a freeze. Fires only on the healthy→bad edge.
+  resourceAlerts: { enabled: true, diskMinMB: 500, memMaxMB: 700 },
   // Detection & anomaly layer — anomaly detectors that run on the live
   // state-vector stream (no extra data source). Each can be toggled off.
   detections: {

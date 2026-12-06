@@ -21,6 +21,7 @@ import { createBackup, restoreBackup, readManifest } from './backup.js';
 import { startAutoBackup, autoBackupStatus } from './autobackup.js';
 import { startMqtt, applyMqttConfig, mqttStatus } from './mqtt.js';
 import { startFeedMonitor } from './feedmonitor.js';
+import { startResourceMonitor } from './resmon.js';
 import { icaoToCountry } from './country.js';
 import { rangeOutline, clearRange } from './range.js';
 import { getTles, startPassNotifier } from './space.js';
@@ -1344,6 +1345,7 @@ app.listen(PORT, () => {
   startAutoBackup();
   startMqtt();
   startFeedMonitor();
+  startResourceMonitor();
   // Warm caches a few seconds after boot (non-blocking, best-effort) so the first
   // Statistics / Weather / Sky Watch load after a restart is already fast instead
   // of paying the cold SQLite page cache + first network fetch.

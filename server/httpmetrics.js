@@ -12,6 +12,10 @@ import { performance } from 'node:perf_hooks';
 
 const BUCKETS = [0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5];
 const MAX_ROUTES = 60;
+// The per-request "[slow]" log line is opt-in (LOG_SLOW_REQUESTS=1) so it can't
+// add log volume by default — the histogram + counter are always recorded and
+// available via /metrics regardless.
+const SLOW_LOG = /^(1|true|yes)$/i.test(process.env.LOG_SLOW_REQUESTS || '');
 const SLOW_MS = Math.max(100, Number(process.env.SLOW_REQUEST_MS) || 1500);
 
 const routes = new Map(); // label -> { buckets:number[], count, sum, max }
@@ -55,7 +59,7 @@ export function httpTimer(req, res, next) {
     if (ms >= SLOW_MS) {
       slowTotal++;
       // req.path (not originalUrl) so query strings — including ?token= — never hit the log.
-      console.warn(`[slow] ${req.method} ${req.path} ${ms.toFixed(0)}ms -> ${res.statusCode}`);
+      if (SLOW_LOG) console.warn(`[slow] ${req.method} ${req.path} ${ms.toFixed(0)}ms -> ${res.statusCode}`);
     }
   });
   next();

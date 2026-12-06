@@ -1232,10 +1232,13 @@ body.kiosk .leaflet-control-container { display: none !important; }
 .kio-card {
   pointer-events: none; background: rgba(9,15,30,.80); backdrop-filter: blur(7px);
   border: 1px solid #22304f; border-radius: 18px; box-shadow: 0 24px 60px rgba(0,0,0,.5);
-  padding: 22px 26px; animation: kio-in .5s ease;
+  padding: 22px 26px;
 }
 .kio-wide { width: min(1100px, 94vw); max-height: 100%; overflow: hidden; }
 .kio-live-card { background: rgba(9,15,30,.62); }
+/* Entrance animation only on a real scene change (parent gets .kio-anim), never
+   on a live refresh — otherwise live scenes flicker on every data frame. */
+.kio-anim .kio-card { animation: kio-in .5s ease; }
 @keyframes kio-in { from { opacity: 0; transform: translateY(14px) scale(.99); } to { opacity: 1; transform: none; } }
 .kio-h { margin: 0 0 16px; font-size: 26px; font-weight: 700; }
 
