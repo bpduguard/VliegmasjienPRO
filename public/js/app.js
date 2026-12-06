@@ -3470,6 +3470,11 @@ async function loadSettings() {
   $('#s-metrics-enabled').checked = c.metrics?.enabled || false;
   $('#s-metrics-token').value = '';
   $('#s-metrics-token').placeholder = c.metrics?.hasToken ? 'token configured ✓ (enter to replace)' : '(optional)';
+  $('#s-ai-enabled').checked = c.ai?.enabled || false;
+  $('#s-ai-model').value = c.ai?.model || '';
+  $('#s-ai-key').value = '';
+  $('#s-ai-key').placeholder = c.ai?.hasKey ? 'key configured ✓ (enter to replace)' : '(your Anthropic key)';
+  updateAiFab();
   loadHealth();
   $('#s-units').value = c.ui?.units || 'aviation';
   $('#s-po-enabled').checked = c.pushover.enabled;
@@ -3716,6 +3721,7 @@ $('#s-save').addEventListener('click', async () => {
       confirmSeconds: Math.max(0, Math.min(600, parseInt($('#s-det-confirm').value, 10) || 30))
     },
     militaryFeed: { enabled: $('#s-milfeed-enabled').checked },
+    ai: { enabled: $('#s-ai-enabled').checked, provider: 'anthropic', model: $('#s-ai-model').value.trim() || 'claude-3-5-haiku-latest' },
     ui: { units: $('#s-units').value }
   };
   patch.skywatch = { bortle: parseInt($('#s-bortle').value, 10) || 4 };
@@ -3724,6 +3730,7 @@ $('#s-save').addEventListener('click', async () => {
   if ($('#s-windy').value.trim()) patch.webcams = { windyKey: $('#s-windy').value.trim() };
   if ($('#s-carto').value.trim()) patch.basemap = { cartoKey: $('#s-carto').value.trim() };
   if ($('#s-metrics-token').value.trim()) patch.metrics.token = $('#s-metrics-token').value.trim();
+  if ($('#s-ai-key').value.trim()) patch.ai.apiKey = $('#s-ai-key').value.trim();
   await fetch('/api/config', {
     method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(patch)
   });
@@ -4321,6 +4328,50 @@ function renderSkyObjects(d) {
   }
 }
 
+// ----------------------------------------------------------------- AI assistant (chat)
+// The floating ✨ button + chat panel appear only when the assistant is enabled.
+// Everything goes through POST /api/ai/ask on our own server (the key stays
+// server-side). Answers are rendered as plain text — never HTML.
+function updateAiFab() {
+  const on = !!(state.config && state.config.ai && state.config.ai.enabled);
+  const fab = document.getElementById('ai-fab');
+  if (fab) fab.classList.toggle('hidden', !on);
+  if (!on) document.getElementById('ai-panel')?.classList.add('hidden');
+}
+function aiAppend(role, text) {
+  const log = document.getElementById('ai-log');
+  const div = document.createElement('div');
+  div.className = 'ai-msg ai-' + role;
+  div.textContent = text; // plain text only — no HTML injection
+  log.appendChild(div);
+  log.scrollTop = log.scrollHeight;
+  return div;
+}
+let aiBusy = false;
+async function aiAsk(q) {
+  q = (q || '').trim();
+  if (!q || aiBusy) return;
+  aiBusy = true;
+  aiAppend('you', q);
+  const pending = aiAppend('bot', '…');
+  const input = document.getElementById('ai-q'); if (input) input.value = '';
+  try {
+    const r = await fetch('/api/ai/ask', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ question: q }) });
+    const j = await r.json().catch(() => ({}));
+    pending.textContent = r.ok ? (j.answer || '(geen antwoord)') : ('⚠ ' + (j.error || ('fout ' + r.status)));
+  } catch { pending.textContent = '⚠ Verbinding mislukt.'; }
+  aiBusy = false;
+  const log = document.getElementById('ai-log'); if (log) log.scrollTop = log.scrollHeight;
+}
+(function wireAi() {
+  const open = () => { document.getElementById('ai-panel')?.classList.remove('hidden'); setTimeout(() => document.getElementById('ai-q')?.focus(), 50); };
+  document.getElementById('ai-fab')?.addEventListener('click', open);
+  document.getElementById('ai-close')?.addEventListener('click', () => document.getElementById('ai-panel')?.classList.add('hidden'));
+  document.getElementById('ai-send')?.addEventListener('click', () => aiAsk(document.getElementById('ai-q').value));
+  document.getElementById('ai-q')?.addEventListener('keydown', (e) => { if (e.key === 'Enter') aiAsk(document.getElementById('ai-q').value); });
+  document.querySelectorAll('#ai-suggest .ai-chip').forEach((btn) => btn.addEventListener('click', () => aiAsk(btn.dataset.q)));
+})();
+
 // ----------------------------------------------------------------- kiosk / wall dashboard
 // A full-screen, auto-rotating display built entirely from data the app already
 // has (live SSE state + the cached stats/spotted endpoints). It reuses the one
@@ -4471,6 +4522,7 @@ const kiosk = (function () {
     state.config = await (await fetch('/api/config')).json();
     state.units = state.config.ui?.units || 'aviation';
     applyBasemapKey();
+    updateAiFab();
   } catch { /* server starting */ }
   if (isAuthed()) loadZones();
   connectStream();

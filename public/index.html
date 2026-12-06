@@ -95,6 +95,22 @@
     </div>
   </div>
 
+  <!-- AI assistant: floating launcher + chat panel (shown only when enabled). -->
+  <button id="ai-fab" class="ai-fab hidden" title="AI assistant" aria-label="AI assistant">✨</button>
+  <div id="ai-panel" class="ai-panel hidden" role="dialog" aria-label="AI assistant">
+    <div class="ai-head"><span>✨ Assistant</span><button id="ai-close" title="Sluiten" aria-label="Sluiten">✕</button></div>
+    <div id="ai-log" class="ai-log" aria-live="polite"></div>
+    <div class="ai-suggest" id="ai-suggest">
+      <button type="button" class="ai-chip" data-q="Geef een korte samenvatting van de laatste 24 uur.">📋 Dag-recap</button>
+      <button type="button" class="ai-chip" data-q="Welke bijzondere of militaire toestellen zijn er nu of recent?">🪖 Bijzonder</button>
+      <button type="button" class="ai-chip" data-q="Wat is er nu overhead en wat is het dichtstbij?">🛫 Nu overhead</button>
+    </div>
+    <div class="ai-input">
+      <input id="ai-q" placeholder="Vraag iets over je data…" autocomplete="off" />
+      <button id="ai-send" title="Vraag">➤</button>
+    </div>
+  </div>
+
   <header id="topbar">
     <div class="brand" id="brand">✈ <strong>Vliegmasjien</strong>PRO</div>
     <div id="season-fx" aria-hidden="true"></div>
@@ -1047,6 +1063,22 @@
           <div class="row wrap">
             <label class="toggle"><input type="checkbox" id="s-metrics-enabled" /> Enable <code>/metrics</code></label>
             <label>Token <input id="s-metrics-token" size="26" placeholder="(optional)" /></label>
+          </div>
+        </div>
+      </section>
+
+      <section class="settings-cat" id="cat-ai">
+        <h3>✨ AI assistant</h3>
+        <div class="setting-block">
+          <p class="muted">Opt-in, off by default. Ask questions about your own flight data in plain language,
+            and get a daily recap. You supply your own API key (Anthropic/Claude) — it's stored on the server,
+            masked, and never sent to the browser. When you ask something, a compact summary of your own data
+            (live aircraft, the last 24 h, recent catches &amp; anomalies) is sent to your provider —
+            <strong>never your receiver location, account details or any secret</strong>.</p>
+          <div class="row wrap">
+            <label class="toggle"><input type="checkbox" id="s-ai-enabled" /> Enable assistant</label>
+            <label>Model <input id="s-ai-model" size="26" placeholder="claude-3-5-haiku-latest" /></label>
+            <label>API key <input id="s-ai-key" type="password" size="26" placeholder="(your Anthropic key)" /></label>
           </div>
         </div>
       </section>

@@ -1296,3 +1296,32 @@ body.kiosk-ctrl .kio-ctrl { opacity: 1; pointer-events: auto; }
 .traffic-pin.traffic-roadworks { border-color: var(--accent2); }
 .traffic-pin.traffic-bridge { border-color: var(--accent); }
 .traffic-pop { font-size: 13px; line-height: 1.4; max-width: 240px; }
+
+/* AI assistant: floating launcher + chat panel */
+.ai-fab { position: fixed; left: 18px; bottom: 18px; z-index: 1100;
+  width: 50px; height: 50px; border-radius: 50%; border: 1px solid #2b3b63;
+  background: linear-gradient(135deg, #1b2540, #0c1428); color: #eaf1ff; font-size: 22px;
+  box-shadow: 0 6px 20px rgba(0,0,0,.45); cursor: pointer; }
+.ai-fab:hover { border-color: var(--accent); }
+.ai-fab.hidden, .ai-panel.hidden { display: none; }
+.ai-panel { position: fixed; left: 18px; bottom: 18px; z-index: 1150;
+  width: min(380px, calc(100vw - 36px)); height: min(520px, calc(100vh - 100px));
+  display: flex; flex-direction: column; background: var(--panel); backdrop-filter: blur(8px);
+  border: 1px solid var(--border); border-radius: 14px; box-shadow: 0 18px 50px rgba(0,0,0,.5); overflow: hidden; }
+.ai-head { display: flex; align-items: center; justify-content: space-between; padding: 12px 14px;
+  border-bottom: 1px solid var(--border); font-weight: 700; }
+.ai-head button { background: none; border: none; color: var(--muted); font-size: 16px; cursor: pointer; }
+.ai-log { flex: 1; overflow: auto; padding: 12px; display: flex; flex-direction: column; gap: 8px; }
+.ai-msg { padding: 8px 11px; border-radius: 10px; max-width: 88%; white-space: pre-wrap; font-size: 13.5px; line-height: 1.45; }
+.ai-you { align-self: flex-end; background: #1d3a5f; color: #eaf1ff; }
+.ai-bot { align-self: flex-start; background: #0c1120; border: 1px solid var(--border); color: #cdd8ee; }
+.ai-suggest { display: flex; gap: 6px; flex-wrap: wrap; padding: 0 12px 8px; }
+.ai-chip { background: #0c1120; border: 1px solid var(--border); color: #9fb2d8; border-radius: 999px;
+  padding: 5px 10px; font-size: 12px; cursor: pointer; }
+.ai-chip:hover { border-color: var(--accent); color: #cfe3ff; }
+.ai-input { display: flex; gap: 6px; padding: 10px 12px; border-top: 1px solid var(--border); }
+.ai-input input { flex: 1; background: #0c1120; border: 1px solid var(--border); color: var(--text);
+  border-radius: 8px; padding: 8px 10px; font-size: 13.5px; }
+.ai-input button { background: var(--accent); border: none; color: #04121f; font-weight: 700;
+  border-radius: 8px; padding: 0 14px; cursor: pointer; }
+body.kiosk .ai-fab, body.kiosk .ai-panel { display: none !important; }

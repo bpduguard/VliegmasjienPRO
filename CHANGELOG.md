@@ -2,6 +2,17 @@
 
 The app version is shown in **Settings** and reported by `GET /api/status`.
 
+## 1.60.0
+- **AI assistant (opt-in, bring-your-own-key).** A new ✨ assistant lets you ask about your own flight data
+  in plain language ("what's overhead now?", "any military today?") and get a daily recap. It's **off by
+  default**; enable it in **Settings → AI assistant** and paste your own Anthropic (Claude) API key. The
+  key is stored on the server, masked in `/api/config` and **never sent to the browser**; every request
+  goes through our own `POST /api/ai/ask`, so the strict CSP is unchanged. Privacy: only a compact, derived
+  summary of your own data (live aircraft, the last 24 h, recent catches & anomalies) is sent to your
+  provider — **never the receiver location, your account details, or any secret** (verified by test). A
+  small throttle guards against runaway key usage, and answers render as plain text. Requires the device to
+  reach the provider's API.
+
 ## 1.59.0
 - **Road-traffic layer for the Netherlands (NDW open data).** A new optional **🚗 Road traffic (NL)** map
   layer (Layers menu) shows current **incidents**, **roadworks** and **bridge openings** from NDW's open
