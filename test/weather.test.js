@@ -81,3 +81,37 @@ test('activityForecast: windy + rainy + cloudy → poor scores with reasons', ()
 test('activityForecast: empty hourly → empty list', () => {
   assert.deepEqual(activityForecast({ utcOffsetSeconds: 0, hourly: [] }, nowMs), []);
 });
+
+test('activityForecast: stargazing mirrors the Sky Watch assessment when provided', () => {
+  const hourly = buildHours(todayStr, (hr, isDay) => ({
+    temp: isDay ? 20 : 12, feels: isDay ? 20 : 12, dewPoint: 9,
+    precipProb: 0, precip: 0, code: 0, windKmh: 6, gustKmh: 10,
+    cloud: 2, humidity: 55 // crystal clear → the forecast-only scorer would say "great"
+  }));
+  // Sky Watch says it's actually mediocre tonight (e.g. a bright Moon washing out the sky).
+  const sky = { score: 48, rating: 'Fair', reasons: ['Mostly clear', 'Bright Moon up'] };
+  const acts = activityForecast({ utcOffsetSeconds: OFFSET, hourly }, nowMs, { sky });
+  const star = acts.find((a) => a.key === 'stargazing');
+  assert.equal(star.score, 48, 'uses the Sky Watch score, not the optimistic clear-sky one');
+  assert.equal(star.rating, 'Fair', 'uses the Sky Watch rating label');
+  assert.equal(star.window, 'Tonight');
+  assert.equal(star.bestTime, null, 'Sky Watch owns the best-time; the card is a whole-night outlook');
+  assert.match(star.reason, /Bright Moon up/);
+  assert.equal(star.source, 'skywatch');
+  // the other activities are unaffected
+  assert.ok(acts.find((a) => a.key === 'drone').score >= 75);
+});
+
+test('activityForecast: falls back to the forecast-only scorer without a Sky Watch assessment', () => {
+  const hourly = buildHours(todayStr, (hr, isDay) => ({
+    temp: isDay ? 20 : 12, feels: isDay ? 20 : 12, dewPoint: 9,
+    precipProb: 0, precip: 0, code: 0, windKmh: 6, gustKmh: 10,
+    cloud: 2, humidity: 55
+  }));
+  for (const opts of [undefined, {}, { sky: null }]) {
+    const star = activityForecast({ utcOffsetSeconds: OFFSET, hourly }, nowMs, opts)
+      .find((a) => a.key === 'stargazing');
+    assert.ok(star.score >= 70, `fallback produces a score (${star.score})`);
+    assert.notEqual(star.source, 'skywatch');
+  }
+});

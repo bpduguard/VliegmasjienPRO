@@ -849,6 +849,13 @@ body.phone-mode .wx-acts { grid-template-columns: 1fr 1fr; }
 .wx-act-poor .wx-act-bar > span { background: var(--danger); }
 .wx-act-poor .wx-act-rating { color: var(--danger); }
 .wx-act-none .wx-act-rating { color: var(--muted); }
+/* Stargazing mirrors the Sky Watch rating vocabulary (Excellent…Bad). */
+.wx-act-excellent { border-left-color: #22c55e; }
+.wx-act-excellent .wx-act-bar > span { background: #22c55e; }
+.wx-act-excellent .wx-act-rating { color: #22c55e; }
+.wx-act-bad { border-left-color: var(--danger); }
+.wx-act-bad .wx-act-bar > span { background: var(--danger); }
+.wx-act-bad .wx-act-rating { color: var(--danger); }
 
 /* 7-day list */
 .wx-daily { display: flex; flex-direction: column; }

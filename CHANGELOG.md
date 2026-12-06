@@ -2,6 +2,15 @@
 
 The app version is shown in **Settings** and reported by `GET /api/status`.
 
+## 1.56.0
+- **Stargazing outlook now agrees between the Weather tab and Sky Watch.** The “Star gazing” activity on
+  the Weather tab used its own simplified scorer (best single hour, ignoring the Moon and dew), which made
+  it far more optimistic than the dedicated Sky Watch tab. Both now go through the **same** engine, so the
+  Weather card shows exactly tonight’s Sky Watch rating (clouds averaged over the real dark-sky window,
+  Moon wash-out and dew all included) — a realistic expectation instead of a flattering one. Sky Watch is
+  unchanged and still shows *when* to observe (the dark-sky window and each object’s best time). If the
+  assessment can’t be computed the card falls back to the old forecast-only estimate, so it never breaks.
+
 ## 1.55.0
 - **Request timing to catch speed regressions (`/metrics`).** The app now records how long each request
   takes in an in-memory histogram per route and logs a `[slow] …` line when one crosses a threshold

@@ -274,8 +274,30 @@ function evalBbq(h) {
   return scoreFrom(pens);
 }
 
-// Best-of-today per activity. `nowMs` injectable for testing.
-export function activityForecast(forecast, nowMs = Date.now()) {
+// Build the "Star gazing" card straight from the Sky Watch night assessment so
+// the Weather tab and Sky Watch tab can never disagree. Falls back to null-data
+// when no assessment is available (the caller then uses the forecast-only scorer).
+function stargazingFromSky(sky) {
+  const base = { key: 'stargazing', icon: '🔭', label: 'Star gazing' };
+  if (!sky || sky.score == null) return null;
+  const reason = (sky.reasons && sky.reasons.length)
+    ? sky.reasons.join(' · ') + '.'
+    : 'See Sky Watch for the best time tonight.';
+  return {
+    ...base,
+    score: sky.score,
+    rating: sky.rating,   // same vocabulary as the Sky Watch tab (Excellent…Bad)
+    bestTime: null,       // Sky Watch owns the "when"; this is the whole-night outlook
+    window: 'Tonight',
+    reason,
+    source: 'skywatch'
+  };
+}
+
+// Best-of-today per activity. `nowMs` injectable for testing. When `opts.sky`
+// (tonight's Sky Watch assessment) is supplied, the stargazing card mirrors it
+// exactly; otherwise it falls back to the forecast-only scorer below.
+export function activityForecast(forecast, nowMs = Date.now(), opts = {}) {
   const hrs = forecast?.hourly;
   if (!hrs?.length) return [];
   const offsetMs = (forecast.utcOffsetSeconds || 0) * 1000;
@@ -321,10 +343,13 @@ export function activityForecast(forecast, nowMs = Date.now()) {
   const night = today.filter((h) => h.isDay === 0);
   const evening = today.filter((h) => h.hour >= 17 && h.hour <= 22);
 
+  const stargazing = stargazingFromSky(opts.sky)
+    || build('stargazing', '🔭', 'Star gazing', night, evalStar);
+
   return [
     build('drone', '🚁', 'Drone flying', daylight, evalDrone),
     build('biking', '🚴', 'Biking', daylight, evalBike),
-    build('stargazing', '🔭', 'Star gazing', night, evalStar),
+    stargazing,
     build('bbq', '🍖', 'BBQ', evening, evalBbq, { noTime: true, window: 'This evening' })
   ];
 }

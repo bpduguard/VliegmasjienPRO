@@ -376,6 +376,49 @@ function localNoonMs(nowMs, offsetSec, dayOffset) {
   return dayStart + 12 * 3600000 - offsetSec * 1000 + dayOffset * 86400000;
 }
 
+// Score one night (the window that starts on the evening of local noon `noon`).
+// This is the single source of truth for a night's stargazing rating — both the
+// Sky Watch tab and the Weather tab's "Star gazing" activity go through here, so
+// they can never disagree. Returns the public `night` object plus the raw window.
+function assessNight(noon, latRad, lonRad, forecast, dayOffset) {
+  const dw = darkWindow(noon, latRad, lonRad);
+  const wStart = dw.start ?? noon + 8 * 3600000;
+  const wEnd = dw.end ?? noon + 16 * 3600000;
+  const moon = moonOverWindow(wStart, wEnd);
+  const moonTrack = bodyTrack(moonRaDec, wStart, wEnd, latRad, lonRad);
+  const w = windowWeather(forecast, wStart, wEnd);
+  const { score, reasons } = scoreNight({
+    hasDark: dw.hasDark, minSunAlt: dw.minSunAlt, cloud: w.cloud,
+    moonIllum: moon.illum, moonUpFrac: moonTrack.upFraction,
+    precipProb: w.precipProb, precipMm: w.precipMm, dewSpread: w.dewSpread
+  });
+  // "Dry" once astronomical night exists and precipitation is unlikely/none.
+  const dry = w.precipProb == null ? null
+    : (w.precipProb < 20 && (w.precipMm || 0) <= 0.1);
+  const night = {
+    dayOffset,
+    dateMs: noon,
+    darkStart: dw.start, darkEnd: dw.end, hasDark: dw.hasDark,
+    moonIllum: Math.round(moon.illum * 100), moonPhase: moon.phase,
+    moonUpFrac: Math.round(moonTrack.upFraction * 100),
+    cloud: w.cloud, humidity: w.humidity,
+    precipProb: w.precipProb, precipMm: w.precipMm, dewSpread: w.dewSpread, dry,
+    score, rating: ratingFor(score), reasons
+  };
+  return { night, wStart, wEnd };
+}
+
+// Lightweight: just tonight's stargazing assessment (no object catalogue), so the
+// Weather tab's "Star gazing" activity can show the exact same rating as Sky Watch.
+export async function tonightSky(lat, lon, nowMs = Date.now()) {
+  const latRad = lat * RAD, lonRad = lon * RAD;
+  let forecast = null;
+  try { forecast = await getForecast(lat, lon); } catch { /* clouds optional */ }
+  const offsetSec = forecast?.utcOffsetSeconds ?? 0;
+  const noon = localNoonMs(nowMs, offsetSec, 0);
+  return assessNight(noon, latRad, lonRad, forecast, 0).night;
+}
+
 // -------------------------------------------------------------- public: assessment
 // Full assessment: N nights of scoring + the best objects for tonight.
 export async function skyAssessment(lat, lon, nowMs = Date.now(), nights = 5) {
@@ -390,30 +433,7 @@ export async function skyAssessment(lat, lon, nowMs = Date.now(), nights = 5) {
   let tonight = null;
   for (let i = 0; i < nights; i++) {
     const noon = localNoonMs(nowMs, offsetSec, i);
-    const dw = darkWindow(noon, latRad, lonRad);
-    const wStart = dw.start ?? noon + 8 * 3600000;
-    const wEnd = dw.end ?? noon + 16 * 3600000;
-    const moon = moonOverWindow(wStart, wEnd);
-    const moonTrack = bodyTrack(moonRaDec, wStart, wEnd, latRad, lonRad);
-    const w = windowWeather(forecast, wStart, wEnd);
-    const { score, reasons } = scoreNight({
-      hasDark: dw.hasDark, minSunAlt: dw.minSunAlt, cloud: w.cloud,
-      moonIllum: moon.illum, moonUpFrac: moonTrack.upFraction,
-      precipProb: w.precipProb, precipMm: w.precipMm, dewSpread: w.dewSpread
-    });
-    // "Dry" once astronomical night exists and precipitation is unlikely/none.
-    const dry = w.precipProb == null ? null
-      : (w.precipProb < 20 && (w.precipMm || 0) <= 0.1);
-    const night = {
-      dayOffset: i,
-      dateMs: noon,
-      darkStart: dw.start, darkEnd: dw.end, hasDark: dw.hasDark,
-      moonIllum: Math.round(moon.illum * 100), moonPhase: moon.phase,
-      moonUpFrac: Math.round(moonTrack.upFraction * 100),
-      cloud: w.cloud, humidity: w.humidity,
-      precipProb: w.precipProb, precipMm: w.precipMm, dewSpread: w.dewSpread, dry,
-      score, rating: ratingFor(score), reasons
-    };
+    const { night, wStart, wEnd } = assessNight(noon, latRad, lonRad, forecast, i);
     nightList.push(night);
     if (i === 0) tonight = { ...night, wStart, wEnd };
   }

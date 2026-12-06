@@ -25,7 +25,7 @@ import { icaoToCountry } from './country.js';
 import { rangeOutline, clearRange } from './range.js';
 import { getTles, startPassNotifier } from './space.js';
 import { getForecast, weatherWarnings, activityForecast, startWeatherNotifier } from './weather.js';
-import { skyAssessment } from './skywatch.js';
+import { skyAssessment, tonightSky } from './skywatch.js';
 import {
   authed, requireAuth, isPasswordSet, setPassword, verifyPassword, setAuthCookie, clearAuthCookie,
   isTotpEnabled, verifyTotp, newTotpSecret, otpauthUri, setPendingTotp, getPendingTotp, enableTotp, disableTotp,
@@ -994,7 +994,11 @@ app.get('/api/weather/forecast', requireAuth, async (req, res) => {
   if (r.lat == null || r.lon == null) return res.status(400).json({ error: 'no receiver location set' });
   try {
     const forecast = await getForecast(r.lat, r.lon);
-    res.json({ ...forecast, warnings: weatherWarnings(forecast), activities: activityForecast(forecast) });
+    // Tonight's stargazing rating comes from the same engine as the Sky Watch tab
+    // so the two agree. Best-effort: if it fails, the forecast-only scorer is used.
+    let sky = null;
+    try { sky = await tonightSky(r.lat, r.lon); } catch { /* fall back */ }
+    res.json({ ...forecast, warnings: weatherWarnings(forecast), activities: activityForecast(forecast, Date.now(), { sky }) });
   } catch (e) {
     res.status(502).json({ error: e.message });
   }
