@@ -2,6 +2,14 @@
 
 The app version is shown in **Settings** and reported by `GET /api/status`.
 
+## 1.68.0
+- **Safe mode (Settings → System & monitoring).** A switch that pauses *all* processing — no feed polling,
+  no map, no database writes, no background tasks — so a struggling device (e.g. a failing SD card) can do
+  nothing but let you grab a clean backup. While it's on, every API returns 503 except login, settings,
+  status/health and the **backup download**, and a banner at the top offers **Download backup** and **Exit
+  safe mode**. It's persisted, so it survives a restart (the app boots idle); turn it off to resume. The
+  live map, SSE and all timers stay stopped until you leave safe mode.
+
 ## 1.67.0
 - **World time block is now centered and content-sized.** The scene was missing from the centering rule, so
   the panel sat top-left and stretched to the full height with empty space. It now centers both ways and

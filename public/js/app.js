@@ -3438,6 +3438,7 @@ async function loadSettings() {
   loadChangelog();
   const c = await (await fetch('/api/config')).json();
   state.config = c;
+  applySafeModeUI();
   loadWebcamCustom();
   loadExtraSources();
   $('#s-src-mode').value = c.source?.mode || 'json';
@@ -4565,6 +4566,24 @@ const kiosk = (function () {
   return { enter, exit, onData, active: () => active };
 })();
 
+// ----------------------------------------------------------------- safe mode
+// When on (persisted in config), the server pauses all processing and blocks
+// every API except login / settings / backup. The client just reflects it: show
+// the banner, skip the live map/data, and offer backup + exit.
+function applySafeModeUI() {
+  const on = !!(state.config && state.config.safeMode);
+  document.body.classList.toggle('safe-mode', on);
+  document.getElementById('safe-banner')?.classList.toggle('hidden', !on);
+  const st = document.getElementById('s-safe-state'); if (st) st.textContent = on ? '● active' : 'off';
+  const tg = document.getElementById('s-safe-toggle'); if (tg) tg.textContent = on ? 'Exit safe mode' : 'Enter safe mode';
+}
+async function setSafeMode(on) {
+  try { await fetch('/api/config', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ safeMode: !!on }) }); } catch { /* */ }
+  location.reload(); // clean switch — reload re-reads the mode and stops/starts the live UI
+}
+document.getElementById('s-safe-toggle')?.addEventListener('click', () => setSafeMode(!(state.config && state.config.safeMode)));
+document.getElementById('safe-exit')?.addEventListener('click', () => setSafeMode(false));
+
 (async function boot() {
   await loadAuth();
   // Boarding screen: session resolved → "boarding pass" done; reveal auth-only rows.
@@ -4574,7 +4593,10 @@ const kiosk = (function () {
     state.units = state.config.ui?.units || 'aviation';
     applyBasemapKey();
     updateAiFab();
+    applySafeModeUI();
   } catch { /* server starting */ }
+  // Safe mode: do not start the live map, SSE or any periodic data fetches.
+  if (state.config?.safeMode) return;
   if (isAuthed()) loadZones();
   connectStream();
   if (isAuthed()) {

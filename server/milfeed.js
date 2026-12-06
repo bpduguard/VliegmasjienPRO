@@ -15,6 +15,7 @@ export function milFeedStatus() { return { count: milHexes.size, lastOk }; }
 
 export async function refreshMilFeed() {
   const cfg = getConfig();
+  if (cfg.safeMode) return;
   if (cfg.militaryFeed?.enabled === false) return;
   const url = cfg.militaryFeed?.url || 'https://api.adsb.lol/v2/mil';
   try {

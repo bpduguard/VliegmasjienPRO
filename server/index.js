@@ -107,6 +107,23 @@ app.use('/vendor/satellite', express.static(path.join(__dirname, '..', 'node_mod
 // leaflet.heat (canvas heatmap) served locally for the Heatmap layer.
 app.use('/vendor/leaflet-heat', express.static(path.join(__dirname, '..', 'node_modules', 'leaflet.heat', 'dist')));
 
+// ----------------------------------------------------------------- safe mode
+// When safe mode is on, block every API except the few needed to log in, read
+// state, toggle the mode off, and download a backup — so the device does no
+// processing and can focus on the backup. Static assets (the UI itself) are
+// already served above, so the page still loads. Runs after static, before the
+// API routes.
+const SAFE_ALLOW = [
+  /^\/api\/(auth|config|status|health|warmup)(\/|$)/,
+  /^\/api\/backup(\/|$)/
+];
+app.use((req, res, next) => {
+  if (!getConfig().safeMode) return next();
+  if (!req.path.startsWith('/api/')) return next(); // static / page
+  if (SAFE_ALLOW.some((re) => re.test(req.path))) return next();
+  return res.status(503).json({ error: 'safe mode — processing paused' });
+});
+
 // ----------------------------------------------------------------- public/auth split
 // Strip everything that could resolve the receiver's location from data served to
 // unauthenticated ("public") clients: the receiver coordinates, per-aircraft

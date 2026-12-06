@@ -51,6 +51,7 @@ function runOnce() {
 }
 
 function maybeRun() {
+  if (getConfig().safeMode) return;
   const cfg = getConfig().autoBackup || {};
   const dir = (cfg.dir || '').trim();
   if (!cfg.enabled || !dir) return;

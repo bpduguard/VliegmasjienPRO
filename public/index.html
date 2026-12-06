@@ -111,6 +111,14 @@
     </div>
   </div>
 
+  <!-- Safe-mode banner: shown (via body.safe-mode) when processing is paused. -->
+  <div id="safe-banner" class="safe-banner hidden" role="status">
+    <span class="safe-ico">🛟</span>
+    <span class="safe-text"><b>Safe mode</b> — processing is paused so the device can focus on a backup.</span>
+    <a class="safe-dl" href="/api/backup">⬇ Download backup</a>
+    <button type="button" id="safe-exit" class="safe-exit">Exit safe mode</button>
+  </div>
+
   <header id="topbar">
     <div class="brand" id="brand">✈ <strong>Vliegmasjien</strong>PRO</div>
     <div id="season-fx" aria-hidden="true"></div>
@@ -1077,6 +1085,19 @@
 
       <section class="settings-cat" id="cat-system">
         <h3 class="cat-h" data-i18n-html="cat.system"><span class="cat-ico">🩺</span> System &amp; monitoring</h3>
+
+        <div class="settings-block">
+          <h3>🛟 Safe mode</h3>
+          <p class="muted">Pause <b>all</b> processing — no feed polling, no map, no database writes, no
+            background tasks — so a struggling device (e.g. a failing SD card) does nothing but let you grab a
+            clean backup. Only login, settings and the backup download stay available. It persists across
+            restarts; turn it off here to resume normal operation.</p>
+          <div class="row wrap">
+            <button type="button" id="s-safe-toggle" class="danger">Enter safe mode</button>
+            <a id="s-safe-backup" class="btnlink" href="/api/backup">⬇ Download backup</a>
+            <span id="s-safe-state" class="muted"></span>
+          </div>
+        </div>
 
         <div class="settings-block">
           <h3>System health</h3>

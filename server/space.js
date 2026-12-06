@@ -86,6 +86,7 @@ function fmtLocalTime(ms) {
 // `nowMs` is injectable for testing; defaults to the wall clock.
 export async function checkPassNotifications(nowMs = Date.now()) {
   const cfg = getConfig();
+  if (cfg.safeMode) return;
   if (!cfg.notifySatellitePasses) return;
   const rcv = cfg.receiver;
   if (rcv?.lat == null || rcv?.lon == null) return;

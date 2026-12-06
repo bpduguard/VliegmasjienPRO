@@ -127,7 +127,12 @@ const DEFAULTS = {
   // pre-classified military endpoint (adsb.lol / adsb.fi). External source.
   militaryFeed: { enabled: true, url: process.env.MIL_FEED_URL || 'https://api.adsb.lol/v2/mil', refreshMin: 10 },
   // UI defaults
-  ui: { darkMode: true, units: 'metric' }
+  ui: { darkMode: true, units: 'metric' },
+  // Safe mode: when true the app stops all processing (no feed polling, no DB
+  // writes, no notifications) and blocks every API except login / settings /
+  // backup, so a struggling device can focus on a clean backup. Persisted, so it
+  // survives a restart; toggle it from Settings.
+  safeMode: false
 };
 
 let config = null;

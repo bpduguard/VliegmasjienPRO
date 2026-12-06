@@ -203,6 +203,7 @@ function mergeAircraft(primaryName, primaryList, extras) {
 
 async function pollOnce() {
   const cfg = getConfig();
+  if (cfg.safeMode) return; // safe mode: no feed fetch, no DB writes, no broadcast
   let primaryData;
   if (cfg.source?.mode === 'sbs') {
     ensureSbs(cfg.source.sbsHost, cfg.source.sbsPort);
@@ -889,11 +890,12 @@ export function startTracker() {
   };
   loop();
   // persist the accumulating range outline periodically (and on the way out)
-  setInterval(() => saveRange(), 60000);
+  setInterval(() => { if (!getConfig().safeMode) saveRange(); }, 60000);
   process.once('SIGTERM', () => saveRange(true));
   process.once('SIGINT', () => saveRange(true));
   // housekeeping every 6h: prune DB + maybe refresh plane-alert-db
   setInterval(() => {
+    if (getConfig().safeMode) return; // no DB writes in safe mode
     try { pruneOldData(getConfig().retentionDays); } catch (e) { console.warn('[db] prune failed:', e.message); }
     try { pruneTracks(getConfig().replayRetentionDays); } catch (e) { console.warn('[db] track prune failed:', e.message); }
     maybeAutoRefreshPlaneDb();

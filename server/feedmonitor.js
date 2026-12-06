@@ -28,6 +28,7 @@ let timer = null;
 
 async function check() {
   const cfg = getConfig();
+  if (cfg.safeMode) return { online: null, event: null };
   if (cfg.notifyFeedDown === false) { online = null; return; } // off → reset baseline
   const thresholdMs = Math.max(1, cfg.feedDownMinutes || 3) * 60000;
   const st = trackerStatus();

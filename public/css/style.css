@@ -1329,3 +1329,19 @@ body.kiosk .ai-fab, body.kiosk .ai-panel { display: none !important; }
   text-shadow: 0 2px 14px rgba(60,120,200,.3); line-height: 1.1; }
 .wt-wx { margin-top: 6px; font-size: 22px; color: #9fd0ff; font-variant-numeric: tabular-nums; }
 @media (max-width: 760px) { .wt-grid { grid-template-columns: repeat(2, minmax(140px, 1fr)); } .wt-time { font-size: 34px; } }
+
+/* Safe-mode banner */
+.safe-banner { position: fixed; top: 0; left: 0; right: 0; z-index: 3500;
+  display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+  padding: 10px 16px; background: linear-gradient(90deg, #7a2d12, #a3431a);
+  color: #fff; border-bottom: 1px solid #c05621; box-shadow: 0 2px 12px rgba(0,0,0,.45); font-size: 14px; }
+.safe-banner.hidden { display: none; }
+.safe-ico { font-size: 18px; }
+.safe-text { flex: 1; min-width: 180px; }
+.safe-dl, .safe-exit { border-radius: 8px; padding: 6px 12px; font-size: 13px; cursor: pointer; white-space: nowrap; }
+.safe-dl { background: #fff; color: #7a2d12; font-weight: 700; text-decoration: none; }
+.safe-dl:hover { background: #ffe8d8; }
+.safe-exit { background: transparent; color: #fff; border: 1px solid #ffd9c2; }
+.safe-exit:hover { background: rgba(255,255,255,.12); }
+/* push the app down so the fixed banner doesn't cover the top bar */
+body.safe-mode #topbar { margin-top: 44px; }

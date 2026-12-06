@@ -401,6 +401,7 @@ const notified = new Map(); // key -> ts (dedupe + prune)
 // `nowMs` injectable for testing.
 export async function checkWeatherNotifications(nowMs = Date.now()) {
   const cfg = getConfig();
+  if (cfg.safeMode) return;
   if (!cfg.notifyExtremeWeather) return;
   const r = cfg.receiver;
   if (r?.lat == null || r?.lon == null) return;
