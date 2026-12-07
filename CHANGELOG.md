@@ -2,6 +2,15 @@
 
 The app version is shown in **Settings** and reported by `GET /api/status`.
 
+## 1.78.0
+- **Public ADS-B overlay — hard distance bound (kills the "trail" artifact).** The overlay is a
+  "within R NM of the receiver" view, so it must never plot anything outside that radius. A sanity bound
+  now drops any aircraft farther than the requested radius from your receiver, whatever a provider returns
+  (an out-of-area record, a bad position, a decode glitch). This removes the vertical column of markers
+  ("infinite trail downward") seen at larger radius, which spanned an impossible latitude range well
+  outside any 75–250 NM radius. The overlay now draws no trail or line of any kind — only current
+  positions of airborne aircraft inside your chosen radius.
+
 ## 1.77.0
 - **Public ADS-B overlay — ground-contact filter made watertight.** The parked/taxiing clusters that
   still showed at larger radius included aircraft that report a position but **no groundspeed** (`gs`

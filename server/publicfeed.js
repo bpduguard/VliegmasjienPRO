@@ -4,6 +4,9 @@
 // pipeline, which stays exclusively your own antenna. Cached + rate-limited so
 // we stay well within the providers' free limits (we also feed them back).
 import { extFetch } from './enrich.js';
+import { haversineKm } from './geo.js';
+
+const NM_KM = 1.852;
 
 const SOURCES = {
   // both take a radius in nautical miles, centred on lat/lon
@@ -67,6 +70,12 @@ export async function getPublicFeed(src, lat, lon, radiusNm) {
       // for a "what's flying near me" overlay. Your own antenna still shows ground
       // traffic nearby; this filter is only for the public overlay.
       .filter((a) => !a.onGround)
+      // Hard distance bound: this is a "within R NM of the receiver" overlay, so
+      // nothing outside that radius may ever be shown. Whatever a provider returns
+      // (an out-of-area record, a bad/!= position, a decode glitch), an aircraft
+      // farther than the requested radius is dropped — this is the invariant that
+      // kills any phantom marker far from the receiver, not just a clutter trim.
+      .filter((a) => haversineKm(lat, lon, a.lat, a.lon) <= r * NM_KM * 1.15)
       .slice(0, 600); // safety cap so a very busy area can't flood the client
     const data = { src, aircraft, count: aircraft.length };
     cache.set(key, { ts: Date.now(), data });
