@@ -2,6 +2,15 @@
 
 The app version is shown in **Settings** and reported by `GET /api/status`.
 
+## 1.77.0
+- **Public ADS-B overlay — ground-contact filter made watertight.** The parked/taxiing clusters that
+  still showed at larger radius included aircraft that report a position but **no groundspeed** (`gs`
+  null); those slipped past the previous check. Now treated as on the ground as well (no gs + no real
+  altitude = a surface contact), while genuine flights — which always report a groundspeed, or a real
+  cruise altitude — are kept. Added a client-side guard too, so the overlay never plots a ground contact
+  even if an older server sent one. **Note: this is a server-side filter — pull and restart the
+  container for it to take effect; a browser refresh alone won't change what the server sends.**
+
 ## 1.76.0
 - **Public ADS-B overlay — the "trails" at larger radius are gone.** The stacked grey streaks that came
   back when you widened the range were parked/taxiing aircraft at distant hubs (Schiphol, Heathrow, CDG…)

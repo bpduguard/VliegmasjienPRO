@@ -24,7 +24,11 @@ function mapAircraft(a) {
   // elevation, unlike a raw altitude threshold, and catches the feeds that report
   // a low numeric altitude for a grounded aircraft instead of the "ground" flag —
   // the parked fleets at distant hubs that otherwise reappear at larger radius.
-  const ground = a.alt_baro === 'ground' || (gs != null && gs < 30);
+  // A parked aircraft that reports a position but no velocity (gs null) and no
+  // real altitude is a surface contact too; a genuine flight always reports gs.
+  const ground = a.alt_baro === 'ground'
+    || (gs != null && gs < 30)
+    || (gs == null && (altNum == null || altNum <= 0));
   return {
     hex: (a.hex || a.icao || '').toLowerCase().replace('~', ''),
     flight: (a.flight || '').trim() || null,

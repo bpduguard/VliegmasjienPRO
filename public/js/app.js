@@ -1548,6 +1548,10 @@ async function drawPublicFeed() {
     if (!res || !Array.isArray(res.aircraft)) continue;
     for (const a of res.aircraft) {
       if (!a.hex || a.lat == null || seen.has(a.hex)) continue;
+      // Belt-and-suspenders: never plot a ground contact on the public overlay,
+      // even if an older server didn't filter it (parked/taxiing fleets at distant
+      // hubs stacked up as "trails"). The server is the primary filter.
+      if (a.onGround || (a.gs != null && a.gs < 30)) continue;
       seen.add(a.hex); pub.set(a.hex, a);
       const icon = L.divIcon({ className: 'pub-icon', html: publicIconHtml(a), iconSize: [26, 26], iconAnchor: [13, 13] });
       const m = L.marker([a.lat, a.lon], { icon }).addTo(publicLayer);
