@@ -2,6 +2,14 @@
 
 The app version is shown in **Settings** and reported by `GET /api/status`.
 
+## 1.81.0
+- **Everything stays in step while zooming (#5).** On touch devices a pinch-zoom used to make plane
+  markers lag and dots/lines swell and snap back, because Leaflet scales the vector layer mid-gesture.
+  Fixed-size markers are now drawn as HTML (a shared `dotMarker` for the METAR stations, measure points,
+  track start/end, the scrubber and the receiver dot), the vector renderer and the heatmap are redrawn at
+  the live zoom during a pinch, and plane-marker glide is suspended for the duration of a zoom. Reviewed
+  community PR, original authorship preserved in the merge commit.
+
 ## 1.80.0
 Three reviewed community pull requests, applied together (original authorship preserved in the merge commits):
 - **Remembered map layers + more (#7).** Your Layers-menu choices (and sub-options like heatmap window and
