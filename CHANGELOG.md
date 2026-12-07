@@ -2,6 +2,11 @@
 
 The app version is shown in **Settings** and reported by `GET /api/status`.
 
+## 1.85.1
+- **Kiosk news scene: centred and sized to its content.** The slide was left-aligned and used a fixed
+  wide box; it is now centred (its scene was missing from the kiosk centring rule) and the card grows or
+  shrinks with how many items it holds instead of always being full width.
+
 ## 1.85.0
 - **News ticker — auto-prune, configurable, + a Kiosk scene.**
   - An item now disappears automatically once its aircraft leaves the map, so the ticker stays current

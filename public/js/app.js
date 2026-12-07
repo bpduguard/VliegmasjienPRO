@@ -4989,7 +4989,7 @@ const kiosk = (function () {
   function renderNews() {
     const items = tickerLog.slice(0, 10);
     if (!items.length) {
-      return `<div class="kio-card kio-wide"><h2 class="kio-h">📰 ${tr('kio.news', 'News ticker')}</h2>`
+      return `<div class="kio-card kio-news-card"><h2 class="kio-h">📰 ${tr('kio.news', 'News ticker')}</h2>`
         + `<p class="muted">${tr('kio.noNews', 'No recent events yet.')}</p></div>`;
     }
     const rows = items.map((it) => {
@@ -5001,7 +5001,7 @@ const kiosk = (function () {
         : '<div class="kio-news-noimg">📰</div>';
       return `<div class="kio-news-row">${photo}<span class="kio-news-time">${hhmm}</span><span class="kio-news-text">${esc(it.title)}</span></div>`;
     }).join('');
-    return `<div class="kio-card kio-wide"><h2 class="kio-h">📰 ${tr('kio.news', 'News ticker')}</h2><div class="kio-news">${rows}</div></div>`;
+    return `<div class="kio-card kio-news-card"><h2 class="kio-h">📰 ${tr('kio.news', 'News ticker')}</h2><div class="kio-news">${rows}</div></div>`;
   }
 
   // `animate` plays the entrance animation. It's true on a real scene change and
