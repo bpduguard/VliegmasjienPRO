@@ -1988,6 +1988,24 @@ function flagHtml(code) {
   const c = code.toLowerCase();
   return `<span class="fi fi-${c} acflag" title="${code}"></span> `;
 }
+// Airline logo chip for a callsign (shown in front of labels / list / detail when
+// the Airhex logo feature is on). The callsign's 3-letter ICAO airline prefix keys
+// it; private/GA callsigns (not AAA1-shaped) and non-airline codes get nothing. The
+// <img> 404s silently for unknown logos — a delegated error handler hides those.
+function airlineLogoHtml(flight) {
+  const al = state.config?.airlineLogos;
+  if (!al?.enabled || !al?.hasKey) return '';
+  const m = /^([A-Z]{3})\d/.exec(String(flight || '').toUpperCase());
+  if (!m) return '';
+  return `<img class="airline-logo" src="/api/airline-logo/${m[1]}" alt="" />`;
+}
+// A missing logo 404s; hide that <img> so no broken-image icon shows. One capturing
+// listener (error events don't bubble) covers every logo img, present and future —
+// no inline onerror (which the CSP would block).
+document.addEventListener('error', (e) => {
+  const t = e.target;
+  if (t && t.tagName === 'IMG' && t.classList.contains('airline-logo')) t.classList.add('no-logo');
+}, true);
 
 // Reception-source filter: which sources are shown (default: all).
 state.sourceEnabled = new Set(Object.keys(SOURCE_INFO));
@@ -2369,7 +2387,7 @@ function renderAircraft() {
     const color = ac.emergency ? CLASS_COLORS.emergency : CLASS_COLORS[ac.classification] || CLASS_COLORS.unknown;
     const html = planeSvg(ac.iconKind || 'airliner', color, ac.track, ac.onGround);
     let entry = markers.get(ac.hex);
-    const labelText = esc(ac.flight || ac.registration || ac.hex.toUpperCase());
+    const labelText = airlineLogoHtml(ac.flight) + esc(ac.flight || ac.registration || ac.hex.toUpperCase());
     if (!entry) {
       const icon = L.divIcon({ className: 'plane-icon', html, iconSize: [26, 26], iconAnchor: [13, 13] });
       const marker = L.marker([ac.lat, ac.lon], { icon }).addTo(map);
@@ -2551,7 +2569,7 @@ function renderList() {
     .map(
       (ac) => `<div class="${rowClasses(ac, 'ac-row')}" data-hex="${ac.hex}" style="border-left:4px solid ${sourceColor(ac.source)}" title="Source: ${sourceLabel(ac.source)}">
         <div>
-          <div class="cs">${state.favorites.has(ac.hex) ? '⭐ ' : ''}${flagHtml(ac.country)}${esc(ac.flight || ac.registration || ac.hex.toUpperCase())}</div>
+          <div class="cs">${state.favorites.has(ac.hex) ? '⭐ ' : ''}${flagHtml(ac.country)}${airlineLogoHtml(ac.flight)}${esc(ac.flight || ac.registration || ac.hex.toUpperCase())}</div>
           <div class="meta">${esc(ac.type || ac.typeName || '')}</div>
         </div>
         <div class="meta">${fmt.alt(ac.alt)}<br>${ac.distKm != null ? ac.distKm + ' km' : ''}</div>
@@ -2660,7 +2678,7 @@ async function fetchReplayFrame() {
       const icon = L.divIcon({ className: 'plane-icon', html: planeSvg('airliner', color, a.trk, false), iconSize: [26, 26], iconAnchor: [13, 13] });
       const m = L.marker([a.lat, a.lon], { icon }).addTo(replayLayer);
       const label = a.callsign || a.hex.toUpperCase();
-      if (state.showLabels) m.bindTooltip(label, { permanent: true, direction: 'right', offset: [14, 0], className: 'plane-label' });
+      if (state.showLabels) m.bindTooltip(airlineLogoHtml(a.callsign) + esc(label), { permanent: true, direction: 'right', offset: [14, 0], className: 'plane-label' });
       m.bindPopup(`<b>${label}</b><br>${fmt.alt(a.alt)} · ${fmt.spdN(a.gs)} ${unitLabels().spd.split(' ')[1] || ''}<br>${sourceLabel(a.src)}`);
     }
     $('#rb-count').textContent = `${(aircraft || []).length} aircraft`;
@@ -2796,7 +2814,7 @@ async function selectAircraft(hex, pan = false) {
 
 function updateDetailLive(ac) {
   if (!ac) return;
-  $('#d-callsign').textContent = ac.flight || ac.registration || ac.hex.toUpperCase();
+  $('#d-callsign').innerHTML = airlineLogoHtml(ac.flight) + esc(ac.flight || ac.registration || ac.hex.toUpperCase());
   const subParts = [ac.hex.toUpperCase(), ac.registration, ac.typeName || ac.type, ac.airline || ac.operator].filter(Boolean);
   $('#d-sub').textContent = subParts.join(' · ');
 
@@ -3862,6 +3880,10 @@ async function loadSettings() {
   $('#s-ai-model').value = c.ai?.model || '';
   $('#s-ai-key').value = '';
   $('#s-ai-key').placeholder = c.ai?.hasKey ? 'key configured ✓ (enter to replace)' : '(your Anthropic key)';
+  $('#s-logos-enabled').checked = c.airlineLogos?.enabled || false;
+  if ($('#s-logos-type')) $('#s-logos-type').value = c.airlineLogos?.type || 's';
+  $('#s-logos-key').value = '';
+  $('#s-logos-key').placeholder = c.airlineLogos?.hasKey ? 'key configured ✓ (enter to replace)' : '(your Airhex API key)';
   updateAiFab();
   loadHealth();
   $('#s-units').value = c.ui?.units || 'aviation';
@@ -4110,6 +4132,7 @@ $('#s-save').addEventListener('click', async () => {
     },
     militaryFeed: { enabled: $('#s-milfeed-enabled').checked },
     ai: { enabled: $('#s-ai-enabled').checked, provider: 'anthropic', model: $('#s-ai-model').value.trim() || 'claude-3-5-haiku-latest' },
+    airlineLogos: { enabled: $('#s-logos-enabled').checked, type: $('#s-logos-type')?.value || 's' },
     ui: { units: $('#s-units').value }
   };
   patch.skywatch = { bortle: parseInt($('#s-bortle').value, 10) || 4 };
@@ -4119,6 +4142,7 @@ $('#s-save').addEventListener('click', async () => {
   if ($('#s-carto').value.trim()) patch.basemap = { cartoKey: $('#s-carto').value.trim() };
   if ($('#s-metrics-token').value.trim()) patch.metrics.token = $('#s-metrics-token').value.trim();
   if ($('#s-ai-key').value.trim()) patch.ai.apiKey = $('#s-ai-key').value.trim();
+  if ($('#s-logos-key').value.trim()) patch.airlineLogos.apiKey = $('#s-logos-key').value.trim();
   await fetch('/api/config', {
     method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(patch)
   });

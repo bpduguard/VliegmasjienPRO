@@ -2,6 +2,17 @@
 
 The app version is shown in **Settings** and reported by `GET /api/status`.
 
+## 1.82.0
+- **Airline logos on the labels (opt-in).** The airline's logo can now show in front of the callsign on the
+  map labels, the aircraft list and the detail panel — like the big trackers. Logos come from
+  [Airhex](https://airhex.com/) with your own API key (free for personal, non-commercial use), entered in
+  **Settings → Display → Airline logos** (square / rectangular / tail style). The key is stored server-side,
+  masked, and never sent to the browser: the page only requests `/api/airline-logo/<ICAO>` from this app,
+  which fetches and caches each airline once (so Airhex sees very few requests and no external CDN ever sees
+  your browsing). The airline is matched from the callsign's ICAO prefix via a bundled ICAO→IATA table
+  (OpenFlights, ~1180 airlines); unknown logos are hidden cleanly. Off by default. Airline logos are
+  trademarks of their airlines, shown only to identify flights.
+
 ## 1.81.0
 - **Everything stays in step while zooming (#5).** On touch devices a pinch-zoom used to make plane
   markers lag and dots/lines swell and snap back, because Leaflet scales the vector layer mid-gesture.

@@ -607,6 +607,12 @@ button.danger:hover { background: rgba(239,68,68,0.12); border-color: var(--dang
   box-shadow: none;
 }
 .leaflet-tooltip.plane-label::before { display: none; }
+/* Airline logo chip in front of a callsign (labels, list, detail). height-only so
+   the airline's own aspect ratio is kept; hidden when the logo 404s (.no-logo). */
+.airline-logo { height: 13px; width: auto; max-width: 40px; vertical-align: -2px; margin-right: 4px; object-fit: contain; }
+.airline-logo.no-logo { display: none; }
+#d-callsign .airline-logo { height: 20px; max-width: 64px; vertical-align: -4px; margin-right: 7px; }
+.ac-row .airline-logo, #ac-list .airline-logo { height: 12px; }
 
 /* ------------------------------------------------------------- tables */
 .table { width: 100%; border-collapse: collapse; margin-top: 14px; font-size: 0.9rem; }

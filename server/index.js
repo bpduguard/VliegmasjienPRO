@@ -28,6 +28,7 @@ import { getTles, startPassNotifier } from './space.js';
 import { getForecast, weatherWarnings, activityForecast, startWeatherNotifier, getWorldWeather } from './weather.js';
 import { skyAssessment, tonightSky } from './skywatch.js';
 import { askAssistant, buildContext } from './ai.js';
+import { getAirlineLogo } from './airlinelogos.js';
 import { getAircraftList } from './tracker.js';
 import {
   authed, requireAuth, proxyAuthEnabled, proxyUser, isPasswordSet, setPassword, verifyPassword, setAuthCookie, clearAuthCookie,
@@ -469,6 +470,18 @@ app.get('/api/photo/:hex', async (req, res) => {
   } catch {
     res.status(502).end();
   }
+});
+
+// Airline logo for a callsign's ICAO prefix (e.g. /api/airline-logo/KLM). Returns
+// the logo image, or 404 (feature off, no key, no mapping, or unknown logo). The
+// Airhex key stays server-side; the browser only ever requests this same-origin URL.
+app.get('/api/airline-logo/:icao', async (req, res) => {
+  const icao = String(req.params.icao || '').toUpperCase().replace(/[^A-Z]/g, '').slice(0, 3);
+  if (icao.length !== 3) return res.status(400).end();
+  const logo = await getAirlineLogo(icao).catch(() => null);
+  if (!logo) { res.setHeader('cache-control', 'public, max-age=86400'); return res.status(404).end(); }
+  res.setHeader('cache-control', 'public, max-age=604800');
+  res.type(logo.ct).end(logo.buf);
 });
 
 app.get('/api/aircraft/:hex/history', (req, res) => {

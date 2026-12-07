@@ -104,6 +104,10 @@ const DEFAULTS = {
   // Optional AI assistant (opt-in, bring-your-own-key). The key is stored here,
   // masked in publicConfig and never sent to the browser. Off by default.
   ai: { enabled: false, provider: 'anthropic', model: 'claude-3-5-haiku-latest', apiKey: '' },
+  // Airline logos on the map labels (via the Airhex logos API, bring-your-own-key).
+  // The key is stored here, masked in publicConfig, never sent to the browser.
+  // type: s (square) / r (rectangular) / t (tail). Off by default.
+  airlineLogos: { enabled: false, apiKey: '', type: 's' },
   // Resource self-monitor: warn via notifications when free disk or memory get
   // tight, so you hear about it before a freeze. Fires only on the healthy→bad edge.
   resourceAlerts: { enabled: true, diskMinMB: 500, memMaxMB: 700, lagMaxMs: 1500 },
@@ -209,6 +213,7 @@ export function publicConfig() {
     basemap: { hasKey: !!c.basemap?.cartoKey },
     webcams: { hasWindyKey: !!c.webcams?.windyKey },
     metrics: { enabled: !!c.metrics?.enabled, hasToken: !!c.metrics?.token },
-    ai: { enabled: !!c.ai?.enabled, provider: c.ai?.provider || 'anthropic', model: c.ai?.model || '', apiKey: c.ai?.apiKey ? '••••' : '', hasKey: !!c.ai?.apiKey }
+    ai: { enabled: !!c.ai?.enabled, provider: c.ai?.provider || 'anthropic', model: c.ai?.model || '', apiKey: c.ai?.apiKey ? '••••' : '', hasKey: !!c.ai?.apiKey },
+    airlineLogos: { enabled: !!c.airlineLogos?.enabled, type: c.airlineLogos?.type || 's', hasKey: !!c.airlineLogos?.apiKey }
   };
 }
