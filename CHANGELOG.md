@@ -2,6 +2,16 @@
 
 The app version is shown in **Settings** and reported by `GET /api/status`.
 
+## 1.83.0
+- **Airline logos: switched to a free, no-key source.** Airhex's free/demo key only returns watermarked
+  logos (HTTP 401 — clean logos need a paid licence), so the airline-logo feature now uses an open set of
+  ~900 logos keyed directly by ICAO code (the prefix our callsigns already carry) — no API key, no
+  watermark, no ICAO→IATA mapping. Each logo is fetched once by the server and cached to disk
+  (`DATA_DIR/airline-logos`), so the source is hit only a few hundred times total and your browser only
+  ever requests logos from this app. Settings is now just an on/off toggle (the key field is gone); the
+  `/api/airline-logo-debug/<ICAO>` diagnostic reports the new source. Verified end-to-end. (Supersedes the
+  Airhex integration from 1.82.x.)
+
 ## 1.82.1
 - **Airline logos: fix flicker, scope to map + detail.** The aircraft list and the live detail header were
   rebuilt on every feed update, so the logo `<img>` reloaded each frame and the rows/name appeared to

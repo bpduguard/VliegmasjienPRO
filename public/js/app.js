@@ -1993,8 +1993,7 @@ function flagHtml(code) {
 // it; private/GA callsigns (not AAA1-shaped) and non-airline codes get nothing. The
 // <img> 404s silently for unknown logos — a delegated error handler hides those.
 function airlineLogoHtml(flight) {
-  const al = state.config?.airlineLogos;
-  if (!al?.enabled || !al?.hasKey) return '';
+  if (!state.config?.airlineLogos?.enabled) return '';
   const m = /^([A-Z]{3})\d/.exec(String(flight || '').toUpperCase());
   if (!m) return '';
   return `<img class="airline-logo" src="/api/airline-logo/${m[1]}" alt="" />`;
@@ -3887,9 +3886,6 @@ async function loadSettings() {
   $('#s-ai-key').value = '';
   $('#s-ai-key').placeholder = c.ai?.hasKey ? 'key configured ✓ (enter to replace)' : '(your Anthropic key)';
   $('#s-logos-enabled').checked = c.airlineLogos?.enabled || false;
-  if ($('#s-logos-type')) $('#s-logos-type').value = c.airlineLogos?.type || 's';
-  $('#s-logos-key').value = '';
-  $('#s-logos-key').placeholder = c.airlineLogos?.hasKey ? 'key configured ✓ (enter to replace)' : '(your Airhex API key)';
   updateAiFab();
   loadHealth();
   $('#s-units').value = c.ui?.units || 'aviation';
@@ -4138,7 +4134,7 @@ $('#s-save').addEventListener('click', async () => {
     },
     militaryFeed: { enabled: $('#s-milfeed-enabled').checked },
     ai: { enabled: $('#s-ai-enabled').checked, provider: 'anthropic', model: $('#s-ai-model').value.trim() || 'claude-3-5-haiku-latest' },
-    airlineLogos: { enabled: $('#s-logos-enabled').checked, type: $('#s-logos-type')?.value || 's' },
+    airlineLogos: { enabled: $('#s-logos-enabled').checked },
     ui: { units: $('#s-units').value }
   };
   patch.skywatch = { bortle: parseInt($('#s-bortle').value, 10) || 4 };
@@ -4148,7 +4144,6 @@ $('#s-save').addEventListener('click', async () => {
   if ($('#s-carto').value.trim()) patch.basemap = { cartoKey: $('#s-carto').value.trim() };
   if ($('#s-metrics-token').value.trim()) patch.metrics.token = $('#s-metrics-token').value.trim();
   if ($('#s-ai-key').value.trim()) patch.ai.apiKey = $('#s-ai-key').value.trim();
-  if ($('#s-logos-key').value.trim()) patch.airlineLogos.apiKey = $('#s-logos-key').value.trim();
   await fetch('/api/config', {
     method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(patch)
   });

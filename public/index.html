@@ -754,24 +754,14 @@
 
         <div class="settings-block">
           <h3>🏷 Airline logos</h3>
-          <p class="muted">Show the airline's logo in front of the callsign on the map labels, the aircraft
-            list and the detail panel (shown wherever labels are on). Logos come from
-            <a href="https://airhex.com/" target="_blank" rel="noopener">Airhex</a> — you supply your own
-            API key (free for personal, non-commercial use). The key is stored on the server, masked, and
-            <strong>never sent to the browser</strong>: your browser only requests logos from this app, which
-            fetches &amp; caches each airline once. Logos are matched from your callsign's ICAO prefix.</p>
+          <p class="muted">Show the airline's logo in front of the callsign on the map labels and the detail
+            panel (shown wherever labels are on). No API key needed — logos come from an open set of ~900
+            airline logos, matched from your callsign's ICAO prefix. Each logo is fetched by this app and
+            cached on the server, so your browser only ever requests logos from this app.</p>
           <div class="row wrap">
             <label class="toggle"><input type="checkbox" id="s-logos-enabled" /> Enable airline logos</label>
-            <label>Style
-              <select id="s-logos-type">
-                <option value="s">Square</option>
-                <option value="r">Rectangular</option>
-                <option value="t">Tail</option>
-              </select>
-            </label>
-            <label>Airhex API key <input id="s-logos-key" type="password" size="26" placeholder="(your Airhex API key)" /></label>
           </div>
-          <p class="muted" style="margin-top:10px">Tick <b>Enable</b>, paste your Airhex key and press <b>Save settings</b>.
+          <p class="muted" style="margin-top:10px">Tick <b>Enable</b> and press <b>Save settings</b>.
             Airline logos are trademarks of their airlines, shown here only to identify flights.</p>
         </div>
 
