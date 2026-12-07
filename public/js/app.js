@@ -307,6 +307,7 @@ const I18N = {
     'kio.aircraft': 'vliegtuigen', 'kio.sightings': 'waarnemingen', 'kio.busiestType': 'drukste type',
     'kio.busiestAirline': 'drukste maatschappij', 'kio.newTypes': 'nieuwe types', 'kio.newOperators': 'nieuwe operators',
     'kio.notAvailable': 'Niet beschikbaar.', 'kio.recentCatches': 'Laatste vangsten',
+    'kio.news': 'Nieuwsticker', 'kio.noNews': 'Nog geen recente gebeurtenissen.',
     'kio.noCatches': 'Nog geen vangsten in de laatste 24 uur.',
     'kio.worldtime': 'Wereldtijd', 'kio.city.tokyo': 'Tokio',
     // boarding / loading screen
@@ -2005,7 +2006,9 @@ function airlineLogoHtml(flight) {
 // no inline onerror (which the CSP would block).
 document.addEventListener('error', (e) => {
   const t = e.target;
-  if (t && t.tagName === 'IMG' && t.classList.contains('airline-logo')) t.classList.add('no-logo');
+  if (!t || t.tagName !== 'IMG') return;
+  if (t.classList.contains('airline-logo')) t.classList.add('no-logo');
+  else if (t.classList.contains('kio-news-img')) t.style.visibility = 'hidden';
 }, true);
 
 // Reception-source filter: which sources are shown (default: all).
@@ -3114,6 +3117,7 @@ function connectStream(mode = 'live') {
       if (pts.length) { centeredOnce = true; try { map.fitBounds(L.latLngBounds(pts).pad(0.25)); } catch { /* ignore */ } }
     }
     renderAircraft();
+    sweepTicker(); // drop ticker items whose aircraft just left the map
     if (kiosk.active()) kiosk.onData(); // keep live kiosk scenes fresh
   });
   es.addEventListener('alert', (e) => {
@@ -3157,25 +3161,41 @@ function onStreamVisibility() {
 document.addEventListener('visibilitychange', onStreamVisibility);
 
 // ----------------------------------------------------------------- news ticker
-// Optional rolling feed just below the toolbar: the most recent events (new catches,
-// watchlist hits, weather warnings, alerts/detections, aircraft on approach), newest
-// on top, max 5 (first in, first out). Click an item to select that aircraft. Fed by
-// the SSE 'alert' + 'ticker' events; auth-only; remembered via the Layers menu.
-const TICKER_MAX = 5;
-let tickerItems = [];
+// Optional rolling feed just below the toolbar: recent events (new catches, watchlist
+// hits, weather warnings, alerts/detections, aircraft on approach), newest on top.
+// Click an item to select that aircraft. Fed by the SSE 'alert' + 'ticker' events.
+// tickerLog is the full recent history (kept regardless of the on-map toggle, so the
+// Kiosk "news" scene has data); the on-map ticker derives a pruned view from it.
+const TICKER_LOG_MAX = 12;
+let tickerLog = [];
+let tickerLastSig = null;
 const tickerEnabled = () => !!$('#ticker-toggle')?.checked;
+const tickerMax = () => Math.max(1, Math.min(10, state.config?.ticker?.maxItems || 5));
+const tickerAutoHideMs = () => Math.max(0, state.config?.ticker?.autoHideSec || 0) * 1000;
 function pushTicker(ev) {
-  if (!ev || !tickerEnabled()) return;
-  tickerItems.unshift({ ts: ev.ts || Date.now(), title: ev.title || ev.message || 'Event', hex: ev.hex || null });
-  if (tickerItems.length > TICKER_MAX) tickerItems.length = TICKER_MAX; // FIFO: drop the oldest
+  if (!ev) return;
+  tickerLog.unshift({ ts: ev.ts || Date.now(), title: ev.title || ev.message || 'Event', hex: ev.hex || null });
+  if (tickerLog.length > TICKER_LOG_MAX) tickerLog.length = TICKER_LOG_MAX;
   renderTicker();
+}
+// What the on-map ticker should show now: the aircraft is still on the map (items
+// without a hex, e.g. weather, are kept), within the auto-hide window, capped to max.
+function visibleTickerItems() {
+  const now = Date.now(), ah = tickerAutoHideMs();
+  return tickerLog
+    .filter((it) => (!it.hex || state.aircraft.has(it.hex)) && (ah === 0 || now - it.ts < ah))
+    .slice(0, tickerMax());
 }
 function renderTicker() {
   const el = $('#ticker');
   if (!el) return;
-  if (!tickerEnabled() || !tickerItems.length) { el.classList.add('hidden'); el.innerHTML = ''; return; }
+  const items = tickerEnabled() ? visibleTickerItems() : [];
+  const sig = items.map((it) => `${it.ts}:${it.hex || ''}`).join('|');
+  if (sig === tickerLastSig) return; // unchanged -> don't rebuild (so items don't re-animate every sweep)
+  tickerLastSig = sig;
+  if (!items.length) { el.classList.add('hidden'); el.innerHTML = ''; return; }
   el.classList.remove('hidden');
-  el.innerHTML = tickerItems.map((it) => {
+  el.innerHTML = items.map((it) => {
     const t = new Date(it.ts);
     const hhmm = `${String(t.getHours()).padStart(2, '0')}:${String(t.getMinutes()).padStart(2, '0')}`;
     const clk = it.hex ? ' tick-click' : '';
@@ -3183,6 +3203,10 @@ function renderTicker() {
       + `<span class="tick-time">${hhmm}</span><span class="tick-text">${esc(it.title)}</span></button>`;
   }).join('');
 }
+// Keep it current: drop items whose aircraft left the map, and expire aged-out ones.
+// Runs once a second (for the auto-hide window) and on every aircraft update.
+function sweepTicker() { renderTicker(); }
+setInterval(sweepTicker, 1000);
 $('#ticker')?.addEventListener('click', (e) => {
   const item = e.target.closest('.tick-click');
   if (!item) return;
@@ -3191,11 +3215,7 @@ $('#ticker')?.addEventListener('click', (e) => {
   if (state.aircraft.has(hex)) selectAircraft(hex, true);
   else toast({ kind: 'test', title: 'News ticker', message: 'That aircraft is no longer in view.' });
 });
-$('#ticker-toggle')?.addEventListener('change', () => {
-  if (!tickerEnabled()) tickerItems = [];
-  renderTicker();
-  refreshLayersBtn();
-});
+$('#ticker-toggle')?.addEventListener('change', () => { renderTicker(); refreshLayersBtn(); });
 
 // ----------------------------------------------------------------- toasts
 // Speak an alert's title aloud via the browser's speech synthesis (opt-in,
@@ -3932,6 +3952,8 @@ async function loadSettings() {
   $('#s-ai-key').value = '';
   $('#s-ai-key').placeholder = c.ai?.hasKey ? 'key configured ✓ (enter to replace)' : '(your Anthropic key)';
   $('#s-logos-enabled').checked = c.airlineLogos?.enabled || false;
+  if ($('#s-ticker-max')) $('#s-ticker-max').value = String(c.ticker?.maxItems || 5);
+  if ($('#s-ticker-autohide')) $('#s-ticker-autohide').value = String(c.ticker?.autoHideSec ?? 0);
   updateAiFab();
   loadHealth();
   $('#s-units').value = c.ui?.units || 'aviation';
@@ -4181,6 +4203,7 @@ $('#s-save').addEventListener('click', async () => {
     militaryFeed: { enabled: $('#s-milfeed-enabled').checked },
     ai: { enabled: $('#s-ai-enabled').checked, provider: 'anthropic', model: $('#s-ai-model').value.trim() || 'claude-3-5-haiku-latest' },
     airlineLogos: { enabled: $('#s-logos-enabled').checked },
+    ticker: { maxItems: parseInt($('#s-ticker-max')?.value, 10) || 5, autoHideSec: parseInt($('#s-ticker-autohide')?.value, 10) || 0 },
     ui: { units: $('#s-units').value }
   };
   patch.skywatch = { bortle: parseInt($('#s-bortle').value, 10) || 4 };
@@ -4852,7 +4875,8 @@ const kiosk = (function () {
     { id: 'overhead', live: true, render: renderOverhead },
     { id: 'worldtime', live: false, render: renderWorldTime },
     { id: 'today', live: false, render: renderToday },
-    { id: 'catches', live: false, render: renderCatches }
+    { id: 'catches', live: false, render: renderCatches },
+    { id: 'news', live: false, render: renderNews }
   ];
   // World cities: name, IANA timezone, flag (ISO code for flag-icons).
   const WORLD = [
@@ -4958,6 +4982,26 @@ const kiosk = (function () {
     const html = `<div class="kio-card kio-wide"><h2 class="kio-h">📸 ${tr('kio.recentCatches', 'Recent catches')}</h2><div class="kio-catches">${cards}</div></div>`;
     catchCache = { ts: Date.now(), lang: currentLang(), html };
     return html;
+  }
+
+  // News ticker scene: the last 10 ticker events with a photo of the aircraft. Unlike
+  // the on-map ticker, this keeps events even after the aircraft has left the map.
+  function renderNews() {
+    const items = tickerLog.slice(0, 10);
+    if (!items.length) {
+      return `<div class="kio-card kio-wide"><h2 class="kio-h">📰 ${tr('kio.news', 'News ticker')}</h2>`
+        + `<p class="muted">${tr('kio.noNews', 'No recent events yet.')}</p></div>`;
+    }
+    const rows = items.map((it) => {
+      const t = new Date(it.ts);
+      const hhmm = `${String(t.getHours()).padStart(2, '0')}:${String(t.getMinutes()).padStart(2, '0')}`;
+      const hex = String(it.hex || '').replace(/[^0-9a-fA-F]/g, '').slice(0, 6);
+      const photo = hex
+        ? `<img class="kio-news-img" src="/api/photo/${esc(hex)}" loading="lazy" alt="">`
+        : '<div class="kio-news-noimg">📰</div>';
+      return `<div class="kio-news-row">${photo}<span class="kio-news-time">${hhmm}</span><span class="kio-news-text">${esc(it.title)}</span></div>`;
+    }).join('');
+    return `<div class="kio-card kio-wide"><h2 class="kio-h">📰 ${tr('kio.news', 'News ticker')}</h2><div class="kio-news">${rows}</div></div>`;
   }
 
   // `animate` plays the entrance animation. It's true on a real scene change and

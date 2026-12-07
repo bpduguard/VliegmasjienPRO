@@ -109,6 +109,9 @@ const DEFAULTS = {
   // prefix, from an open logo set (no API key). sourceUrl optionally overrides the
   // base URL (…/<ICAO>.png) if the default set ever moves. Off by default.
   airlineLogos: { enabled: false, sourceUrl: '' },
+  // News ticker display: how many items show at once, and whether items auto-hide
+  // after N seconds (0 = off). On/off itself is a per-browser Layers-menu toggle.
+  ticker: { maxItems: 5, autoHideSec: 0 },
   // Resource self-monitor: warn via notifications when free disk or memory get
   // tight, so you hear about it before a freeze. Fires only on the healthy→bad edge.
   resourceAlerts: { enabled: true, diskMinMB: 500, memMaxMB: 700, lagMaxMs: 1500 },
@@ -217,6 +220,7 @@ export function publicConfig() {
     ai: { enabled: !!c.ai?.enabled, provider: c.ai?.provider || 'anthropic', model: c.ai?.model || '', apiKey: c.ai?.apiKey ? '••••' : '', hasKey: !!c.ai?.apiKey },
     // v = app version, used by the client as a logo-URL cache-buster so a deploy
     // forces a refetch (a previously cached 404 for an airline never sticks).
-    airlineLogos: { enabled: !!c.airlineLogos?.enabled, v: VERSION }
+    airlineLogos: { enabled: !!c.airlineLogos?.enabled, v: VERSION },
+    ticker: { maxItems: Math.max(1, Math.min(10, c.ticker?.maxItems || 5)), autoHideSec: Math.max(0, c.ticker?.autoHideSec || 0) }
   };
 }

@@ -2,6 +2,15 @@
 
 The app version is shown in **Settings** and reported by `GET /api/status`.
 
+## 1.85.0
+- **News ticker — auto-prune, configurable, + a Kiosk scene.**
+  - An item now disappears automatically once its aircraft leaves the map, so the ticker stays current
+    (events without an aircraft, like weather, aren't affected).
+  - New **Settings → Display → News ticker**: how many items show at once (3/5/7/10) and whether items
+    auto-hide after a set time (off / 5s / 10s / 30s / 1m / 2m / 5m).
+  - New **Kiosk "News ticker" scene**: the last 10 events with a photo of the aircraft. The map-removal
+    rule does not apply here — it's a short history, so landed/departed aircraft stay listed.
+
 ## 1.84.0
 - **News ticker (optional).** A new rolling feed just below the toolbar shows recent events, newest on top,
   max 5 (first in, first out): new catches (a plane-alert-db aircraft first seen), watchlist hits, weather

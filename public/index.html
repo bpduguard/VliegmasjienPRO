@@ -772,6 +772,31 @@
         </div>
 
         <div class="settings-block">
+          <h3>📰 News ticker</h3>
+          <p class="muted">The rolling event feed below the toolbar (turn it on in the map's <b>Layers</b> menu).
+            An item disappears automatically once its aircraft leaves the map; you can also cap how many show
+            at once and have items fade after a set time.</p>
+          <div class="row wrap">
+            <label>Max items at once
+              <select id="s-ticker-max">
+                <option value="3">3</option><option value="5">5</option><option value="7">7</option><option value="10">10</option>
+              </select>
+            </label>
+            <label>Auto-hide after
+              <select id="s-ticker-autohide">
+                <option value="0">Off (keep until aircraft leaves)</option>
+                <option value="5">5 seconds</option>
+                <option value="10">10 seconds</option>
+                <option value="30">30 seconds</option>
+                <option value="60">1 minute</option>
+                <option value="120">2 minutes</option>
+                <option value="300">5 minutes</option>
+              </select>
+            </label>
+          </div>
+        </div>
+
+        <div class="settings-block">
           <h3>Units</h3>
           <div class="row wrap">
             <label>Units
