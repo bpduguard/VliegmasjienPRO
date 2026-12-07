@@ -16,15 +16,23 @@ const cache = new Map();          // key -> { ts, data }
 
 // Map one readsb/ADSBx v2 `ac` entry to the compact shape the client needs.
 function mapAircraft(a) {
-  const ground = a.alt_baro === 'ground';
+  const gs = a.gs ?? null;
+  const altNum = typeof a.alt_baro === 'number' ? a.alt_baro : null;
+  // On the ground when the feed flags it "ground", or when the target is
+  // effectively stationary: a groundspeed under ~30 kt is parked/taxiing, never
+  // flying (airliners don't cruise that slow). This is independent of field
+  // elevation, unlike a raw altitude threshold, and catches the feeds that report
+  // a low numeric altitude for a grounded aircraft instead of the "ground" flag —
+  // the parked fleets at distant hubs that otherwise reappear at larger radius.
+  const ground = a.alt_baro === 'ground' || (gs != null && gs < 30);
   return {
     hex: (a.hex || a.icao || '').toLowerCase().replace('~', ''),
     flight: (a.flight || '').trim() || null,
     registration: a.r || null,
     type: a.t || null,
     category: a.category || null,
-    alt: ground ? 0 : (typeof a.alt_baro === 'number' ? a.alt_baro : null),
-    gs: a.gs ?? null,
+    alt: ground ? 0 : altNum,
+    gs,
     track: a.track ?? a.true_heading ?? null,
     squawk: a.squawk || null,
     emergency: a.emergency && a.emergency !== 'none' ? a.emergency : null,

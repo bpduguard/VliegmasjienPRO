@@ -2,6 +2,17 @@
 
 The app version is shown in **Settings** and reported by `GET /api/status`.
 
+## 1.76.0
+- **Public ADS-B overlay — the "trails" at larger radius are gone.** The stacked grey streaks that came
+  back when you widened the range were parked/taxiing aircraft at distant hubs (Schiphol, Heathrow, CDG…)
+  that the feed reports with a low *numeric* altitude instead of the `"ground"` flag, so they slipped past
+  the airborne-only filter. The overlay now also treats anything effectively stationary — groundspeed
+  under ~30 kt — as on the ground (independent of field elevation), while aircraft rolling for take-off or
+  on approach are kept. No trail/polyline is ever drawn for public aircraft.
+- **Engine pods on jet icons (#6).** Jet silhouettes now show their engines: two pods for airliners and
+  widebody twins, four for 747/A380/A340-class heavies (and the BAe 146 / Avro RJ). A new "Four-engine
+  heavy" legend entry. (Reviewed community PR, original authorship preserved.)
+
 ## 1.75.0
 Three reviewed community pull requests, applied together (original authorship preserved in the commits):
 - **Fewer false alerts (#4).** "Impossible kinematics" and "emergency descent" detections now use the time
