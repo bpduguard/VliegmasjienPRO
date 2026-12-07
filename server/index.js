@@ -479,7 +479,7 @@ app.get('/api/airline-logo/:icao', async (req, res) => {
   const icao = String(req.params.icao || '').toUpperCase().replace(/[^A-Z]/g, '').slice(0, 3);
   if (icao.length !== 3) return res.status(400).end();
   const logo = await getAirlineLogo(icao).catch(() => null);
-  if (!logo) { res.setHeader('cache-control', 'public, max-age=86400'); return res.status(404).end(); }
+  if (!logo) { res.setHeader('cache-control', 'public, max-age=300'); return res.status(404).end(); }
   res.setHeader('cache-control', 'public, max-age=604800');
   res.type(logo.ct).end(logo.buf);
 });

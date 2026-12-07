@@ -1996,7 +1996,8 @@ function airlineLogoHtml(flight) {
   if (!state.config?.airlineLogos?.enabled) return '';
   const m = /^([A-Z]{3})\d/.exec(String(flight || '').toUpperCase());
   if (!m) return '';
-  return `<img class="airline-logo" src="/api/airline-logo/${m[1]}" alt="" />`;
+  const v = state.config?.airlineLogos?.v || '';
+  return `<img class="airline-logo" src="/api/airline-logo/${m[1]}?v=${encodeURIComponent(v)}" alt="" />`;
 }
 // A missing logo 404s; hide that <img> so no broken-image icon shows. One capturing
 // listener (error events don't bubble) covers every logo img, present and future —

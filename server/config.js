@@ -2,6 +2,7 @@
 // container rebuilds. Environment variables override file values for secrets.
 import fs from 'node:fs';
 import path from 'node:path';
+import { VERSION } from './version.js';
 
 export const DATA_DIR = process.env.DATA_DIR || path.resolve(process.cwd(), 'data');
 const CONFIG_FILE = path.join(DATA_DIR, 'config.json');
@@ -214,6 +215,8 @@ export function publicConfig() {
     webcams: { hasWindyKey: !!c.webcams?.windyKey },
     metrics: { enabled: !!c.metrics?.enabled, hasToken: !!c.metrics?.token },
     ai: { enabled: !!c.ai?.enabled, provider: c.ai?.provider || 'anthropic', model: c.ai?.model || '', apiKey: c.ai?.apiKey ? '••••' : '', hasKey: !!c.ai?.apiKey },
-    airlineLogos: { enabled: !!c.airlineLogos?.enabled }
+    // v = app version, used by the client as a logo-URL cache-buster so a deploy
+    // forces a refetch (a previously cached 404 for an airline never sticks).
+    airlineLogos: { enabled: !!c.airlineLogos?.enabled, v: VERSION }
   };
 }

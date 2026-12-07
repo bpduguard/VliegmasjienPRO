@@ -2,6 +2,13 @@
 
 The app version is shown in **Settings** and reported by `GET /api/status`.
 
+## 1.83.1
+- **Airline logos: fix logos that stayed hidden after the switch.** During the Airhex phase the logo
+  endpoint returned 404s that browsers cached for a day, so airlines that were on screen then (e.g. KLM,
+  Ryanair) kept showing no logo even after the working source went live. The logo URL now carries the app
+  version as a cache-buster (`?v=<version>`), so a deploy always forces a fresh fetch — no cache-clearing
+  needed — and a missing-logo 404 is now cached for 5 minutes instead of a day.
+
 ## 1.83.0
 - **Airline logos: switched to a free, no-key source.** Airhex's free/demo key only returns watermarked
   logos (HTTP 401 — clean logos need a paid licence), so the airline-logo feature now uses an open set of
