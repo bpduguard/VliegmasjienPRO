@@ -2,6 +2,12 @@
 
 The app version is shown in **Settings** and reported by `GET /api/status`.
 
+## 1.82.1
+- **Airline logos: fix flicker, scope to map + detail.** The aircraft list and the live detail header were
+  rebuilt on every feed update, so the logo `<img>` reloaded each frame and the rows/name appeared to
+  "shake". Removed the logo from the list (it was only meant for the map and detail panel), and the detail
+  header now only re-renders when the callsign actually changes. Map labels were already stable.
+
 ## 1.82.0
 - **Airline logos on the labels (opt-in).** The airline's logo can now show in front of the callsign on the
   map labels, the aircraft list and the detail panel — like the big trackers. Logos come from

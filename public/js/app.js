@@ -2569,7 +2569,7 @@ function renderList() {
     .map(
       (ac) => `<div class="${rowClasses(ac, 'ac-row')}" data-hex="${ac.hex}" style="border-left:4px solid ${sourceColor(ac.source)}" title="Source: ${sourceLabel(ac.source)}">
         <div>
-          <div class="cs">${state.favorites.has(ac.hex) ? '⭐ ' : ''}${flagHtml(ac.country)}${airlineLogoHtml(ac.flight)}${esc(ac.flight || ac.registration || ac.hex.toUpperCase())}</div>
+          <div class="cs">${state.favorites.has(ac.hex) ? '⭐ ' : ''}${flagHtml(ac.country)}${esc(ac.flight || ac.registration || ac.hex.toUpperCase())}</div>
           <div class="meta">${esc(ac.type || ac.typeName || '')}</div>
         </div>
         <div class="meta">${fmt.alt(ac.alt)}<br>${ac.distKm != null ? ac.distKm + ' km' : ''}</div>
@@ -2812,9 +2812,15 @@ async function selectAircraft(hex, pan = false) {
   loadNote(hex);
 }
 
+let lastDetailCs = null; // avoid rewriting the header (and reloading the logo img) every live frame
 function updateDetailLive(ac) {
   if (!ac) return;
-  $('#d-callsign').innerHTML = airlineLogoHtml(ac.flight) + esc(ac.flight || ac.registration || ac.hex.toUpperCase());
+  const csRaw = ac.flight || ac.registration || ac.hex.toUpperCase();
+  const csKey = `${ac.hex}|${csRaw}`;
+  if (csKey !== lastDetailCs) {
+    lastDetailCs = csKey;
+    $('#d-callsign').innerHTML = airlineLogoHtml(ac.flight) + esc(csRaw);
+  }
   const subParts = [ac.hex.toUpperCase(), ac.registration, ac.typeName || ac.type, ac.airline || ac.operator].filter(Boolean);
   $('#d-sub').textContent = subParts.join(' · ');
 
