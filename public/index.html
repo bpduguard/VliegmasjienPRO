@@ -170,6 +170,7 @@
         <button class="filt" data-filter="drone" title="Drones / UAV"><span class="ficon">🛸</span></button>
         <button class="filt" data-filter="emergency" title="Emergency"><span class="ficon">🚨</span></button>
       </div>
+      <button id="filterbar-collapse" class="toolbtn icon-only" title="Hide search &amp; map tools" aria-expanded="true" aria-controls="filterbar">▴</button>
       <div class="searchwrap">
         <span class="si">🔍</span>
         <input id="airline-filter" type="text" placeholder="Airline / callsign…" data-i18n-ph="tb.searchPh" />
@@ -253,7 +254,7 @@
     </div>
 
     <div id="legend">
-      <button id="legend-toggle" title="Icon legend">❔ Legend</button>
+      <button id="legend-toggle" title="Icon legend" aria-label="Icon legend"><span aria-hidden="true">❔</span><span class="legend-label"> Legend</span></button>
       <div id="legend-body" class="hidden">
         <div class="leg-row"><span class="leg-ico" data-kind="airliner"></span> Airliner (twin jet)</div>
         <div class="leg-row"><span class="leg-ico" data-kind="heavy"></span> Widebody twin</div>
