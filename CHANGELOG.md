@@ -2,6 +2,21 @@
 
 The app version is shown in **Settings** and reported by `GET /api/status`.
 
+## 1.80.0
+Three reviewed community pull requests, applied together (original authorship preserved in the merge commits):
+- **Remembered map layers + more (#7).** Your Layers-menu choices (and sub-options like heatmap window and
+  opacity) are now remembered between visits. Adds a **"Trails for all aircraft"** layer (every plane's
+  recent trail on one shared canvas, coloured by altitude), a **heatmap opacity** slider, tidier menu with
+  the symbols aligned in their own column, and the menu now scrolls instead of overflowing on short screens.
+- **Phone-friendly view, automatic (#3).** The compact touch layout now switches on by itself on phone-sized
+  screens (and follows rotation/resize); the 📱 button stays as a manual override. Compact single-line
+  header, a collapsible map toolbar, the legend as an upward popover that closes on an outside tap, the
+  altitude bar lifting above the detail sheet, tap-empty-map-to-close, and the selected plane kept out from
+  under the detail panel.
+- **SSO via a reverse proxy (#1).** Optional `AUTH_MODE=proxy` hands authentication to an SSO proxy
+  (Authelia, Authentik, oauth2-proxy, …): the built-in password/2FA are disabled and `AUTH_PROXY_HEADER`
+  names the header that carries the signed-in user. Off by default (password mode unchanged). +5 tests.
+
 ## 1.79.0
 - **Public ADS-B overlay removed.** The crowdsourced adsb.lol / adsb.fi display layer kept producing
   visual artifacts (parked-fleet clusters at distant hubs, and a vertical column of phantom markers at
