@@ -1261,26 +1261,35 @@ app.get('/api/avwx/metar', async (req, res) => {
   const key = nums.map((v) => v.toFixed(2)).join(',');
   const hit = metarCache.get(key);
   if (hit && Date.now() - hit.ts < 120000) return res.json(hit.data);
-  try {
-    const base = process.env.AVWX_BASE || 'https://aviationweather.gov/api/data';
-    const url = `${base}/metar?bbox=${s},${w},${n},${e}&format=json`;
-    const r = await extFetch(url, { signal: AbortSignal.timeout(12000) });
-    if (!r.ok) return res.status(502).json({ error: `aviationweather.gov HTTP ${r.status}` });
-    const arr = await r.json();
-    const stations = (Array.isArray(arr) ? arr : []).map((m) => ({
-      id: m.icaoId, name: m.name || null, lat: m.lat, lon: m.lon,
-      fltCat: m.fltCat || null, temp: m.temp ?? null, dewp: m.dewp ?? null,
-      wdir: m.wdir ?? null, wspd: m.wspd ?? null, wgst: m.wgst ?? null,
-      visib: m.visib ?? null, altim: m.altim ?? null, obsTime: m.obsTime ?? null,
-      raw: m.rawOb || null
-    })).filter((m) => Number.isFinite(m.lat) && Number.isFinite(m.lon));
-    const data = { stations };
-    metarCache.set(key, { ts: Date.now(), data });
-    if (metarCache.size > 200) metarCache.clear();
-    res.json(data);
-  } catch (err) {
-    res.status(502).json({ error: err.name === 'TimeoutError' ? 'aviationweather.gov timed out' : 'aviationweather.gov unreachable' });
+  const base = process.env.AVWX_BASE || 'https://aviationweather.gov/api/data';
+  const url = `${base}/metar?bbox=${s},${w},${n},${e}&format=json`;
+  // aviationweather.gov (Akamai) can intermittently challenge/block a server
+  // request even when a manual request succeeds, so retry once, and fall back to
+  // the last good data for this view instead of blanking the layer.
+  let lastErr = 'aviationweather.gov unreachable';
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      const r = await extFetch(url, { signal: AbortSignal.timeout(12000) });
+      if (!r.ok) { lastErr = `aviationweather.gov HTTP ${r.status}`; continue; }
+      const arr = await r.json();
+      const stations = (Array.isArray(arr) ? arr : []).map((m) => ({
+        id: m.icaoId, name: m.name || null, lat: m.lat, lon: m.lon,
+        fltCat: m.fltCat || null, temp: m.temp ?? null, dewp: m.dewp ?? null,
+        wdir: m.wdir ?? null, wspd: m.wspd ?? null, wgst: m.wgst ?? null,
+        visib: m.visib ?? null, altim: m.altim ?? null, obsTime: m.obsTime ?? null,
+        raw: m.rawOb || null
+      })).filter((m) => Number.isFinite(m.lat) && Number.isFinite(m.lon));
+      const data = { stations };
+      metarCache.set(key, { ts: Date.now(), data });
+      if (metarCache.size > 200) metarCache.clear();
+      return res.json(data);
+    } catch (err) {
+      lastErr = err.name === 'TimeoutError' ? 'aviationweather.gov timed out' : 'aviationweather.gov unreachable';
+    }
   }
+  // all attempts failed — serve the last good data for this view if we have it
+  if (hit) return res.json({ ...hit.data, stale: true });
+  res.status(502).json({ error: lastErr });
 });
 
 // ------------------------------------------------------------------ easter egg: invaders highscores

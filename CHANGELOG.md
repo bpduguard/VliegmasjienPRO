@@ -2,6 +2,14 @@
 
 The app version is shown in **Settings** and reported by `GET /api/status`.
 
+## 1.70.0
+- **METAR layer is resilient to aviationweather.gov's intermittent blocks.** aviationweather.gov (behind
+  Akamai) sometimes challenges/blocks a server request even when a manual request succeeds — which, in older
+  versions, blanked the layer silently. The `/api/avwx/metar` proxy now retries once and, if the refresh
+  still fails, serves the last good data for that view instead of showing nothing. (The server + client were
+  verified to work correctly with live data; this hardens the one weak spot — transient upstream blocks.)
+
+
 ## 1.69.0
 - **METAR layer now reports why it's empty instead of silently doing nothing.** The aviation-weather (METAR)
   layer draws its data from aviationweather.gov; when that's unreachable or blocks the request, or when no
