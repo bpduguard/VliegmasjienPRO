@@ -28,7 +28,7 @@ import { getTles, startPassNotifier } from './space.js';
 import { getForecast, weatherWarnings, activityForecast, startWeatherNotifier, getWorldWeather } from './weather.js';
 import { skyAssessment, tonightSky } from './skywatch.js';
 import { askAssistant, buildContext } from './ai.js';
-import { getAirlineLogo } from './airlinelogos.js';
+import { getAirlineLogo, debugAirlineLogo } from './airlinelogos.js';
 import { getAircraftList } from './tracker.js';
 import {
   authed, requireAuth, proxyAuthEnabled, proxyUser, isPasswordSet, setPassword, verifyPassword, setAuthCookie, clearAuthCookie,
@@ -482,6 +482,12 @@ app.get('/api/airline-logo/:icao', async (req, res) => {
   if (!logo) { res.setHeader('cache-control', 'public, max-age=86400'); return res.status(404).end(); }
   res.setHeader('cache-control', 'public, max-age=604800');
   res.type(logo.ct).end(logo.buf);
+});
+
+// Owner-only: diagnose why a logo isn't showing (one fresh Airhex fetch, key redacted).
+app.get('/api/airline-logo-debug/:icao', requireAuth, async (req, res) => {
+  res.setHeader('cache-control', 'no-store');
+  res.json(await debugAirlineLogo(String(req.params.icao || '')).catch((e) => ({ error: String(e) })));
 });
 
 app.get('/api/aircraft/:hex/history', (req, res) => {

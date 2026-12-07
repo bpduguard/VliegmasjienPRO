@@ -73,3 +73,32 @@ export async function getAirlineLogo(icao) {
     return null;
   }
 }
+
+// Owner-only diagnostic: do ONE fresh Airhex fetch (bypassing the cache) and report
+// exactly what came back, so a "no logo" can be pinned down. The API key is redacted.
+export async function debugAirlineLogo(icao) {
+  const cfg = getConfig().airlineLogos || {};
+  const code = String(icao || '').toUpperCase();
+  const iata = iataForIcao(code);
+  const type = SIZES[cfg.type] ? cfg.type : 's';
+  const info = { icao: code, enabled: !!cfg.enabled, hasKey: !!cfg.apiKey, iata, type };
+  if (!cfg.enabled) { info.result = 'feature is disabled in Settings'; return info; }
+  if (!cfg.apiKey) { info.result = 'no API key configured'; return info; }
+  if (!iata) { info.result = 'no ICAO→IATA mapping for this code'; return info; }
+  try {
+    const realUrl = airhexUrl(iata, type, cfg.apiKey);
+    info.requestUrl = realUrl.replace(/md5apikey=[0-9a-f]+/, 'md5apikey=<redacted>');
+    const resp = await extFetch(process.env.AIRLINELOGO_TEST_URL || realUrl, { signal: AbortSignal.timeout(10000) });
+    info.httpStatus = resp.status;
+    info.contentType = resp.headers.get('content-type') || null;
+    const buf = Buffer.from(await resp.arrayBuffer());
+    info.bytes = buf.length;
+    info.bodyHead = buf.slice(0, 80).toString('utf8').replace(/[^\x20-\x7e]/g, '.'); // first bytes if it's text (error page)
+    info.result = !resp.ok ? `upstream HTTP ${resp.status}`
+      : (!(info.contentType || '').startsWith('image/') ? 'not an image response'
+        : (buf.length < 100 ? 'image too small (placeholder?)' : 'OK — a real logo was returned'));
+  } catch (e) {
+    info.result = `fetch failed: ${e.name === 'TimeoutError' ? 'timed out' : (e.code || e.message)}`;
+  }
+  return info;
+}
