@@ -2,6 +2,20 @@
 
 The app version is shown in **Settings** and reported by `GET /api/status`.
 
+## 1.75.0
+Three reviewed community pull requests, applied together (original authorship preserved in the commits):
+- **Fewer false alerts (#4).** "Impossible kinematics" and "emergency descent" detections now use the time
+  a position/altitude was actually *heard* (`seen_pos` / `seen`) instead of the poll time, so a stale fix
+  arriving after a reception gap no longer looks like a teleport, and a normal descent squeezed into a gap
+  no longer reads as an emergency. Emergency descent is averaged over ≥ 60 s. Comes with tests (now 59).
+- **Lighter live stream + background pause (#9).** After the first snapshot the server sends only each
+  aircraft's *new* trail points (`trailAdd`) instead of the whole trail every tick — a big cut in the SSE
+  payload, which eases the load on a Raspberry Pi. A backgrounded tab drops to an alerts-only stream (or
+  disconnects, for public visitors) after a short grace period and reconnects with a full snapshot when
+  it's visible again.
+- **Dark map controls (#8).** Leaflet's stock zoom / layer / attribution controls now match the app's dark
+  theme instead of shipping white.
+
 ## 1.74.0
 - **Public ADS-B overlay — labels back on.** Public aircraft show a permanent callsign label again (dimmed
   and italic to tell them apart from your own antenna), instead of only on hover. Now that the overlay is
