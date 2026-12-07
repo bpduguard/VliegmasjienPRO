@@ -218,7 +218,7 @@ const I18N = {
     'tb.replay': '⏮ Herhaling', 'tb.autofollow': '🎯 Auto-volgen', 'tb.layers': '⧉ Lagen ▾', 'tb.legend': '❔ Legenda',
     'layer.weather': '🌦 Weerradar', 'layer.freq': '📻 Frequenties', 'layer.rings': '⊚ Afstandsringen',
     'layer.range': '📡 Bereikcontour', 'layer.arrivals': '🛬 Aankomsten', 'layer.webcams': '📷 Webcams',
-    'layer.public': '🌐 Publieke ADS-B-overlay', 'layer.publicRadius': 'Straal',
+    'layer.public': '🌐 Publieke ADS-B', 'layer.publicRadius': 'Straal',
     'layer.airspace': '🛫 Luchtruim (OpenAIP)', 'layer.metar': '🌬 Luchtvaartweer (METAR)',
     'layer.tz': '🕑 Tijdzones (UTC)', 'layer.space': '🛰 Ruimtevaart (ISS, Hubble)', 'layer.heatmap': '🔥 Heatmap',
     'layer.terminator': '🌓 Dag / nacht', 'layer.measure': '📏 Afstand meten',
@@ -1552,7 +1552,9 @@ async function drawPublicFeed() {
       const icon = L.divIcon({ className: 'pub-icon', html: publicIconHtml(a), iconSize: [26, 26], iconAnchor: [13, 13] });
       const m = L.marker([a.lat, a.lon], { icon }).addTo(publicLayer);
       m.on('click', () => selectPublicAircraft(a.hex));
-      if (state.showLabels) m.bindTooltip(esc(a.flight || a.registration || a.hex.toUpperCase()), { permanent: true, direction: 'right', offset: [14, 0], className: 'plane-label pub-plane-label' });
+      // hover-only label (never permanent) — public views can hold hundreds of
+      // aircraft, and permanent labels would bury the map.
+      m.bindTooltip(esc(a.flight || a.registration || a.hex.toUpperCase()), { direction: 'right', offset: [12, 0], className: 'plane-label pub-plane-label' });
     }
   }
   state.publicAircraft = pub;

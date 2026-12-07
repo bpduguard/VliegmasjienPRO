@@ -2,6 +2,14 @@
 
 The app version is shown in **Settings** and reported by `GET /api/status`.
 
+## 1.72.0
+- **Public ADS-B overlay — tidy-up.** Fixed the messy first cut: the public aircraft no longer carry
+  permanent labels (which, with hundreds of aircraft in view, buried the map and looked like "labels without
+  aircraft" / stacked rows) — they now show a label on hover only. The Layers menu entries are cleaned up
+  into a proper "Public ADS-B" section (adsb.lol / adsb.fi toggles + a Radius row), and a safety cap limits
+  how many markers a very busy area can draw. Positions were correct already; the clutter was the labels.
+
+
 ## 1.71.0
 - **Public ADS-B overlay (adsb.lol / adsb.fi).** A new **🌐 Public ADS-B** layer (Layers menu, auth-only) adds
   crowdsourced aircraft around your receiver — pick adsb.lol and/or adsb.fi and a radius (up to 250 NM). It's

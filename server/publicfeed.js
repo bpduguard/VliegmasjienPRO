@@ -48,7 +48,9 @@ export async function getPublicFeed(src, lat, lon, radiusNm) {
     if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
     const j = await resp.json();
     const list = j.ac || j.aircraft || [];
-    const aircraft = list.map(mapAircraft).filter((a) => a.hex && Number.isFinite(a.lat) && Number.isFinite(a.lon));
+    const aircraft = list.map(mapAircraft)
+      .filter((a) => a.hex && Number.isFinite(a.lat) && Number.isFinite(a.lon))
+      .slice(0, 600); // safety cap so a very busy area can't flood the client
     const data = { src, aircraft, count: aircraft.length };
     cache.set(key, { ts: Date.now(), data });
     if (cache.size > 40) cache.clear();

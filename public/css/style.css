@@ -1348,6 +1348,11 @@ body.safe-mode #topbar { margin-top: 44px; }
 
 /* Public ADS-B overlay markers — dimmed, with a 🌐 badge, to distinguish them
    from your own antenna's aircraft. */
+/* Public ADS-B section in the Layers menu */
+.menu-head { padding: 9px 8px 2px; margin-top: 2px; border-top: 1px solid var(--border);
+  font-size: 0.68rem; text-transform: uppercase; letter-spacing: 0.6px; color: var(--muted); }
+.menu-radius { gap: 10px; }
+.menu-radius select { margin-left: auto; }
 .pub-icon { position: relative; }
 .pub-icon .pub-wrap { display: block; opacity: 0.5; filter: saturate(0.6); }
 .pub-icon .pub-badge { position: absolute; top: -4px; right: -5px; font-size: 10px; line-height: 1;

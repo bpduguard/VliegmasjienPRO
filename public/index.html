@@ -186,18 +186,16 @@
           <div id="webcam-opts" class="menu-sub hidden">
             <label><input type="checkbox" id="webcam-airports-only" /> <span data-i18n="layer.airportsOnly">Airports only</span></label>
           </div>
-          <div class="menu-item auth-only" style="opacity:.85"><span data-i18n="layer.public">🌐 Public ADS-B overlay</span></div>
-          <div class="menu-sub auth-only" id="public-opts" style="display:block">
-            <label><input type="checkbox" id="public-lol-toggle" /> adsb.lol</label>
-            <label><input type="checkbox" id="public-fi-toggle" /> adsb.fi</label>
-            <label><span data-i18n="layer.publicRadius">Radius</span>
-              <select id="public-radius">
-                <option value="75">75 NM</option>
-                <option value="150">150 NM</option>
-                <option value="250">250 NM</option>
-              </select>
-            </label>
-          </div>
+          <div class="menu-head auth-only" data-i18n="layer.public">🌐 Public ADS-B</div>
+          <label class="menu-item auth-only"><input type="checkbox" id="public-lol-toggle" /> adsb.lol</label>
+          <label class="menu-item auth-only"><input type="checkbox" id="public-fi-toggle" /> adsb.fi</label>
+          <label class="menu-item menu-radius auth-only"><span data-i18n="layer.publicRadius">Radius</span>
+            <select id="public-radius">
+              <option value="75">75 NM</option>
+              <option value="150">150 NM</option>
+              <option value="250">250 NM</option>
+            </select>
+          </label>
           <label class="menu-item"><input type="checkbox" id="airspace-toggle" /> <span data-i18n="layer.airspace">🛫 Airspace (OpenAIP)</span></label>
           <label class="menu-item"><input type="checkbox" id="metar-toggle" /> <span data-i18n="layer.metar">🌬 Aviation weather (METAR)</span></label>
           <label class="menu-item"><input type="checkbox" id="tz-toggle" /> <span data-i18n="layer.tz">🕑 Time zones (UTC)</span></label>
