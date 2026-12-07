@@ -2,6 +2,16 @@
 
 The app version is shown in **Settings** and reported by `GET /api/status`.
 
+## 1.79.0
+- **Public ADS-B overlay removed.** The crowdsourced adsb.lol / adsb.fi display layer kept producing
+  visual artifacts (parked-fleet clusters at distant hubs, and a vertical column of phantom markers at
+  larger radius that couldn't be reproduced without live provider data), so it has been taken out
+  entirely: the Layers-menu "Public ADS-B" section, the `/api/publicfeed` endpoint, `server/publicfeed.js`,
+  the client overlay code and its styles, and the `publicFeed` config default. This was a display-only
+  layer that never touched the database or statistics, so nothing about your own antenna, sightings,
+  tracks or stats changes. The military fleet feed (which also cross-references adsb.lol/adsb.fi for the
+  Detections tab) is a separate feature and is untouched.
+
 ## 1.78.0
 - **Public ADS-B overlay — hard distance bound (kills the "trail" artifact).** The overlay is a
   "within R NM of the receiver" view, so it must never plot anything outside that radius. A sanity bound

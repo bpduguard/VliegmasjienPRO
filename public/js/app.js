@@ -218,7 +218,6 @@ const I18N = {
     'tb.replay': '⏮ Herhaling', 'tb.autofollow': '🎯 Auto-volgen', 'tb.layers': '⧉ Lagen ▾', 'tb.legend': '❔ Legenda',
     'layer.weather': '🌦 Weerradar', 'layer.freq': '📻 Frequenties', 'layer.rings': '⊚ Afstandsringen',
     'layer.range': '📡 Bereikcontour', 'layer.arrivals': '🛬 Aankomsten', 'layer.webcams': '📷 Webcams',
-    'layer.public': '🌐 Publieke ADS-B', 'layer.publicRadius': 'Straal',
     'layer.airspace': '🛫 Luchtruim (OpenAIP)', 'layer.metar': '🌬 Luchtvaartweer (METAR)',
     'layer.tz': '🕑 Tijdzones (UTC)', 'layer.space': '🛰 Ruimtevaart (ISS, Hubble)', 'layer.heatmap': '🔥 Heatmap',
     'layer.terminator': '🌓 Dag / nacht', 'layer.measure': '📏 Afstand meten',
@@ -675,8 +674,7 @@ function refreshLayersBtn() {
     || $('#range-toggle').checked || $('#arrivals-toggle').checked || $('#space-toggle').checked
     || $('#heatmap-toggle').checked || $('#airspace-toggle').checked || $('#metar-toggle').checked
     || $('#webcam-toggle').checked || $('#tz-toggle').checked
-    || $('#terminator-toggle').checked || $('#measure-toggle').checked
-    || $('#public-lol-toggle')?.checked || $('#public-fi-toggle')?.checked;
+    || $('#terminator-toggle').checked || $('#measure-toggle').checked;
   $('#layers-btn').classList.toggle('has-active', anyOn);
 }
 $('#layers-btn').addEventListener('click', (e) => {
@@ -1517,125 +1515,6 @@ $('#metar-toggle').addEventListener('change', (e) => {
   refreshLayersBtn();
 });
 map.on('moveend', () => { if (state.metarOn) loadMetar(false); });
-
-// ----------------------------------------------------------------- public ADS-B overlay (adsb.lol / adsb.fi)
-// DISPLAY-ONLY: these aircraft are never stored and never affect statistics —
-// they're deduped against your own antenna (which always wins) and shown dimmed
-// with a 🌐 badge so you can tell them apart. Clicking one shows info + photo +
-// route, but no history/track (those exist only for your own antenna).
-const publicLayer = L.layerGroup();
-let publicTimer = null;
-state.publicAircraft = new Map();
-state.selectedPublic = false;
-const PUBLIC_KIND = { A7: 'heli', A1: 'airliner', A2: 'airliner', A3: 'airliner', A5: 'airliner' };
-const publicEnabled = () => ({ lol: !!$('#public-lol-toggle')?.checked, fi: !!$('#public-fi-toggle')?.checked });
-function publicIconHtml(a) {
-  const kind = PUBLIC_KIND[a.category] || 'airliner';
-  return `<span class="pub-wrap">${planeSvg(kind, '#9fd0ff', a.track, a.onGround)}</span><span class="pub-badge">🌐</span>`;
-}
-async function drawPublicFeed() {
-  const en = publicEnabled();
-  if (!en.lol && !en.fi) { publicLayer.clearLayers(); state.publicAircraft.clear(); return; }
-  if (!map.hasLayer(publicLayer)) publicLayer.addTo(map);
-  const radius = $('#public-radius')?.value || 150;
-  const srcs = []; if (en.lol) srcs.push('adsblol'); if (en.fi) srcs.push('adsbfi');
-  const results = await Promise.all(srcs.map((src) =>
-    fetch(`/api/publicfeed?src=${src}&radius=${radius}`).then((r) => r.json()).catch(() => null)));
-  publicLayer.clearLayers();
-  const seen = new Set(state.aircraft.keys()); // own antenna wins + cross-source dedup
-  const pub = new Map();
-  for (const res of results) {
-    if (!res || !Array.isArray(res.aircraft)) continue;
-    for (const a of res.aircraft) {
-      if (!a.hex || a.lat == null || seen.has(a.hex)) continue;
-      // Belt-and-suspenders: never plot a ground contact on the public overlay,
-      // even if an older server didn't filter it (parked/taxiing fleets at distant
-      // hubs stacked up as "trails"). The server is the primary filter.
-      if (a.onGround || (a.gs != null && a.gs < 30)) continue;
-      seen.add(a.hex); pub.set(a.hex, a);
-      const icon = L.divIcon({ className: 'pub-icon', html: publicIconHtml(a), iconSize: [26, 26], iconAnchor: [13, 13] });
-      const m = L.marker([a.lat, a.lon], { icon }).addTo(publicLayer);
-      m.on('click', () => selectPublicAircraft(a.hex));
-      // Permanent label, same as own-antenna aircraft, but with pub-plane-label
-      // so it's dimmed to match the public icons. Airborne-only (ground clutter
-      // is filtered server-side) keeps the count sane, so labels don't bury the map.
-      m.bindTooltip(esc(a.flight || a.registration || a.hex.toUpperCase()), { permanent: true, direction: 'right', offset: [14, 0], className: 'plane-label pub-plane-label' });
-    }
-  }
-  state.publicAircraft = pub;
-  if (state.selectedPublic && pub.has(state.selected)) updatePublicDetail(pub.get(state.selected));
-}
-function publicRefresh() {
-  const en = publicEnabled();
-  if (en.lol || en.fi) {
-    drawPublicFeed();
-    if (!publicTimer) publicTimer = setInterval(drawPublicFeed, 15000); // gentle on the free APIs
-  } else {
-    if (publicTimer) { clearInterval(publicTimer); publicTimer = null; }
-    map.removeLayer(publicLayer); publicLayer.clearLayers(); state.publicAircraft.clear();
-  }
-  refreshLayersBtn();
-}
-$('#public-lol-toggle')?.addEventListener('change', publicRefresh);
-$('#public-fi-toggle')?.addEventListener('change', publicRefresh);
-$('#public-radius')?.addEventListener('change', () => {
-  try { fetch('/api/config', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ publicFeed: { radiusNm: +$('#public-radius').value || 150 } }) }); } catch { /* */ }
-  const en = publicEnabled(); if (en.lol || en.fi) drawPublicFeed();
-});
-function selectPublicAircraft(hex) {
-  const a = state.publicAircraft.get(hex);
-  if (!a) return;
-  if (state.autoFollow) { state.autoFollow = false; $('#autofollow-btn').classList.remove('active'); }
-  clearHistTrack(); clearSelTrail();
-  state.selected = hex; state.selectedPublic = true; state.follow = false;
-  $('#d-follow').classList.remove('active');
-  $('#detail').classList.remove('hidden');
-  if (a.lat != null) map.panTo([a.lat, a.lon]);
-  updatePublicDetail(a);
-  loadPublicExtras(hex, a.flight);
-}
-function updatePublicDetail(a) {
-  $('#d-callsign').textContent = a.flight || a.registration || a.hex.toUpperCase();
-  $('#d-sub').textContent = [a.hex.toUpperCase(), a.registration, a.type].filter(Boolean).join(' · ');
-  const badges = ['<span class="badge" style="border-color:#9fd0ff;color:#9fd0ff">🌐 Public</span>'];
-  if (a.emergency) badges.push(`<span class="badge emerg">EMERGENCY ${esc(a.squawk || '')}</span>`);
-  $('#d-badges').innerHTML = badges.join('');
-  const rc = state.receiver;
-  const dist = (rc && rc.lat != null && a.lat != null) ? mHaversineKm([rc.lat, rc.lon], [a.lat, a.lon]) : null;
-  const cells = [
-    ['Altitude', fmt.alt(a.alt)],
-    ['Ground speed', fmt.spd(a.gs)],
-    ['Track', a.track != null ? Math.round(a.track) + '°' : '—'],
-    ['Squawk', esc(a.squawk) || '—'],
-    ...(dist != null ? [['Distance', fmt.dist(+dist.toFixed(1))]] : []),
-    ['Position', a.lat != null ? `${a.lat.toFixed(3)}, ${a.lon.toFixed(3)}` : '—']
-  ];
-  $('#d-grid').innerHTML = cells.map(([k, v]) => `<div class="d-cell"><div class="k">${k}</div><div class="v">${v}</div></div>`).join('');
-  $('#d-zones').innerHTML = '';
-  $('#d-zones-section').style.display = 'none';
-  const altBox = $('#d-alt-chart'); if (altBox) altBox.innerHTML = '';
-}
-function loadPublicExtras(hex, callsign) {
-  $('#d-photo').innerHTML = '';
-  fetch(`/api/aircraft/${hex}/photo`).then((r) => r.json()).then(({ photo }) => {
-    if (state.selected !== hex) return;
-    if (photo?.thumb) {
-      const link = /^https?:\/\//i.test(photo.link || '') ? esc(photo.link) : '#';
-      $('#d-photo').innerHTML = `<a href="${link}" target="_blank" rel="noopener"><img src="/api/photo/${esc(hex)}" alt="aircraft photo" /></a><div class="credit">© ${esc(photo.photographer)} / planespotters.net</div>`;
-    }
-  }).catch(() => {});
-  $('#d-route').textContent = callsign ? 'Looking up route…' : '';
-  if (callsign) {
-    fetch(`/api/route/${encodeURIComponent(callsign)}`).then((r) => r.json()).then((d) => {
-      if (state.selected !== hex) return;
-      const route = d.route;
-      if (!route || (!route.origin && !route.destination)) { $('#d-route').innerHTML = '<span class="muted">No route data for this callsign</span>'; return; }
-      const o = route.origin, dst = route.destination;
-      $('#d-route').innerHTML = `<div class="route-box"><div class="route-airport"><div class="code">${esc(o?.iata || o?.icao || '?')}</div><div class="name">${o ? esc(`${o.municipality || o.name}, ${o.country}`) : 'Unknown'}</div></div><div class="route-arrow">→</div><div class="route-airport" style="text-align:right"><div class="code">${esc(dst?.iata || dst?.icao || '?')}</div><div class="name">${dst ? esc(`${dst.municipality || dst.name}, ${dst.country}`) : 'Unknown'}</div></div></div>`;
-    }).catch(() => { $('#d-route').innerHTML = '<span class="muted">Route lookup failed</span>'; });
-  }
-  $('#d-history').innerHTML = '<span class="muted">🌐 Public source — history &amp; recorded track are kept only for your own antenna.</span>';
-}
 
 // ----------------------------------------------------------------- time-zone layer
 // Nautical/theoretical UTC time-zone bands: a boundary line every 15° of
@@ -2580,7 +2459,6 @@ async function selectAircraft(hex, pan = false) {
   if (state.autoFollow) { state.autoFollow = false; $('#autofollow-btn').classList.remove('active'); }
   if (hex !== state.selected) clearHistTrack(); // drop a previous plane's historical track
   state.selected = hex;
-  state.selectedPublic = false; // selecting an own-antenna aircraft leaves public mode
   state.follow = false;
   $('#d-follow').classList.remove('active');
   $('#detail').classList.remove('hidden');
@@ -4782,7 +4660,6 @@ document.getElementById('safe-exit')?.addEventListener('click', () => setSafeMod
     applyBasemapKey();
     updateAiFab();
     applySafeModeUI();
-    if (state.config?.publicFeed?.radiusNm && $('#public-radius')) $('#public-radius').value = String(state.config.publicFeed.radiusNm);
   } catch { /* server starting */ }
   // Safe mode: do not start the live map, SSE or any periodic data fetches.
   if (state.config?.safeMode) return;
