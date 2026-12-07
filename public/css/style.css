@@ -1345,3 +1345,11 @@ body.kiosk .ai-fab, body.kiosk .ai-panel { display: none !important; }
 .safe-exit:hover { background: rgba(255,255,255,.12); }
 /* push the app down so the fixed banner doesn't cover the top bar */
 body.safe-mode #topbar { margin-top: 44px; }
+
+/* Public ADS-B overlay markers — dimmed, with a 🌐 badge, to distinguish them
+   from your own antenna's aircraft. */
+.pub-icon { position: relative; }
+.pub-icon .pub-wrap { display: block; opacity: 0.5; filter: saturate(0.6); }
+.pub-icon .pub-badge { position: absolute; top: -4px; right: -5px; font-size: 10px; line-height: 1;
+  filter: drop-shadow(0 1px 1px rgba(0,0,0,.8)); pointer-events: none; }
+.plane-label.pub-plane-label { opacity: 0.75; font-style: italic; }

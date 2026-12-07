@@ -101,6 +101,9 @@ const DEFAULTS = {
   // Sky Watch: light-pollution level at the receiver on the Bortle scale (1 = pristine
   // dark sky … 9 = inner city). Used to estimate what's visible for stargazing.
   skywatch: { bortle: 4 },
+  // Public ADS-B overlay (adsb.lol / adsb.fi). Display-only, never enters the
+  // database/statistics. radiusNm = how far around the receiver to show (max 250).
+  publicFeed: { radiusNm: 150 },
   // Optional AI assistant (opt-in, bring-your-own-key). The key is stored here,
   // masked in publicConfig and never sent to the browser. Off by default.
   ai: { enabled: false, provider: 'anthropic', model: 'claude-3-5-haiku-latest', apiKey: '' },

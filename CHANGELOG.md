@@ -2,6 +2,17 @@
 
 The app version is shown in **Settings** and reported by `GET /api/status`.
 
+## 1.71.0
+- **Public ADS-B overlay (adsb.lol / adsb.fi).** A new **🌐 Public ADS-B** layer (Layers menu, auth-only) adds
+  crowdsourced aircraft around your receiver — pick adsb.lol and/or adsb.fi and a radius (up to 250 NM). It's
+  a **display-only** overlay: these aircraft are **never written to the database and never affect your
+  statistics**, which stay exclusively your own antenna. They're deduped against your own feed (your antenna
+  always wins) and across the two sources, shown dimmed with a 🌐 badge so you can tell them apart. Clicking
+  one shows aircraft info, photo and route, but no history or recorded track (those are only kept for your
+  own antenna). Fetched server-side (new `GET /api/publicfeed`), cached and refreshed gently (~15s) to stay
+  within the providers' free limits. Handy to keep watching the sky even when your own receiver is down.
+
+
 ## 1.70.0
 - **METAR layer is resilient to aviationweather.gov's intermittent blocks.** aviationweather.gov (behind
   Akamai) sometimes challenges/blocks a server request even when a manual request succeeds — which, in older

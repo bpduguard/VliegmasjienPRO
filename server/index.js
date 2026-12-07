@@ -28,6 +28,7 @@ import { getTles, startPassNotifier } from './space.js';
 import { getForecast, weatherWarnings, activityForecast, startWeatherNotifier, getWorldWeather } from './weather.js';
 import { skyAssessment, tonightSky } from './skywatch.js';
 import { askAssistant, buildContext } from './ai.js';
+import { getPublicFeed, MAX_RADIUS_NM } from './publicfeed.js';
 import { getAircraftList } from './tracker.js';
 import {
   authed, requireAuth, isPasswordSet, setPassword, verifyPassword, setAuthCookie, clearAuthCookie,
@@ -599,6 +600,22 @@ app.get('/api/worldclock', async (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
   try { res.json({ cities: await getWorldWeather() }); }
   catch { res.status(502).json({ error: 'world weather unavailable' }); }
+});
+
+// Public ADS-B overlay (adsb.lol / adsb.fi) around the receiver. Auth-only — it
+// uses the receiver location as the centre. Display-only: nothing here is written
+// to the database, so statistics stay exclusively your own antenna.
+app.get('/api/publicfeed', requireAuth, async (req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  const src = (req.query.src === 'adsbfi' || req.query.src === 'adsblol') ? req.query.src : null;
+  if (!src) return res.status(400).json({ error: 'src required (adsblol|adsbfi)' });
+  const rc = getConfig().receiver;
+  let lat = rc?.lat, lon = rc?.lon;
+  if (lat == null || lon == null) { lat = parseFloat(req.query.lat); lon = parseFloat(req.query.lon); }
+  if (!Number.isFinite(lat) || !Number.isFinite(lon)) return res.status(400).json({ error: 'no centre — set your receiver location' });
+  const radiusNm = Math.min(MAX_RADIUS_NM, Math.max(10, parseInt(req.query.radius, 10) || getConfig().publicFeed?.radiusNm || 150));
+  try { res.json(await getPublicFeed(src, lat, lon, radiusNm)); }
+  catch { res.status(502).json({ error: `${src} unavailable` }); }
 });
 
 // Optional AI assistant. Auth-only (it uses the owner's key + their data). A tiny

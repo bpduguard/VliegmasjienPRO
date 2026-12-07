@@ -1,0 +1,60 @@
+// Optional public ADS-B overlay: crowdsourced aircraft from adsb.lol / adsb.fi
+// for a radius around the receiver. This is a DISPLAY-ONLY feed — it is never
+// written to the database and never touches the sightings/tracks/statistics
+// pipeline, which stays exclusively your own antenna. Cached + rate-limited so
+// we stay well within the providers' free limits (we also feed them back).
+import { extFetch } from './enrich.js';
+
+const SOURCES = {
+  // both take a radius in nautical miles, centred on lat/lon
+  adsblol: (lat, lon, r) => `https://api.adsb.lol/v2/point/${lat}/${lon}/${r}`,
+  adsbfi: (lat, lon, r) => `https://opendata.adsb.fi/api/v3/lat/${lat}/lon/${lon}/dist/${r}`
+};
+export const MAX_RADIUS_NM = 250; // the providers' free "point" APIs cap here
+const TTL = 10000;                // don't refetch the same view more than ~every 10s
+const cache = new Map();          // key -> { ts, data }
+
+// Map one readsb/ADSBx v2 `ac` entry to the compact shape the client needs.
+function mapAircraft(a) {
+  const ground = a.alt_baro === 'ground';
+  return {
+    hex: (a.hex || a.icao || '').toLowerCase().replace('~', ''),
+    flight: (a.flight || '').trim() || null,
+    registration: a.r || null,
+    type: a.t || null,
+    category: a.category || null,
+    alt: ground ? 0 : (typeof a.alt_baro === 'number' ? a.alt_baro : null),
+    gs: a.gs ?? null,
+    track: a.track ?? a.true_heading ?? null,
+    squawk: a.squawk || null,
+    emergency: a.emergency && a.emergency !== 'none' ? a.emergency : null,
+    onGround: ground,
+    lat: a.lat ?? null,
+    lon: a.lon ?? null
+  };
+}
+
+// Returns { src, aircraft, count, stale? }. Throws only if there's no data at all.
+export async function getPublicFeed(src, lat, lon, radiusNm) {
+  const build = SOURCES[src];
+  if (!build) throw new Error('unknown source');
+  const r = Math.min(MAX_RADIUS_NM, Math.max(10, Math.round(Number(radiusNm)) || 150));
+  const key = `${src}:${lat.toFixed(3)}:${lon.toFixed(3)}:${r}`;
+  const hit = cache.get(key);
+  if (hit && Date.now() - hit.ts < TTL) return hit.data;
+  try {
+    const url = process.env.PUBLICFEED_TEST_URL || build(lat.toFixed(4), lon.toFixed(4), r);
+    const resp = await extFetch(url, { signal: AbortSignal.timeout(12000) });
+    if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+    const j = await resp.json();
+    const list = j.ac || j.aircraft || [];
+    const aircraft = list.map(mapAircraft).filter((a) => a.hex && Number.isFinite(a.lat) && Number.isFinite(a.lon));
+    const data = { src, aircraft, count: aircraft.length };
+    cache.set(key, { ts: Date.now(), data });
+    if (cache.size > 40) cache.clear();
+    return data;
+  } catch (e) {
+    if (hit) return { ...hit.data, stale: true }; // ride out a brief provider hiccup
+    throw e;
+  }
+}
