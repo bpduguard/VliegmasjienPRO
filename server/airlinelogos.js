@@ -26,6 +26,11 @@ export function iataForIcao(icao) {
 // in the label, so a modest, retina-friendly size is plenty.
 const SIZES = { s: [72, 72], r: [300, 100], t: [72, 72] };
 
+// Airhex serves logos to websites and tends to reject non-browser clients (401 +
+// a watermarked image). Request logos with a plain browser User-Agent — it carries
+// no user data, it's just what a logo CDN expects.
+const BROWSER_UA = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/121.0.0.0 Safari/537.36';
+
 function airhexUrl(iata, type, apikey) {
   const [w, h] = SIZES[type] || SIZES.s;
   // Exactly Airhex's documented scheme: md5(code_w_h_type_apikey), hex, as md5apikey.
@@ -56,7 +61,7 @@ export async function getAirlineLogo(icao) {
     const url = process.env.AIRLINELOGO_TEST_URL
       ? `${process.env.AIRLINELOGO_TEST_URL}?iata=${iata}&type=${type}`
       : airhexUrl(iata, type, cfg.apiKey);
-    const resp = await extFetch(url, { signal: AbortSignal.timeout(10000) });
+    const resp = await extFetch(url, { signal: AbortSignal.timeout(10000), headers: { 'user-agent': BROWSER_UA } });
     if (!resp.ok) { cache.set(key, { ts: Date.now(), miss: true }); return null; }
     const ct = resp.headers.get('content-type') || 'image/png';
     const buf = Buffer.from(await resp.arrayBuffer());
@@ -76,7 +81,7 @@ export async function getAirlineLogo(icao) {
 
 // Owner-only diagnostic: do ONE fresh Airhex fetch (bypassing the cache) and report
 // exactly what came back, so a "no logo" can be pinned down. The API key is redacted.
-export async function debugAirlineLogo(icao) {
+export async function debugAirlineLogo(icao, opts = {}) {
   const cfg = getConfig().airlineLogos || {};
   const code = String(icao || '').toUpperCase();
   const iata = iataForIcao(code);
@@ -85,20 +90,29 @@ export async function debugAirlineLogo(icao) {
   if (!cfg.enabled) { info.result = 'feature is disabled in Settings'; return info; }
   if (!cfg.apiKey) { info.result = 'no API key configured'; return info; }
   if (!iata) { info.result = 'no ICAO→IATA mapping for this code'; return info; }
-  try {
-    const realUrl = airhexUrl(iata, type, cfg.apiKey);
-    info.requestUrl = realUrl.replace(/md5apikey=[0-9a-f]+/, 'md5apikey=<redacted>');
-    const resp = await extFetch(process.env.AIRLINELOGO_TEST_URL || realUrl, { signal: AbortSignal.timeout(10000) });
-    info.httpStatus = resp.status;
-    info.contentType = resp.headers.get('content-type') || null;
-    const buf = Buffer.from(await resp.arrayBuffer());
-    info.bytes = buf.length;
-    info.bodyHead = buf.slice(0, 80).toString('utf8').replace(/[^\x20-\x7e]/g, '.'); // first bytes if it's text (error page)
-    info.result = !resp.ok ? `upstream HTTP ${resp.status}`
-      : (!(info.contentType || '').startsWith('image/') ? 'not an image response'
-        : (buf.length < 100 ? 'image too small (placeholder?)' : 'OK — a real logo was returned'));
-  } catch (e) {
-    info.result = `fetch failed: ${e.name === 'TimeoutError' ? 'timed out' : (e.code || e.message)}`;
+  const realUrl = airhexUrl(iata, type, cfg.apiKey);
+  info.requestUrl = opts.full ? realUrl : realUrl.replace(/md5apikey=[0-9a-f]+/, 'md5apikey=<redacted>');
+  // Try the same request with both User-Agents so we can tell a UA block from a
+  // bad key: if the browser UA succeeds and the default one 401s, it was the UA.
+  async function probe(ua) {
+    try {
+      const resp = await extFetch(process.env.AIRLINELOGO_TEST_URL || realUrl, {
+        signal: AbortSignal.timeout(10000), headers: ua ? { 'user-agent': ua } : {}
+      });
+      const buf = Buffer.from(await resp.arrayBuffer());
+      const ct = resp.headers.get('content-type') || null;
+      return { status: resp.status, contentType: ct, bytes: buf.length };
+    } catch (e) {
+      return { error: e.name === 'TimeoutError' ? 'timed out' : (e.code || e.message) };
+    }
   }
+  info.withBrowserUA = await probe(BROWSER_UA);
+  info.withDefaultUA = await probe(null);
+  const b = info.withBrowserUA;
+  info.result = b.error ? `fetch failed: ${b.error}`
+    : b.status === 200 && (b.contentType || '').startsWith('image/') && b.bytes >= 100
+      ? 'OK — a real logo was returned (browser UA)'
+      : b.status === 401 ? '401 from Airhex — key/signature rejected (watermarked image)'
+        : `Airhex HTTP ${b.status}`;
   return info;
 }

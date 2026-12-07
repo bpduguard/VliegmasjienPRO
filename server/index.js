@@ -487,7 +487,7 @@ app.get('/api/airline-logo/:icao', async (req, res) => {
 // Owner-only: diagnose why a logo isn't showing (one fresh Airhex fetch, key redacted).
 app.get('/api/airline-logo-debug/:icao', requireAuth, async (req, res) => {
   res.setHeader('cache-control', 'no-store');
-  res.json(await debugAirlineLogo(String(req.params.icao || '')).catch((e) => ({ error: String(e) })));
+  res.json(await debugAirlineLogo(String(req.params.icao || ''), { full: req.query.full === '1' }).catch((e) => ({ error: String(e) })));
 });
 
 app.get('/api/aircraft/:hex/history', (req, res) => {
