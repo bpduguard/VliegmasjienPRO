@@ -2,6 +2,14 @@
 
 The app version is shown in **Settings** and reported by `GET /api/status`.
 
+## 1.73.0
+- **Public ADS-B overlay — airborne only.** The real cause of the "everything stacked under each other"
+  mess: a 150 NM radius covers dozens of airports, and their parked / taxiing aircraft pile into overlapping
+  grey circles at every field (the vertical "line" was the departure queue at Brussels). The public overlay
+  now shows **airborne aircraft only**, so it reads as live traffic in the sky instead of blobs over each
+  airport. Your own antenna is unaffected and still shows ground traffic near you. The airborne filter is
+  applied before the marker cap, so busy air corridors get priority.
+
 ## 1.72.0
 - **Public ADS-B overlay — tidy-up.** Fixed the messy first cut: the public aircraft no longer carry
   permanent labels (which, with hundreds of aircraft in view, buried the map and looked like "labels without

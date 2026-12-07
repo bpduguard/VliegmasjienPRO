@@ -50,6 +50,11 @@ export async function getPublicFeed(src, lat, lon, radiusNm) {
     const list = j.ac || j.aircraft || [];
     const aircraft = list.map(mapAircraft)
       .filter((a) => a.hex && Number.isFinite(a.lat) && Number.isFinite(a.lon))
+      // Airborne only: a 150 NM radius covers dozens of airports whose parked /
+      // taxiing aircraft pile into overlapping blobs at each field — pure clutter
+      // for a "what's flying near me" overlay. Your own antenna still shows ground
+      // traffic nearby; this filter is only for the public overlay.
+      .filter((a) => !a.onGround)
       .slice(0, 600); // safety cap so a very busy area can't flood the client
     const data = { src, aircraft, count: aircraft.length };
     cache.set(key, { ts: Date.now(), data });
