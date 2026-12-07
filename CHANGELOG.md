@@ -2,6 +2,11 @@
 
 The app version is shown in **Settings** and reported by `GET /api/status`.
 
+## 1.74.0
+- **Public ADS-B overlay — labels back on.** Public aircraft show a permanent callsign label again (dimmed
+  and italic to tell them apart from your own antenna), instead of only on hover. Now that the overlay is
+  airborne-only the count stays sane, so the labels no longer bury the map.
+
 ## 1.73.0
 - **Public ADS-B overlay — airborne only.** The real cause of the "everything stacked under each other"
   mess: a 150 NM radius covers dozens of airports, and their parked / taxiing aircraft pile into overlapping

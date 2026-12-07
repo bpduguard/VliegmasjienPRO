@@ -1552,9 +1552,10 @@ async function drawPublicFeed() {
       const icon = L.divIcon({ className: 'pub-icon', html: publicIconHtml(a), iconSize: [26, 26], iconAnchor: [13, 13] });
       const m = L.marker([a.lat, a.lon], { icon }).addTo(publicLayer);
       m.on('click', () => selectPublicAircraft(a.hex));
-      // hover-only label (never permanent) — public views can hold hundreds of
-      // aircraft, and permanent labels would bury the map.
-      m.bindTooltip(esc(a.flight || a.registration || a.hex.toUpperCase()), { direction: 'right', offset: [12, 0], className: 'plane-label pub-plane-label' });
+      // Permanent label, same as own-antenna aircraft, but with pub-plane-label
+      // so it's dimmed to match the public icons. Airborne-only (ground clutter
+      // is filtered server-side) keeps the count sane, so labels don't bury the map.
+      m.bindTooltip(esc(a.flight || a.registration || a.hex.toUpperCase()), { permanent: true, direction: 'right', offset: [14, 0], className: 'plane-label pub-plane-label' });
     }
   }
   state.publicAircraft = pub;
