@@ -219,9 +219,15 @@
           </div>
           <label class="menu-item"><input type="checkbox" id="labels-toggle" checked /> <span data-i18n="layer.labels">🏷 Aircraft labels</span></label>
           <label class="menu-item"><input type="checkbox" id="trails-toggle" /> <span data-i18n="layer.trails">〰 Trails for all aircraft</span></label>
+          <label class="menu-item auth-only"><input type="checkbox" id="ticker-toggle" /> <span data-i18n="layer.ticker">📰 News ticker</span></label>
         </div>
       </div>
     </div>
+
+    <!-- Optional news ticker: a rolling feed of recent events (new catches, watchlist,
+         weather, alerts/detections, aircraft on approach) just below the toolbar.
+         Max 5, newest on top; click an item to select that aircraft. -->
+    <div id="ticker" class="hidden" aria-live="polite" aria-label="News ticker"></div>
 
     <!-- Altitude colour scale + historical-track time scrubber -->
     <div id="track-hud" class="track-hud hidden">

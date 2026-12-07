@@ -2,6 +2,17 @@
 
 The app version is shown in **Settings** and reported by `GET /api/status`.
 
+## 1.84.0
+- **News ticker (optional).** A new rolling feed just below the toolbar shows recent events, newest on top,
+  max 5 (first in, first out): new catches (a plane-alert-db aircraft first seen), watchlist hits, weather
+  warnings, alerts & detections (squawks, orbits, emergency descents, go-arounds…), and aircraft starting
+  their approach to land — each with a timestamp. Click an item to select that aircraft on the map. Toggle
+  it in the Layers menu (📰 News ticker, remembered); auth-only. Most events reuse the existing alert
+  stream; two new quiet, ticker-only signals were added server-side — a "new catch" when a notable
+  aircraft first appears, and an "on approach" when a flight enters its approach near an airport (these
+  don't push/toast). ("On approach" rides on the go-around/approach detection, so it needs that detection
+  enabled.)
+
 ## 1.83.1
 - **Airline logos: fix logos that stayed hidden after the switch.** During the Airhex phase the logo
   endpoint returned 404s that browsers cached for a day, so airlines that were on screen then (e.g. KLM,

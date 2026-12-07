@@ -133,6 +133,30 @@ button.danger:hover { background: rgba(239,68,68,0.12); border-color: var(--dang
   flex-wrap: wrap;
 }
 
+/* news ticker: a rolling feed just below the toolbar, newest on top (max 5). */
+#ticker {
+  position: absolute; top: 64px; left: 50%; transform: translateX(-50%);
+  z-index: 1050; /* above the aircraft-list panel so the time is never clipped */
+  display: flex; flex-direction: column; align-items: center; gap: 4px;
+  pointer-events: none; /* let gaps pass clicks to the map; items re-enable it */
+}
+#ticker.hidden { display: none; }
+.tick-item {
+  pointer-events: auto; display: flex; align-items: center; gap: 8px;
+  width: max-content; max-width: min(540px, calc(100vw - 24px));
+  font: inherit; font-size: 0.8rem; text-align: left; color: var(--text);
+  background: rgba(13, 20, 38, 0.82); border: 1px solid var(--border);
+  border-radius: 8px; padding: 4px 10px; backdrop-filter: blur(8px);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, .3); cursor: default;
+  white-space: nowrap; overflow: hidden; animation: tick-in 0.2s ease-out;
+}
+.tick-item.tick-click { cursor: pointer; }
+.tick-item.tick-click:hover { border-color: var(--accent); background: rgba(20, 30, 54, 0.9); }
+.tick-time { color: var(--muted); font-variant-numeric: tabular-nums; flex: none; }
+.tick-text { overflow: hidden; text-overflow: ellipsis; }
+@keyframes tick-in { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+body.phone-mode #ticker { top: 96px; width: calc(100vw - 20px); }
+
 /* segmented filter group */
 .seg { display: inline-flex; background: var(--bg2); border: 1px solid var(--border); border-radius: 9px; padding: 2px; gap: 2px; }
 .seg .filt { border: none; background: transparent; padding: 5px 9px; border-radius: 7px; font-size: 0.86rem; line-height: 1.1; }

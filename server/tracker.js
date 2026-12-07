@@ -8,7 +8,7 @@ import {
   aircraftDbLocal, lookupAircraft, cachedRoute
 } from './enrich.js';
 import { upsertSighting, pruneOldData, insertTrackRows, pruneTracks, withTransaction, loadKnownIdentities, airportsNear, recordKnownType, recordKnownOperator } from './db.js';
-import { notify } from './notify.js';
+import { notify, ticker } from './notify.js';
 import { runDetections, initDetections, dropDetectState, initGoAround } from './detect.js';
 import { isMilitaryHex, startMilFeed } from './milfeed.js';
 import { ensureSbs, stopSbs, sbsSnapshot, sbsStatus } from './sbs.js';
@@ -250,6 +250,7 @@ async function pollOnce() {
     if (!hex) continue;
     seen.add(hex);
     let ac = aircraft.get(hex);
+    const isNew = !ac;
     if (!ac) {
       ac = { hex, firstSeen: now, trail: [] };
       aircraft.set(hex, ac);
@@ -303,6 +304,12 @@ async function pollOnce() {
       ac.padbCategory = padb.category;
       ac.padbTags = padb.tags;
       ac.padbLink = padb.link;
+      // News-ticker only (no push): a notable plane-alert-db aircraft just appeared.
+      if (isNew) {
+        const who = padb.operator || ac.flight || padb.registration || hex.toUpperCase();
+        const tag = Array.isArray(padb.tags) && padb.tags.length ? ` · ${padb.tags[0]}` : '';
+        ticker({ kind: 'spotted', title: `📖 New catch — ${who}${tag}`, hex, callsign: ac.flight, lat: ac.lat, lon: ac.lon });
+      }
     }
 
     // hex → registration / type / operator for the rest (most aircraft).

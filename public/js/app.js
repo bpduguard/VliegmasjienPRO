@@ -275,7 +275,7 @@ const I18N = {
     'layer.airspace': '🛫 Luchtruim (OpenAIP)', 'layer.metar': '🌬 Luchtvaartweer (METAR)',
     'layer.tz': '🕑 Tijdzones (UTC)', 'layer.space': '🛰 Ruimtevaart (ISS, Hubble)', 'layer.heatmap': '🔥 Heatmap',
     'layer.terminator': '🌓 Dag / nacht', 'layer.measure': '📏 Afstand meten',
-    'layer.labels': '🏷 Vliegtuiglabels', 'layer.trails': '〰 Sporen van alle vliegtuigen', 'layer.airportsOnly': 'Alleen vliegvelden',
+    'layer.labels': '🏷 Vliegtuiglabels', 'layer.trails': '〰 Sporen van alle vliegtuigen', 'layer.ticker': '📰 Nieuwsticker', 'layer.airportsOnly': 'Alleen vliegvelden',
     'h2.stats': 'Statistieken', 'h2.zones': 'Monitoringzones', 'h2.alerts': 'Waarschuwingslog', 'h2.detections': 'Detecties',
     'h2.watchlist': 'Volglijst <span class="muted">(plane-alert-db-compatibel)</span>',
     'h2.spotted': 'Gespot <span class="muted">(plane-alert-db-vliegtuigen die je ontvanger zag)</span>',
@@ -831,7 +831,7 @@ const LAYER_PREFS_KEY = 'vmp-layers';
 const LAYER_PREF_IDS = [
   'weather-toggle', 'freq-toggle', 'rings-toggle', 'range-toggle', 'arrivals-toggle',
   'webcam-airports-only', 'webcam-toggle', 'airspace-toggle', 'metar-toggle', 'tz-toggle',
-  'terminator-toggle', 'space-toggle', 'hm-range', 'hm-opacity', 'heatmap-toggle', 'labels-toggle', 'trails-toggle'
+  'terminator-toggle', 'space-toggle', 'hm-range', 'hm-opacity', 'heatmap-toggle', 'labels-toggle', 'trails-toggle', 'ticker-toggle'
 ];
 function readLayerPrefs() {
   try { return JSON.parse(localStorage.getItem(LAYER_PREFS_KEY)) || {}; } catch { return {}; }
@@ -875,7 +875,8 @@ function refreshLayersBtn() {
     || $('#range-toggle').checked || $('#arrivals-toggle').checked || $('#space-toggle').checked
     || $('#heatmap-toggle').checked || $('#airspace-toggle').checked || $('#metar-toggle').checked
     || $('#webcam-toggle').checked || $('#tz-toggle').checked
-    || $('#terminator-toggle').checked || $('#measure-toggle').checked || $('#trails-toggle').checked;
+    || $('#terminator-toggle').checked || $('#measure-toggle').checked || $('#trails-toggle').checked
+    || $('#ticker-toggle')?.checked;
   $('#layers-btn').classList.toggle('has-active', anyOn);
 }
 // Heatmap opacity (a CSS variable on the map, so it also applies to a heatmap drawn later)
@@ -3118,11 +3119,14 @@ function connectStream(mode = 'live') {
   es.addEventListener('alert', (e) => {
     const a = JSON.parse(e.data);
     toast(a);
+    pushTicker(a); // also surface it in the optional news ticker
     if (a.browser && Notification.permission === 'granted') {
       new Notification(a.title, { body: a.message, icon: '/favicon.ico', tag: a.kind + (a.hex || '') });
     }
     if (state.config?.speakAlerts && a.loud) speakAlert(a);
   });
+  // Ticker-only events (new catches, aircraft on approach): no toast/push.
+  es.addEventListener('ticker', (e) => { try { pushTicker(JSON.parse(e.data)); } catch { /* ignore */ } });
   es.onerror = () => {
     es.onerror = null; // fires repeatedly during an outage — only schedule one reconnect
     $('#conn-status').classList.remove('ok');
@@ -3151,6 +3155,47 @@ function onStreamVisibility() {
   }, HIDDEN_PAUSE_MS);
 }
 document.addEventListener('visibilitychange', onStreamVisibility);
+
+// ----------------------------------------------------------------- news ticker
+// Optional rolling feed just below the toolbar: the most recent events (new catches,
+// watchlist hits, weather warnings, alerts/detections, aircraft on approach), newest
+// on top, max 5 (first in, first out). Click an item to select that aircraft. Fed by
+// the SSE 'alert' + 'ticker' events; auth-only; remembered via the Layers menu.
+const TICKER_MAX = 5;
+let tickerItems = [];
+const tickerEnabled = () => !!$('#ticker-toggle')?.checked;
+function pushTicker(ev) {
+  if (!ev || !tickerEnabled()) return;
+  tickerItems.unshift({ ts: ev.ts || Date.now(), title: ev.title || ev.message || 'Event', hex: ev.hex || null });
+  if (tickerItems.length > TICKER_MAX) tickerItems.length = TICKER_MAX; // FIFO: drop the oldest
+  renderTicker();
+}
+function renderTicker() {
+  const el = $('#ticker');
+  if (!el) return;
+  if (!tickerEnabled() || !tickerItems.length) { el.classList.add('hidden'); el.innerHTML = ''; return; }
+  el.classList.remove('hidden');
+  el.innerHTML = tickerItems.map((it) => {
+    const t = new Date(it.ts);
+    const hhmm = `${String(t.getHours()).padStart(2, '0')}:${String(t.getMinutes()).padStart(2, '0')}`;
+    const clk = it.hex ? ' tick-click' : '';
+    return `<button type="button" class="tick-item${clk}" data-hex="${it.hex ? esc(it.hex) : ''}">`
+      + `<span class="tick-time">${hhmm}</span><span class="tick-text">${esc(it.title)}</span></button>`;
+  }).join('');
+}
+$('#ticker')?.addEventListener('click', (e) => {
+  const item = e.target.closest('.tick-click');
+  if (!item) return;
+  const hex = item.dataset.hex;
+  if (!hex) return;
+  if (state.aircraft.has(hex)) selectAircraft(hex, true);
+  else toast({ kind: 'test', title: 'News ticker', message: 'That aircraft is no longer in view.' });
+});
+$('#ticker-toggle')?.addEventListener('change', () => {
+  if (!tickerEnabled()) tickerItems = [];
+  renderTicker();
+  refreshLayersBtn();
+});
 
 // ----------------------------------------------------------------- toasts
 // Speak an alert's title aloud via the browser's speech synthesis (opt-in,

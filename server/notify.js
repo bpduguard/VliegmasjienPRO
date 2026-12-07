@@ -12,6 +12,13 @@ export function setBroadcast(fn) {
   sseBroadcast = fn;
 }
 
+// Lightweight, ticker-only broadcast: reaches the in-app news ticker (authed SSE
+// clients) WITHOUT any push/Discord/log/cooldown — for frequent, low-stakes events
+// (a new catch, a landing on approach) that shouldn't spam notifications.
+export function ticker(ev) {
+  if (sseBroadcast) sseBroadcast('ticker', { ts: Date.now(), ...ev });
+}
+
 export function underCooldown(key) {
   const cfg = getConfig();
   const last = cooldowns.get(key) || 0;

@@ -9,7 +9,7 @@
 // integrity/spoofing · rarity scoring. (Survey-grid, go-around and the external
 // military feed are a later phase.)
 import { haversineKm, bearingDeg, angleDiff } from './geo.js';
-import { notify, underCooldown, noteCooldown } from './notify.js';
+import { notify, ticker, underCooldown, noteCooldown } from './notify.js';
 
 const NM_KM = 1.852;
 const label = (ac) => ac.flight || ac.registration || ac.hex.toUpperCase();
@@ -486,16 +486,27 @@ function detectGoAround(ac, st) {
   if (!airportIndex.length || !Number.isFinite(ac.lat) || !Number.isFinite(ac.alt_baro)) return;
   const g = st.ga || (st.ga = { phase: 'idle', minAlt: Infinity, airport: null });
   const near = nearestAirport(ac.lat, ac.lon);
-  if (!near || near.distKm > 15) { g.phase = 'idle'; g.minAlt = Infinity; return; }
+  if (!near || near.distKm > 15) { g.phase = 'idle'; g.minAlt = Infinity; g.landingAnnounced = false; return; }
   const agl = ac.alt_baro - (near.airport.elev || 0);
   const vr = Number.isFinite(ac.baro_rate) ? ac.baro_rate : 0;
 
-  if (ac.onGround || agl > 4000) { g.phase = 'idle'; g.minAlt = Infinity; return; } // landed / climbed out
+  if (ac.onGround || agl > 4000) { g.phase = 'idle'; g.minAlt = Infinity; g.landingAnnounced = false; return; } // landed / climbed out
 
   // On approach: low near the field and not climbing.
   if (near.distKm <= 8 && agl < 1800 && vr < 300) {
+    const entering = g.phase !== 'approach';
     g.phase = 'approach'; g.airport = near.airport;
     g.minAlt = Math.min(g.minAlt, agl);
+    // News-ticker only (no push): announce once when a flight starts its approach.
+    if (entering && !g.landingAnnounced) {
+      g.landingAnnounced = true;
+      const ap = near.airport;
+      ticker({
+        kind: 'landing',
+        title: `🛬 ${label(ac)} on approach to ${ap.ident || 'nearby airport'}`,
+        hex: ac.hex, callsign: ac.flight, lat: ac.lat, lon: ac.lon
+      });
+    }
   }
   // Go-around: was on approach, got low, and is now climbing away without landing.
   if (g.phase === 'approach' && vr > 500 && g.minAlt < 1500 && agl > g.minAlt + 200 && near.distKm < 12) {
