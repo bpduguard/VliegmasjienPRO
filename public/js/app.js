@@ -1478,30 +1478,43 @@ function metarPopup(m) {
   </div>`;
 }
 
-async function loadMetar() {
+// `announce` surfaces failures as a toast (on toggle), so the layer never just
+// silently does nothing — METAR comes from aviationweather.gov, which can be
+// unreachable or block a server's IP.
+async function loadMetar(announce = false) {
   if (!state.metarOn) return;
   const b = map.getBounds();
   const token = ++metarLoadToken;
-  let data;
+  let res, data;
   try {
     const p = new URLSearchParams({ s: b.getSouth(), w: b.getWest(), n: b.getNorth(), e: b.getEast() });
-    data = await (await fetch(`/api/avwx/metar?${p}`)).json();
-  } catch { return; }
+    res = await fetch(`/api/avwx/metar?${p}`);
+    data = await res.json().catch(() => ({}));
+  } catch {
+    if (announce) toast({ kind: 'test', title: 'METAR unavailable', message: 'Could not reach the server.' });
+    return;
+  }
   if (token !== metarLoadToken || !state.metarOn) return;
+  if (!res.ok || data.error) {
+    if (announce) toast({ kind: 'test', title: 'METAR unavailable', message: data.error || `error ${res.status} from aviationweather.gov` });
+    return;
+  }
   metarLayer.clearLayers();
-  for (const m of data.stations || []) {
+  const stations = data.stations || [];
+  for (const m of stations) {
     L.circleMarker([m.lat, m.lon], {
       radius: 6, color: '#0b1220', weight: 1, fillColor: FLT_CAT_COLORS[m.fltCat] || '#94a3b8', fillOpacity: 0.95
     }).bindPopup(metarPopup(m), { maxWidth: 340, maxHeight: 360 }).bindTooltip(m.id, { direction: 'top' }).addTo(metarLayer);
   }
+  if (announce && !stations.length) toast({ kind: 'test', title: 'METAR', message: 'No stations reporting in this view — try zooming out or panning over an airport.' });
 }
 $('#metar-toggle').addEventListener('change', (e) => {
   state.metarOn = e.target.checked;
-  if (state.metarOn) { metarLayer.addTo(map); loadMetar(); }
+  if (state.metarOn) { metarLayer.addTo(map); loadMetar(true); }
   else { map.removeLayer(metarLayer); metarLayer.clearLayers(); }
   refreshLayersBtn();
 });
-map.on('moveend', () => { if (state.metarOn) loadMetar(); });
+map.on('moveend', () => { if (state.metarOn) loadMetar(false); });
 
 // ----------------------------------------------------------------- time-zone layer
 // Nautical/theoretical UTC time-zone bands: a boundary line every 15° of

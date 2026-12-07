@@ -2,6 +2,14 @@
 
 The app version is shown in **Settings** and reported by `GET /api/status`.
 
+## 1.69.0
+- **METAR layer now reports why it's empty instead of silently doing nothing.** The aviation-weather (METAR)
+  layer draws its data from aviationweather.gov; when that's unreachable or blocks the request, or when no
+  station is reporting in the current view, the layer used to just show nothing. Toggling it on now surfaces
+  a short notice (“METAR unavailable — …” with the real reason, or “no stations in this view”), so you can
+  tell a connectivity problem from an empty area. The endpoint/format were verified against the current
+  aviationweather.gov Data API; the layer itself works when the service is reachable.
+
 ## 1.68.0
 - **Safe mode (Settings → System & monitoring).** A switch that pauses *all* processing — no feed polling,
   no map, no database writes, no background tasks — so a struggling device (e.g. a failing SD card) can do
