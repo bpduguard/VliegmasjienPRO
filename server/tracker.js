@@ -388,8 +388,10 @@ async function pollOnce() {
     // Running session extremes — kept in memory so the sighting write below can be
     // throttled without ever losing a peak altitude/speed or closest approach.
     if (Number.isFinite(ac.alt_baro)) ac.sMaxAlt = Math.max(ac.sMaxAlt ?? -Infinity, ac.alt_baro);
+    if (Number.isFinite(ac.alt_baro) && !ac.onGround && ac.alt_baro > 0) ac.sMinAlt = Math.min(ac.sMinAlt ?? Infinity, ac.alt_baro);
     if (Number.isFinite(ac.gs)) ac.sMaxSpeed = Math.max(ac.sMaxSpeed ?? -Infinity, ac.gs);
     if (ac.distKm != null) ac.sMinDist = Math.min(ac.sMinDist ?? Infinity, ac.distKm);
+    if (ac.zones?.length) { ac.sZones ??= new Set(); for (const z of ac.zones) if (z.inside && z.name) ac.sZones.add(z.name); }
 
     // persist sighting — first appearance writes immediately, then at most once per
     // SIGHTING_WRITE_MS; the exact last_seen is captured by the flush on expiry.

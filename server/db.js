@@ -130,6 +130,10 @@ export function initDb() {
   for (const col of ['origin', 'destination']) {
     try { db.exec(`ALTER TABLE sightings ADD COLUMN ${col} TEXT`); } catch { /* already exists */ }
   }
+  // Add minimum airborne altitude and the zones flown through (for the History page).
+  for (const [col, type] of [['min_alt', 'INTEGER'], ['zones', 'TEXT']]) {
+    try { db.exec(`ALTER TABLE sightings ADD COLUMN ${col} ${type}`); } catch { /* already exists */ }
+  }
   // First-run backfill: seed the known-identity ledgers from existing sightings so
   // upgrading users don't get flooded with "first-time" flags for planes they've
   // already seen. Only when the ledgers are still empty.
@@ -319,8 +323,10 @@ export function upsertSighting(ac, now) {
   // the sighting write can be throttled without losing peaks; fall back to the
   // current values for any caller that doesn't set them.
   const mAlt = Number.isFinite(ac.sMaxAlt) ? ac.sMaxAlt : (Number.isFinite(ac.alt_baro) ? ac.alt_baro : null);
+  const mMinAlt = Number.isFinite(ac.sMinAlt) ? ac.sMinAlt : null;
   const mSpd = Number.isFinite(ac.sMaxSpeed) ? Math.round(ac.sMaxSpeed) : (Number.isFinite(ac.gs) ? Math.round(ac.gs) : null);
   const mDist = ac.sMinDist ?? ac.distKm ?? null;
+  const mZones = ac.sZones?.size ? JSON.stringify([...ac.sZones]) : null;
   const row = prep('SELECT id, last_seen FROM sightings WHERE hex = ? ORDER BY last_seen DESC LIMIT 1')
     .get(ac.hex);
   if (row && now - row.last_seen < SESSION_GAP_MS) {
@@ -339,7 +345,12 @@ export function upsertSighting(ac, now) {
          min_dist_km = CASE
            WHEN ? IS NULL THEN min_dist_km
            WHEN min_dist_km IS NULL THEN ?
-           ELSE MIN(min_dist_km, ?) END
+           ELSE MIN(min_dist_km, ?) END,
+         min_alt = CASE
+           WHEN ? IS NULL THEN min_alt
+           WHEN min_alt IS NULL THEN ?
+           ELSE MIN(min_alt, ?) END,
+         zones = COALESCE(NULLIF(?, ''), zones)
        WHERE id = ?`
     ).run(
       now,
@@ -355,14 +366,18 @@ export function upsertSighting(ac, now) {
       mDist,
       mDist,
       mDist,
+      mMinAlt,
+      mMinAlt,
+      mMinAlt,
+      mZones || '',
       row.id
     );
     return row.id;
   }
   const res = prep(
       `INSERT INTO sightings (hex, callsign, registration, type, category, airline, origin, destination,
-        first_seen, last_seen, max_alt, max_speed, min_dist_km)
-       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`
+        first_seen, last_seen, max_alt, max_speed, min_dist_km, min_alt, zones)
+       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`
     )
     .run(
       ac.hex,
@@ -377,9 +392,41 @@ export function upsertSighting(ac, now) {
       now,
       mAlt,
       mSpd,
-      mDist
+      mDist,
+      mMinAlt,
+      mZones
     );
   return res.lastInsertRowid;
+}
+
+// Paginated, searchable per-aircraft history for the History page. One row per hex:
+// overall extremes across all its sightings, earliest/latest seen, visit count, and
+// the identity/route/zones from its most recent sighting. Returns { total, rows }.
+export function historyRows({ q = '', limit = 50, offset = 0, sort = 'last' } = {}) {
+  const term = String(q || '').trim().toLowerCase();
+  const hasQ = term.length > 0;
+  const like = `%${term}%`;
+  const where = hasQ
+    ? `WHERE LOWER(hex) LIKE ? OR LOWER(COALESCE(registration,'')) LIKE ? OR LOWER(COALESCE(type,'')) LIKE ?
+         OR LOWER(COALESCE(callsign,'')) LIKE ? OR LOWER(COALESCE(airline,'')) LIKE ?`
+    : '';
+  const wargs = hasQ ? [like, like, like, like, like] : [];
+  const total = prep(`SELECT COUNT(DISTINCT hex) AS n FROM sightings ${where}`).get(...wargs).n;
+  const inner = ({ first: 'first_seen DESC', alt: 'max_alt DESC', dist: 'min_dist_km ASC', visits: 'visits DESC' })[sort] || 'last_seen DESC';
+  const outer = ({ first: 'g.first_seen DESC', alt: 'g.max_alt DESC', dist: 'g.min_dist_km ASC', visits: 'g.visits DESC' })[sort] || 'g.last_seen DESC';
+  const rows = prep(
+    `SELECT g.hex, g.first_seen, g.last_seen, g.max_alt, g.min_alt, g.max_speed, g.min_dist_km, g.visits,
+            l.registration, l.type, l.callsign, l.airline, l.origin, l.destination, l.zones, l.category
+     FROM (SELECT hex, MIN(first_seen) AS first_seen, MAX(last_seen) AS last_seen,
+                  MAX(max_alt) AS max_alt, MIN(min_alt) AS min_alt, MAX(max_speed) AS max_speed,
+                  MIN(min_dist_km) AS min_dist_km, COUNT(*) AS visits
+           FROM sightings ${where}
+           GROUP BY hex ORDER BY ${inner} LIMIT ? OFFSET ?) g
+     JOIN sightings l ON l.hex = g.hex AND l.last_seen = g.last_seen
+     GROUP BY g.hex
+     ORDER BY ${outer}`
+  ).all(...wargs, Math.max(1, Math.min(200, limit)), Math.max(0, offset));
+  return { total, rows };
 }
 
 export function aircraftHistory(hex, limit = 50) {

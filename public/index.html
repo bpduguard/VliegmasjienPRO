@@ -71,6 +71,7 @@
       <button data-tab="stats" data-i18n="nav.stats">Statistics</button>
       <button data-tab="watchlist" class="auth-only" data-i18n="nav.watchlist">Watchlist</button>
       <button data-tab="spotted" data-i18n="nav.spotted">Spotted</button>
+      <button data-tab="history" class="auth-only" data-i18n="nav.history">History</button>
       <button data-tab="zones" class="auth-only" data-i18n="nav.zones">Zones</button>
       <button data-tab="alerts" class="auth-only" data-i18n="nav.alerts">Alerts</button>
       <button data-tab="detections" class="auth-only" data-i18n="nav.detections">Detections</button>
@@ -457,6 +458,52 @@
       <div id="spotted-pager" class="pager"></div>
     </div>
   </main>
+
+  <main id="tab-history" class="tab">
+    <div class="page page-wide">
+      <h2 data-i18n-html="h2.history">History <span class="muted">(every aircraft your receiver has logged)</span></h2>
+      <p class="muted">Search and browse everything seen on the map, with the same detail as the aircraft panel.
+        Click a photo to enlarge, <b>track</b> to draw its recorded path on the map.</p>
+      <div class="row wrap">
+        <input id="hist-search" type="search" placeholder="Search registration, hex, type, callsign, airline…" size="34" />
+        <label>Sort
+          <select id="hist-sort">
+            <option value="last">Last seen (newest)</option>
+            <option value="first">First seen (newest)</option>
+            <option value="alt">Highest altitude</option>
+            <option value="dist">Closest approach</option>
+            <option value="visits">Most visits</option>
+          </select>
+        </label>
+        <label>Per page
+          <select id="hist-pagesize">
+            <option value="25">25</option><option value="50" selected>50</option>
+            <option value="100">100</option><option value="200">200</option>
+          </select>
+        </label>
+        <span id="hist-count" class="muted"></span>
+      </div>
+      <div class="table-scroll">
+        <table class="table" id="hist-table">
+          <thead><tr>
+            <th></th><th>Registration</th><th>Hex</th><th>Type</th><th>Flight</th><th>Route</th>
+            <th>Max alt</th><th>Min alt</th><th>Max spd</th><th>Closest</th>
+            <th>First seen</th><th>Last seen</th><th>Visits</th><th>Zones</th>
+            <th>Flags</th><th></th>
+          </tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+      <div id="hist-pager" class="pager"></div>
+    </div>
+  </main>
+
+  <!-- Image lightbox (click a small photo to see a large version). -->
+  <div id="img-modal" class="img-modal hidden" role="dialog" aria-label="Photo">
+    <button id="img-modal-close" class="img-modal-close" aria-label="Close">✕</button>
+    <img id="img-modal-img" alt="aircraft photo" />
+    <div id="img-modal-cap" class="img-modal-cap"></div>
+  </div>
 
   <!-- ============================== ZONES TAB ============================== -->
   <main id="tab-zones" class="tab">

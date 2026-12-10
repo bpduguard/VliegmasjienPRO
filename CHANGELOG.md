@@ -2,6 +2,16 @@
 
 The app version is shown in **Settings** and reported by `GET /api/status`.
 
+## 1.91.0
+- **New History page.** A searchable, paginated table of **every aircraft the receiver has logged**, with
+  the detail you'd expect from the aircraft panel: registration, hex, type, flight, origin → destination,
+  max & min altitude, max speed, closest approach, first/last seen, visit count, the zones it flew through,
+  a small photo (click to enlarge), flags for watchlist (with a one-click remove), Spotted (plane-alert-db)
+  and a logbook note, and a **track** link that draws its recorded path on the map. Search by registration/
+  hex/type/callsign/airline, sort (last/first seen, altitude, closest, visits), and choose 25–200 rows per
+  page. Auth-only. *Note: minimum altitude and zones are recorded from this version on, so aircraft seen
+  before the update show "—" there until they're seen again.*
+
 ## 1.90.0
 - **Loading ("boarding") screen removed.** It came back too often and felt slow, so the map now shows
   immediately on load. Caches are still filled: the server **warms its stats and weather caches on startup**

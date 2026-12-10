@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import crypto from 'node:crypto';
 import { loadConfig, getConfig, saveConfig, publicConfig, DATA_DIR } from './config.js';
-import { initDb, aircraftHistory, recentAlerts, statsSummary, aircraftDbCount, bulkImportAircraftDb, logStorageInfo, purgeLogs, getAircraftTrack, recordsSummary, getNote, setNote, listNotes, favoriteHexes } from './db.js';
+import { initDb, aircraftHistory, recentAlerts, statsSummary, aircraftDbCount, bulkImportAircraftDb, logStorageInfo, purgeLogs, getAircraftTrack, recordsSummary, getNote, setNote, listNotes, favoriteHexes, historyRows } from './db.js';
 import {
   loadPlaneDbFromDisk, refreshPlaneDb, planeDbMeta, planeDbLookup, planeDbSearch, aircraftDbError, lookupRoute
 } from './enrich.js';
@@ -1069,6 +1069,37 @@ app.post('/api/watchlist/enrich', requireAuth, async (req, res) => {
   }
   if (changed) saveConfig({ watchlist });
   res.json({ watchlist, changed });
+});
+
+// History page: every aircraft we've logged, aggregated, searchable, paginated. Auth
+// only (min-distance to the receiver is derivable). Enriched with watchlist / spotted
+// (plane-alert-db) / note status so the table can show and act on them.
+app.get('/api/history', requireAuth, (req, res) => {
+  const limit = Math.max(1, Math.min(200, parseInt(req.query.limit, 10) || 50));
+  const page = Math.max(1, parseInt(req.query.page, 10) || 1);
+  const sort = ['last', 'first', 'alt', 'dist', 'visits'].includes(req.query.sort) ? req.query.sort : 'last';
+  const { total, rows } = historyRows({ q: req.query.q || '', limit, offset: (page - 1) * limit, sort });
+  const wl = getConfig().watchlist || [];
+  const out = rows.map((r) => {
+    const hex = r.hex;
+    const reg = (r.registration || '').toUpperCase();
+    const cs = (r.callsign || '').toUpperCase();
+    const w = wl.find((e) => (e.icao && e.icao.toLowerCase() === hex)
+      || (e.registration && reg && e.registration.toUpperCase() === reg)
+      || (e.callsign && cs && e.callsign.toUpperCase() === cs));
+    const padb = planeDbLookup(hex);
+    let zones = [];
+    try { zones = r.zones ? JSON.parse(r.zones) : []; } catch { zones = []; }
+    return {
+      hex, registration: r.registration || null, type: r.type || null, callsign: r.callsign || null,
+      airline: r.airline || null, origin: r.origin || null, destination: r.destination || null,
+      firstSeen: r.first_seen, lastSeen: r.last_seen, visits: r.visits,
+      maxAlt: r.max_alt ?? null, minAlt: r.min_alt ?? null, maxSpeed: r.max_speed ?? null, minDistKm: r.min_dist_km ?? null,
+      zones: Array.isArray(zones) ? zones : [], note: getNote(hex) || null,
+      watch: w ? { id: w.id } : null, spotted: !!padb, tags: padb?.tags || null
+    };
+  });
+  res.json({ total, page, limit, rows: out });
 });
 
 app.delete('/api/watchlist/:id', requireAuth, (req, res) => {

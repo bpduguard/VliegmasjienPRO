@@ -1445,3 +1445,25 @@ body.kiosk .ai-fab, body.kiosk .ai-panel { display: none !important; }
 /* push the app down so the fixed banner doesn't cover the top bar */
 body.safe-mode #topbar { margin-top: 44px; }
 
+
+/* ---------------------------------------------------------------- history page */
+.page-wide { max-width: 1500px; }
+.table-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; border-radius: 10px; }
+.mono { font-variant-numeric: tabular-nums; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.9em; }
+#hist-table td, #hist-table th { white-space: nowrap; }
+.hist-photo { width: 66px; }
+.hist-thumb { width: 64px; height: 42px; object-fit: cover; border-radius: 6px; background: #0c1120; display: block; cursor: pointer; }
+.hist-zones { max-width: 200px; white-space: normal !important; font-size: 0.85em; color: var(--muted); }
+.hist-flags { white-space: nowrap; }
+.hist-track, .hist-unwatch { padding: 3px 8px; font-size: 0.82em; border: 1px solid var(--border); border-radius: 7px; background: var(--panel); color: var(--text); cursor: pointer; }
+.hist-track:hover, .hist-unwatch:hover { border-color: var(--accent); }
+.pager { display: flex; gap: 8px; align-items: center; justify-content: center; margin-top: 14px; flex-wrap: wrap; }
+.pager .hp { padding: 5px 11px; border: 1px solid var(--border); border-radius: 8px; background: var(--panel); color: var(--text); cursor: pointer; }
+.pager .hp:disabled { opacity: 0.4; cursor: default; }
+.pager .hp:not(:disabled):hover { border-color: var(--accent); }
+/* image lightbox */
+.img-modal { position: fixed; inset: 0; z-index: 3000; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; background: rgba(4, 8, 18, 0.88); backdrop-filter: blur(4px); padding: 24px; }
+.img-modal.hidden { display: none; }
+.img-modal img { max-width: min(92vw, 1100px); max-height: 80vh; border-radius: 12px; box-shadow: 0 24px 70px rgba(0, 0, 0, .6); }
+.img-modal-cap { color: #cfe0ff; font-weight: 600; }
+.img-modal-close { position: absolute; top: 18px; right: 22px; font-size: 20px; background: rgba(255,255,255,.1); border: 1px solid var(--border); color: #fff; border-radius: 50%; width: 40px; height: 40px; cursor: pointer; }

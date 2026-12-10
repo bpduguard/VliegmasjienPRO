@@ -92,6 +92,7 @@ $$('#tabs button').forEach((btn) =>
     if (btn.dataset.tab === 'stats') loadStats();
     if (btn.dataset.tab === 'watchlist') loadWatchlist();
     if (btn.dataset.tab === 'spotted') loadSpotted();
+    if (btn.dataset.tab === 'history') loadHistory();
     if (btn.dataset.tab === 'zones') loadZones();
     if (btn.dataset.tab === 'alerts') loadAlerts();
     if (btn.dataset.tab === 'weather') loadWeatherTab();
@@ -267,7 +268,8 @@ const I18N = {
   nl: {
     'topbar.kiosk': 'Kioskmodus starten',
     'nav.map': 'Kaart', 'nav.arrivals': 'Aankomsten', 'nav.stats': 'Statistieken', 'nav.watchlist': 'Volglijst',
-    'nav.spotted': 'Gespot', 'nav.zones': 'Zones', 'nav.alerts': 'Waarschuwingen', 'nav.detections': 'Detecties',
+    'nav.spotted': 'Gespot', 'nav.history': 'Historie', 'nav.zones': 'Zones', 'nav.alerts': 'Waarschuwingen', 'nav.detections': 'Detecties',
+    'h2.history': 'Historie <span class="muted">(elk toestel dat je ontvanger heeft gezien)</span>',
     'nav.weather': 'Weer', 'nav.skywatch': 'Sterrenkijken', 'nav.settings': 'Instellingen',
     'tb.all': 'Alle', 'tb.searchPh': 'Maatschappij / callsign…', 'tb.source': '📡 Bron ▾',
     'tb.replay': '⏮ Herhaling', 'tb.autofollow': '🎯 Auto-volgen', 'tb.layers': '⧉ Lagen ▾', 'tb.legend': '❔ Legenda',
@@ -3775,6 +3777,102 @@ $$('#spotted-table th[data-sort]').forEach((th) =>
     renderSpotted();
   })
 );
+
+// ----------------------------------------------------------------- history page
+// Every aircraft the receiver has logged, aggregated per hex, searchable + paginated
+// (server-side). Click a photo to enlarge; "track" draws the recorded path on the map.
+const histState = { q: '', sort: 'last', pageSize: 50, page: 1, total: 0 };
+let histSearchTimer = null;
+async function loadHistory() {
+  const params = new URLSearchParams({ q: histState.q, sort: histState.sort, limit: histState.pageSize, page: histState.page });
+  let data;
+  try { data = await (await fetch(`/api/history?${params}`)).json(); } catch { return; }
+  histState.total = data.total || 0;
+  renderHistory(data.rows || []);
+}
+function renderHistory(rows) {
+  const tb = $('#hist-table tbody');
+  if (!rows.length) {
+    tb.innerHTML = `<tr><td colspan="16" class="muted">${histState.q ? 'No matches.' : 'No aircraft logged yet.'}</td></tr>`;
+    $('#hist-count').textContent = ''; $('#hist-pager').innerHTML = '';
+    return;
+  }
+  tb.innerHTML = rows.map((r) => {
+    const label = r.registration || r.callsign || r.hex.toUpperCase();
+    const route = (r.origin || r.destination) ? `${esc(r.origin || '?')} → ${esc(r.destination || '?')}` : '—';
+    const flags = [
+      r.spotted ? '<span class="badge" title="In the Spotted list (plane-alert-db)">📖</span>' : '',
+      r.note ? `<span class="badge" title="${esc(r.note)}">📝</span>` : '',
+      r.watch ? `<button class="hist-unwatch" data-id="${esc(r.watch.id)}" title="On your watchlist — click to remove">⭐✕</button>` : ''
+    ].filter(Boolean).join(' ') || '—';
+    const zones = (r.zones && r.zones.length) ? esc(r.zones.join(', ')) : '—';
+    return `<tr data-hex="${esc(r.hex)}" data-from="${r.firstSeen}" data-to="${r.lastSeen}">
+      <td class="hist-photo"><img class="hist-thumb" src="/api/photo/${esc(r.hex)}" loading="lazy" alt="" data-fallback="1" data-label="${esc(label)}"></td>
+      <td>${esc(r.registration) || '—'}</td>
+      <td class="mono">${esc(r.hex.toUpperCase())}</td>
+      <td>${esc(r.type) || '—'}</td>
+      <td>${esc(r.callsign) || '—'}</td>
+      <td>${route}</td>
+      <td>${r.maxAlt != null ? fmt.alt(r.maxAlt) : '—'}</td>
+      <td>${r.minAlt != null ? fmt.alt(r.minAlt) : '—'}</td>
+      <td>${r.maxSpeed != null ? fmt.spd(r.maxSpeed) : '—'}</td>
+      <td>${r.minDistKm != null ? fmt.dist(+r.minDistKm.toFixed(1)) : '—'}</td>
+      <td>${fmt.dateTime(r.firstSeen)}</td>
+      <td>${fmt.dateTime(r.lastSeen)}</td>
+      <td>${r.visits}</td>
+      <td class="hist-zones">${zones}</td>
+      <td class="hist-flags">${flags}</td>
+      <td><button class="hist-track" title="Show the recorded track on the map">🛰 track</button></td>
+    </tr>`;
+  }).join('');
+  const from = (histState.page - 1) * histState.pageSize + 1;
+  $('#hist-count').textContent = `${from}–${from + rows.length - 1} of ${histState.total.toLocaleString()}`;
+  const pages = Math.max(1, Math.ceil(histState.total / histState.pageSize)), p = histState.page;
+  $('#hist-pager').innerHTML =
+    `<button class="hp" data-p="1" ${p <= 1 ? 'disabled' : ''}>« First</button>`
+    + `<button class="hp" data-p="${p - 1}" ${p <= 1 ? 'disabled' : ''}>‹ Prev</button>`
+    + `<span class="muted">Page ${p} / ${pages}</span>`
+    + `<button class="hp" data-p="${p + 1}" ${p >= pages ? 'disabled' : ''}>Next ›</button>`
+    + `<button class="hp" data-p="${pages}" ${p >= pages ? 'disabled' : ''}>Last »</button>`;
+}
+// Draw a logged aircraft's recorded track on the map (standalone — unlike the detail
+// panel's version it doesn't need the aircraft to be selected/live).
+async function showHistoryTrack(hex, from, to) {
+  clearHistTrack();
+  try {
+    const r = await fetch(`/api/aircraft/${hex}/track?from=${from}&to=${to}`);
+    if (!r.ok) { toast({ kind: 'test', title: 'Track', message: 'No recorded track for this aircraft.' }); return; }
+    const pts = ((await r.json()).track || []).filter((p) => p.lat != null && p.lon != null);
+    if (pts.length < 2) { toast({ kind: 'test', title: 'Track', message: 'No recorded track — older than the replay retention window (see Settings).' }); return; }
+    histTrackKey = `${hex}:${from}`;
+    drawHistTrack(pts);
+    try { map.fitBounds(L.latLngBounds(pts.map((p) => [p.lat, p.lon])).pad(0.2)); } catch { /* */ }
+  } catch { toast({ kind: 'test', title: 'Track', message: 'Could not load the track.' }); }
+}
+function openImgModal(src, caption) {
+  $('#img-modal-img').src = src; $('#img-modal-cap').textContent = caption || '';
+  $('#img-modal').classList.remove('hidden');
+}
+$('#hist-search')?.addEventListener('input', (e) => { histState.q = e.target.value; histState.page = 1; clearTimeout(histSearchTimer); histSearchTimer = setTimeout(loadHistory, 300); });
+$('#hist-sort')?.addEventListener('change', (e) => { histState.sort = e.target.value; histState.page = 1; loadHistory(); });
+$('#hist-pagesize')?.addEventListener('change', (e) => { histState.pageSize = parseInt(e.target.value, 10) || 50; histState.page = 1; loadHistory(); });
+$('#hist-pager')?.addEventListener('click', (e) => { const b = e.target.closest('.hp'); if (!b || b.disabled) return; histState.page = Math.max(1, parseInt(b.dataset.p, 10) || 1); loadHistory(); });
+$('#hist-table')?.addEventListener('click', async (e) => {
+  const tr = e.target.closest('tr[data-hex]'); if (!tr) return;
+  const hex = tr.dataset.hex;
+  if (e.target.closest('.hist-thumb')) {
+    openImgModal(`/api/photo/${hex}`, e.target.closest('.hist-thumb').dataset.label || hex.toUpperCase());
+  } else if (e.target.closest('.hist-track')) {
+    try { document.querySelector('#tabs button[data-tab="map"]')?.click(); } catch { /* */ }
+    setTimeout(() => showHistoryTrack(hex, +tr.dataset.from, +tr.dataset.to), 160);
+  } else if (e.target.closest('.hist-unwatch')) {
+    await fetch(`/api/watchlist/${e.target.closest('.hist-unwatch').dataset.id}`, { method: 'DELETE' });
+    await refreshWatchState(); loadHistory();
+  }
+});
+$('#img-modal-close')?.addEventListener('click', () => $('#img-modal')?.classList.add('hidden'));
+$('#img-modal')?.addEventListener('click', (e) => { if (e.target.id === 'img-modal') $('#img-modal').classList.add('hidden'); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') $('#img-modal')?.classList.add('hidden'); });
 
 // ----------------------------------------------------------------- settings
 // ----------------------------------------------------------------- settings
