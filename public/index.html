@@ -847,6 +847,23 @@
             <button type="button" id="kiosk-start" class="btn-primary" data-i18n="set.kiosk.start">Start kiosk mode</button>
             <span class="muted" style="font-size:.85em" data-i18n-html="set.kiosk.hint">or open with <code>?kiosk=1</code></span>
           </div>
+          <div class="row wrap" style="margin-top:10px">
+            <label>Seconds per slide
+              <select id="s-kiosk-period">
+                <option value="6">6</option><option value="10">10</option><option value="12">12</option>
+                <option value="20">20</option><option value="30">30</option><option value="60">60</option>
+              </select>
+            </label>
+          </div>
+          <p class="muted" style="margin:10px 0 4px">Slides to show:</p>
+          <div class="row wrap" id="s-kiosk-scenes">
+            <label class="toggle"><input type="checkbox" data-scene="live" /> 🛰 Live map</label>
+            <label class="toggle"><input type="checkbox" data-scene="overhead" /> ✈️ Overhead now</label>
+            <label class="toggle"><input type="checkbox" data-scene="worldtime" /> 🕑 World time</label>
+            <label class="toggle"><input type="checkbox" data-scene="today" /> 📊 Last 24 hours</label>
+            <label class="toggle"><input type="checkbox" data-scene="catches" /> 📸 Recent catches</label>
+            <label class="toggle"><input type="checkbox" data-scene="news" /> 📰 News ticker</label>
+          </div>
         </div>
       </section>
 

@@ -112,6 +112,8 @@ const DEFAULTS = {
   // News ticker display: how many items show at once, and whether items auto-hide
   // after N seconds (0 = off). On/off itself is a per-browser Layers-menu toggle.
   ticker: { maxItems: 5, autoHideSec: 0 },
+  // Kiosk display: seconds per slide + which scenes to rotate through.
+  kiosk: { periodSec: 12, scenes: ['live', 'overhead', 'worldtime', 'today', 'catches', 'news'] },
   // Resource self-monitor: warn via notifications when free disk or memory get
   // tight, so you hear about it before a freeze. Fires only on the healthy→bad edge.
   resourceAlerts: { enabled: true, diskMinMB: 500, memMaxMB: 700, lagMaxMs: 1500 },
@@ -221,6 +223,7 @@ export function publicConfig() {
     // v = app version, used by the client as a logo-URL cache-buster so a deploy
     // forces a refetch (a previously cached 404 for an airline never sticks).
     airlineLogos: { enabled: !!c.airlineLogos?.enabled, v: VERSION },
-    ticker: { maxItems: Math.max(1, Math.min(10, c.ticker?.maxItems || 5)), autoHideSec: Math.max(0, c.ticker?.autoHideSec || 0) }
+    ticker: { maxItems: Math.max(1, Math.min(10, c.ticker?.maxItems || 5)), autoHideSec: Math.max(0, c.ticker?.autoHideSec || 0) },
+    kiosk: { periodSec: Math.max(3, Math.min(120, c.kiosk?.periodSec || 12)), scenes: Array.isArray(c.kiosk?.scenes) ? c.kiosk.scenes : ['live', 'overhead', 'worldtime', 'today', 'catches', 'news'] }
   };
 }

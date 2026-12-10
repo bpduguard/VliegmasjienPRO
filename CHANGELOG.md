@@ -2,6 +2,11 @@
 
 The app version is shown in **Settings** and reported by `GET /api/status`.
 
+## 1.88.0
+- **Kiosk options in Settings.** Settings → Display → Kiosk mode now lets you set the **seconds per slide**
+  (6–60) and tick **which slides** to rotate through (live map, overhead now, world time, last 24 h, recent
+  catches, news ticker). Stored in config and applied live.
+
 ## 1.87.0
 - **Ticker: flights entering the "Landing" arrivals status.** On top of the on-approach detection, the
   news ticker now also announces a flight the moment it reaches the **Landing** status on the Arrivals

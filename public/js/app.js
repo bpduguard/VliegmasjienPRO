@@ -4001,6 +4001,9 @@ async function loadSettings() {
   $('#s-logos-enabled').checked = c.airlineLogos?.enabled || false;
   if ($('#s-ticker-max')) $('#s-ticker-max').value = String(c.ticker?.maxItems || 5);
   if ($('#s-ticker-autohide')) $('#s-ticker-autohide').value = String(c.ticker?.autoHideSec ?? 0);
+  if ($('#s-kiosk-period')) $('#s-kiosk-period').value = String(c.kiosk?.periodSec || 12);
+  const kScenes = Array.isArray(c.kiosk?.scenes) ? c.kiosk.scenes : ['live', 'overhead', 'worldtime', 'today', 'catches', 'news'];
+  $$('#s-kiosk-scenes input[data-scene]').forEach((el) => { el.checked = kScenes.includes(el.dataset.scene); });
   updateAiFab();
   loadHealth();
   $('#s-units').value = c.ui?.units || 'aviation';
@@ -4251,6 +4254,7 @@ $('#s-save').addEventListener('click', async () => {
     ai: { enabled: $('#s-ai-enabled').checked, provider: 'anthropic', model: $('#s-ai-model').value.trim() || 'claude-3-5-haiku-latest' },
     airlineLogos: { enabled: $('#s-logos-enabled').checked },
     ticker: { maxItems: parseInt($('#s-ticker-max')?.value, 10) || 5, autoHideSec: parseInt($('#s-ticker-autohide')?.value, 10) || 0 },
+    kiosk: { periodSec: parseInt($('#s-kiosk-period')?.value, 10) || 12, scenes: $$('#s-kiosk-scenes input[data-scene]:checked').map((el) => el.dataset.scene) },
     ui: { units: $('#s-units').value }
   };
   patch.skywatch = { bortle: parseInt($('#s-bortle').value, 10) || 4 };
@@ -4912,7 +4916,13 @@ async function aiAsk(q) {
 // map instance behind a transparent overlay — no second map, no new network load.
 const kiosk = (function () {
   let active = false, idx = 0, paused = false, timer = null, idleTimer = null, clockTimer = null, worldClockTimer = null;
-  const PERIOD = 12000;
+  // Configurable in Settings → Display → Kiosk: cycle speed and which scenes to show.
+  const periodMs = () => Math.max(3, Math.min(120, state.config?.kiosk?.periodSec || 12)) * 1000;
+  const sceneList = () => {
+    const en = state.config?.kiosk?.scenes;
+    const list = (Array.isArray(en) && en.length) ? scenes.filter((s) => en.includes(s.id)) : scenes;
+    return list.length ? list : scenes; // never end up with nothing
+  };
   const stageEl = () => document.getElementById('kio-stage');
   const liveAircraft = () => [...state.aircraft.values()].filter((a) => !a.onGround && a.lat != null);
   const cs = (a) => esc(a.flight || a.registration || (a.hex || '').toUpperCase());
@@ -5055,8 +5065,9 @@ const kiosk = (function () {
   // false on a live refresh (new SSE data), so a live scene doesn't re-run the
   // entrance animation on every frame — which looked like flickering.
   async function show(i, animate = true) {
-    idx = (i + scenes.length) % scenes.length;
-    const sc = scenes[idx];
+    const list = sceneList();
+    idx = (i + list.length) % list.length;
+    const sc = list[idx];
     let html = '';
     try { html = await sc.render(); } catch { html = ''; }
     if (!active) return;
@@ -5064,9 +5075,9 @@ const kiosk = (function () {
     st.className = 'kio-stage kio-scene-' + sc.id + (animate ? ' kio-anim' : '');
     st.innerHTML = html;
     const dots = document.getElementById('kio-dots');
-    if (dots) dots.innerHTML = scenes.map((s, j) => `<span class="kio-dot${j === idx ? ' on' : ''}"></span>`).join('');
+    if (dots) dots.innerHTML = list.map((s, j) => `<span class="kio-dot${j === idx ? ' on' : ''}"></span>`).join('');
   }
-  function resetTimer() { clearInterval(timer); if (!paused && active) timer = setInterval(() => show(idx + 1), PERIOD); }
+  function resetTimer() { clearInterval(timer); if (!paused && active) timer = setInterval(() => show(idx + 1), periodMs()); }
   function next() { show(idx + 1); resetTimer(); }
   function prev() { show(idx - 1); resetTimer(); }
   function togglePause() { paused = !paused; const b = document.getElementById('kio-pause'); if (b) b.textContent = paused ? '▶' : '⏸'; resetTimer(); }
@@ -5074,7 +5085,7 @@ const kiosk = (function () {
   // throttled, so rapid frames don't cause flicker or churn.
   let lastLiveRefresh = 0;
   function onData() {
-    if (!active || !scenes[idx].live) return;
+    if (!active || !sceneList()[idx]?.live) return;
     const now = Date.now();
     if (now - lastLiveRefresh < 2000) return;
     lastLiveRefresh = now;
