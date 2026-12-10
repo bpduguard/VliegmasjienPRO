@@ -2,6 +2,14 @@
 
 The app version is shown in **Settings** and reported by `GET /api/status`.
 
+## 1.89.0
+- **AI assistant now works with a local LLM via Ollama.** Settings → AI assistant has a **Provider** choice:
+  *Anthropic* (cloud, bring-your-own key, as before) or **Ollama** (a local model — no API key, nothing
+  leaves your network). For Ollama you set the endpoint URL (e.g. `http://localhost:11434`, or a LAN
+  machine) and a pulled model (e.g. `llama3.1`, `qwen2.5`); the server talks to Ollama's `/api/chat` with
+  a longer timeout since local models are slower. The same privacy rules apply — only derived data is sent,
+  never your location or secrets.
+
 ## 1.88.0
 - **Kiosk options in Settings.** Settings → Display → Kiosk mode now lets you set the **seconds per slide**
   (6–60) and tick **which slides** to rotate through (live map, overhead now, world time, last 24 h, recent

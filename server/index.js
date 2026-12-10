@@ -649,7 +649,7 @@ let lastAiCall = 0;
 app.post('/api/ai/ask', requireAuth, async (req, res) => {
   const cfg = getConfig().ai || {};
   if (!cfg.enabled) return res.status(400).json({ error: 'AI assistant is off — enable it in Settings.' });
-  if (!cfg.apiKey) return res.status(400).json({ error: 'No API key configured for the AI assistant.' });
+  if (cfg.provider !== 'ollama' && !cfg.apiKey) return res.status(400).json({ error: 'No API key configured for the AI assistant.' });
   const q = String(req.body?.question || '').trim();
   if (!q) return res.status(400).json({ error: 'Empty question.' });
   if (Date.now() - lastAiCall < 2000) return res.status(429).json({ error: 'Even geduld — net een vraag gesteld.' });

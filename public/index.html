@@ -1151,11 +1151,21 @@
             <strong>never your receiver location, account details or any secret</strong>.</p>
           <div class="row wrap">
             <label class="toggle"><input type="checkbox" id="s-ai-enabled" /> Enable assistant</label>
-            <label>Model <input id="s-ai-model" size="26" placeholder="claude-3-5-haiku-latest" /></label>
-            <label>API key <input id="s-ai-key" type="password" size="26" placeholder="(your Anthropic key)" /></label>
+            <label>Provider
+              <select id="s-ai-provider">
+                <option value="anthropic">Anthropic (cloud, API key)</option>
+                <option value="ollama">Ollama (local LLM, no key)</option>
+              </select>
+            </label>
+            <label>Model <input id="s-ai-model" size="24" placeholder="claude-3-5-haiku-latest" /></label>
           </div>
-          <p class="muted" style="margin-top:10px">After you tick <b>Enable assistant</b>, add your key and press <b>Save settings</b>,
-            a <b>✨</b> button appears at the bottom-left of the map — click it to chat.</p>
+          <div class="row wrap">
+            <label class="ai-anthropic">API key <input id="s-ai-key" type="password" size="26" placeholder="(your Anthropic key)" /></label>
+            <label class="ai-ollama hidden">Ollama URL <input id="s-ai-baseurl" size="26" placeholder="http://localhost:11434" /></label>
+          </div>
+          <p class="muted" style="margin-top:10px"><b>Anthropic:</b> paste your API key (model e.g. <code>claude-3-5-haiku-latest</code>).
+            <b>Ollama:</b> no key — run Ollama on your Pi or a LAN machine, set its URL and a pulled model (e.g. <code>llama3.1</code>, <code>qwen2.5</code>).
+            After <b>Save settings</b>, a <b>✨</b> button appears at the bottom-left of the map.</p>
           <div class="row wrap"><button type="button" id="ai-open" class="btnlink">✨ Open assistant</button></div>
         </div>
       </section>

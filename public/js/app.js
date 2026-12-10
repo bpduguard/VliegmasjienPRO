@@ -3998,6 +3998,9 @@ async function loadSettings() {
   $('#s-ai-model').value = c.ai?.model || '';
   $('#s-ai-key').value = '';
   $('#s-ai-key').placeholder = c.ai?.hasKey ? 'key configured ✓ (enter to replace)' : '(your Anthropic key)';
+  if ($('#s-ai-provider')) $('#s-ai-provider').value = c.ai?.provider || 'anthropic';
+  if ($('#s-ai-baseurl')) $('#s-ai-baseurl').value = c.ai?.baseUrl || '';
+  applyAiProviderUI();
   $('#s-logos-enabled').checked = c.airlineLogos?.enabled || false;
   if ($('#s-ticker-max')) $('#s-ticker-max').value = String(c.ticker?.maxItems || 5);
   if ($('#s-ticker-autohide')) $('#s-ticker-autohide').value = String(c.ticker?.autoHideSec ?? 0);
@@ -4251,7 +4254,7 @@ $('#s-save').addEventListener('click', async () => {
       confirmSeconds: Math.max(0, Math.min(600, parseInt($('#s-det-confirm').value, 10) || 30))
     },
     militaryFeed: { enabled: $('#s-milfeed-enabled').checked },
-    ai: { enabled: $('#s-ai-enabled').checked, provider: 'anthropic', model: $('#s-ai-model').value.trim() || 'claude-3-5-haiku-latest' },
+    ai: { enabled: $('#s-ai-enabled').checked, provider: $('#s-ai-provider')?.value === 'ollama' ? 'ollama' : 'anthropic', model: $('#s-ai-model').value.trim(), baseUrl: $('#s-ai-baseurl')?.value.trim() || 'http://localhost:11434' },
     airlineLogos: { enabled: $('#s-logos-enabled').checked },
     ticker: { maxItems: parseInt($('#s-ticker-max')?.value, 10) || 5, autoHideSec: parseInt($('#s-ticker-autohide')?.value, 10) || 0 },
     kiosk: { periodSec: parseInt($('#s-kiosk-period')?.value, 10) || 12, scenes: $$('#s-kiosk-scenes input[data-scene]:checked').map((el) => el.dataset.scene) },
@@ -4871,6 +4874,14 @@ function updateAiFab() {
   if (fab) fab.classList.toggle('hidden', !on);
   if (!on) document.getElementById('ai-panel')?.classList.add('hidden');
 }
+// Show the API-key field for Anthropic, the URL field for Ollama, in Settings.
+function applyAiProviderUI() {
+  const p = $('#s-ai-provider')?.value || 'anthropic';
+  $$('.ai-anthropic').forEach((el) => el.classList.toggle('hidden', p !== 'anthropic'));
+  $$('.ai-ollama').forEach((el) => el.classList.toggle('hidden', p !== 'ollama'));
+  const m = $('#s-ai-model'); if (m) m.placeholder = p === 'ollama' ? 'llama3.1' : 'claude-3-5-haiku-latest';
+}
+$('#s-ai-provider')?.addEventListener('change', applyAiProviderUI);
 function aiAppend(role, text) {
   const log = document.getElementById('ai-log');
   const div = document.createElement('div');

@@ -104,7 +104,9 @@ const DEFAULTS = {
   skywatch: { bortle: 4 },
   // Optional AI assistant (opt-in, bring-your-own-key). The key is stored here,
   // masked in publicConfig and never sent to the browser. Off by default.
-  ai: { enabled: false, provider: 'anthropic', model: 'claude-3-5-haiku-latest', apiKey: '' },
+  // provider: 'anthropic' (bring-your-own key) or 'ollama' (local LLM, no key).
+  // baseUrl is the Ollama endpoint (e.g. http://localhost:11434 or a LAN host).
+  ai: { enabled: false, provider: 'anthropic', model: 'claude-3-5-haiku-latest', apiKey: '', baseUrl: 'http://localhost:11434' },
   // Airline logos on the map labels + detail panel. Keyed by the callsign's ICAO
   // prefix, from an open logo set (no API key). sourceUrl optionally overrides the
   // base URL (…/<ICAO>.png) if the default set ever moves. Off by default.
@@ -219,7 +221,7 @@ export function publicConfig() {
     basemap: { hasKey: !!c.basemap?.cartoKey },
     webcams: { hasWindyKey: !!c.webcams?.windyKey },
     metrics: { enabled: !!c.metrics?.enabled, hasToken: !!c.metrics?.token },
-    ai: { enabled: !!c.ai?.enabled, provider: c.ai?.provider || 'anthropic', model: c.ai?.model || '', apiKey: c.ai?.apiKey ? '••••' : '', hasKey: !!c.ai?.apiKey },
+    ai: { enabled: !!c.ai?.enabled, provider: c.ai?.provider || 'anthropic', model: c.ai?.model || '', baseUrl: c.ai?.baseUrl || 'http://localhost:11434', apiKey: c.ai?.apiKey ? '••••' : '', hasKey: !!c.ai?.apiKey },
     // v = app version, used by the client as a logo-URL cache-buster so a deploy
     // forces a refetch (a previously cached 404 for an airline never sticks).
     airlineLogos: { enabled: !!c.airlineLogos?.enabled, v: VERSION },

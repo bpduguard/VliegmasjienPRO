@@ -53,16 +53,49 @@ const SYSTEM = [
 export async function askAssistant(question, context, lang = 'en') {
   const cfg = getConfig().ai || {};
   if (!cfg.enabled) { const e = new Error('assistant disabled'); e.code = 'disabled'; throw e; }
-  if (!cfg.apiKey) { const e = new Error('no API key configured'); e.code = 'no_key'; throw e; }
   const q = String(question || '').slice(0, MAX_Q).trim();
   if (!q) { const e = new Error('empty question'); e.code = 'empty'; throw e; }
 
-  // Anthropic Messages API (the only provider wired in v1).
+  const system = `${SYSTEM} Reply in ${lang === 'nl' ? 'Dutch' : 'English'}.`;
+  const userContent = `Context (JSON):\n${JSON.stringify(context)}\n\nQUESTION: ${q}`;
+  const provider = cfg.provider === 'ollama' ? 'ollama' : 'anthropic';
+
+  // ── Local LLM via Ollama (no API key; runs on the Pi or a LAN machine) ──
+  if (provider === 'ollama') {
+    const base = (cfg.baseUrl || 'http://localhost:11434').replace(/\/$/, '');
+    let resp;
+    try {
+      resp = await extFetch(`${base}/api/chat`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          model: cfg.model || 'llama3.1',
+          stream: false,
+          messages: [{ role: 'system', content: system }, { role: 'user', content: userContent }],
+          options: { num_predict: MAX_TOKENS }
+        }),
+        signal: AbortSignal.timeout(120000) // local models can be slow
+      });
+    } catch (err) {
+      const e = new Error(`cannot reach Ollama at ${base} (${err.name === 'TimeoutError' ? 'timed out' : (err.code || err.message)})`);
+      e.code = 'api'; throw e;
+    }
+    if (!resp.ok) {
+      let detail = `Ollama HTTP ${resp.status}`;
+      try { const j = await resp.json(); detail = j?.error || detail; } catch { /* keep status */ }
+      const e = new Error(detail); e.code = 'api'; e.status = resp.status; throw e;
+    }
+    const j = await resp.json();
+    return (j?.message?.content || '').trim() || '(geen antwoord)';
+  }
+
+  // ── Anthropic Messages API (bring-your-own key) ──
+  if (!cfg.apiKey) { const e = new Error('no API key configured'); e.code = 'no_key'; throw e; }
   const body = {
     model: cfg.model || 'claude-3-5-haiku-latest',
     max_tokens: MAX_TOKENS,
-    system: `${SYSTEM} Reply in ${lang === 'nl' ? 'Dutch' : 'English'}.`,
-    messages: [{ role: 'user', content: `Context (JSON):\n${JSON.stringify(context)}\n\nQUESTION: ${q}` }]
+    system,
+    messages: [{ role: 'user', content: userContent }]
   };
   const resp = await extFetch(`${ANTHROPIC_BASE}/v1/messages`, {
     method: 'POST',
