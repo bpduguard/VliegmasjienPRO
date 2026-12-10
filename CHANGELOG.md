@@ -2,6 +2,12 @@
 
 The app version is shown in **Settings** and reported by `GET /api/status`.
 
+## 1.90.0
+- **Loading ("boarding") screen removed.** It came back too often and felt slow, so the map now shows
+  immediately on load. Caches are still filled: the server **warms its stats and weather caches on startup**
+  (so the first Statistics/Weather open is instant regardless of the client), and the client gives those a
+  single silent, non-blocking nudge — no overlay, no waiting.
+
 ## 1.89.0
 - **AI assistant now works with a local LLM via Ollama.** Settings → AI assistant has a **Provider** choice:
   *Anthropic* (cloud, bring-your-own key, as before) or **Ollama** (a local model — no API key, nothing
