@@ -8,7 +8,7 @@ import { initDb, aircraftHistory, recentAlerts, statsSummary, aircraftDbCount, b
 import {
   loadPlaneDbFromDisk, refreshPlaneDb, planeDbMeta, planeDbLookup, planeDbSearch, aircraftDbError, lookupRoute
 } from './enrich.js';
-import { lookupPhoto, extFetch, photoServiceError, parseCsvLine } from './enrich.js';
+import { lookupPhoto, extFetch, photoServiceError, parseCsvLine, aircraftDbLocal, lookupAircraft } from './enrich.js';
 import {
   startTracker, snapshot, aircraftDetail, trackerStatus, setTrackerBroadcast, arrivalsSnapshot, arrivalsBoard, rebuildAirportIndex, reloadFromDisk
 } from './tracker.js';
@@ -985,7 +985,46 @@ app.delete('/api/zones/:id', requireAuth, (req, res) => {
 });
 
 // ------------------------------------------------------------------ watchlist
-app.get('/api/watchlist', requireAuth, (req, res) => res.json({ watchlist: getConfig().watchlist }));
+// Fill in missing aircraft details on a watchlist entry from what we already know
+// locally (plane-alert-db + the aircraft DB). Returns true if anything changed, so a
+// bare hex entry becomes "G-ABCD · Boeing 737 · KLM" and notifications read clearly.
+function enrichWatchEntry(w) {
+  if (!w.icao) return false;
+  if (w.registration && w.type && w.operator) return false;
+  const padb = planeDbLookup(w.icao);
+  const local = aircraftDbLocal(w.icao);
+  let changed = false;
+  const set = (k, v) => { if (!w[k] && v) { w[k] = v; changed = true; } };
+  set('registration', padb?.registration || local?.registration);
+  set('type', padb?.type || local?.typeLong || local?.type);
+  set('icaoType', padb?.icaoType || local?.type);
+  set('operator', padb?.operator || local?.operator);
+  set('category', padb?.category);
+  if ((!w.tags || !w.tags.length) && padb?.tags?.length) { w.tags = padb.tags; changed = true; }
+  if (!w.link && padb?.link) { w.link = padb.link; changed = true; }
+  return changed;
+}
+// Deeper (async) enrichment via adsbdb for entries the local data couldn't complete.
+async function enrichWatchEntryAsync(w) {
+  if (!w.icao || (w.registration && w.type)) return false;
+  const a = await lookupAircraft(w.icao).catch(() => null);
+  if (!a) return false;
+  let changed = false;
+  const set = (k, v) => { if (!w[k] && v) { w[k] = v; changed = true; } };
+  set('registration', a.registration);
+  set('type', a.typeLong || a.type);
+  set('icaoType', a.type);
+  set('operator', a.operator);
+  return changed;
+}
+
+app.get('/api/watchlist', requireAuth, (req, res) => {
+  const watchlist = getConfig().watchlist;
+  let changed = false;
+  for (const w of watchlist) if (enrichWatchEntry(w)) changed = true; // backfill from local data
+  if (changed) saveConfig({ watchlist });
+  res.json({ watchlist });
+});
 
 app.post('/api/watchlist', requireAuth, (req, res) => {
   const e = req.body || {};
@@ -1005,11 +1044,31 @@ app.post('/api/watchlist', requireAuth, (req, res) => {
     link: e.link || '',
     notify: e.notify !== false
   };
+  enrichWatchEntry(entry); // fill in what we know locally right away
   // de-dupe by icao
   const watchlist = getConfig().watchlist.filter((w) => !entry.icao || w.icao !== entry.icao);
   watchlist.push(entry);
   saveConfig({ watchlist });
   res.json({ watchlist });
+  // Backfill the rest (registration/type/operator) from adsbdb in the background.
+  enrichWatchEntryAsync(entry).then((changed) => {
+    if (!changed) return;
+    const wl = getConfig().watchlist;
+    const cur = wl.find((w) => w.id === entry.id);
+    if (cur) { Object.assign(cur, entry); saveConfig({ watchlist: wl }); }
+  }).catch(() => {});
+});
+
+// Backfill every incomplete entry via adsbdb (the "fill in details" button).
+app.post('/api/watchlist/enrich', requireAuth, async (req, res) => {
+  const watchlist = getConfig().watchlist;
+  let changed = false;
+  for (const w of watchlist) {
+    if (enrichWatchEntry(w)) changed = true;
+    if (await enrichWatchEntryAsync(w)) changed = true;
+  }
+  if (changed) saveConfig({ watchlist });
+  res.json({ watchlist, changed });
 });
 
 app.delete('/api/watchlist/:id', requireAuth, (req, res) => {

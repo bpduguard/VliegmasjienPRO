@@ -494,7 +494,7 @@ function checkAlerts(ac, cfg) {
     notify({
       key: `watch:${ac.hex}`,
       kind: 'watchlist',
-      title: `⭐ Watchlist: ${wl.operator || wl.registration || label} spotted`,
+      title: `⭐ Watchlist: ${[ac.registration || wl.registration, wl.operator].filter(Boolean).join(' · ') || label} spotted`,
       message: alertBody(ac),
       aircraft: ac,
       url: wl.link || undefined

@@ -359,6 +359,7 @@
       </section>
       <section class="d-section">
         <button id="d-watch-add">⭐ Add to watchlist</button>
+        <button id="d-watch-remove" class="hidden">❌ Remove from watchlist</button>
       </section>
     </aside>
 
@@ -463,6 +464,7 @@
         <input id="padb-search" placeholder="Search plane-alert-db (operator, reg, type…)" size="40" />
         <button id="padb-search-btn">Search database</button>
         <button id="wl-import-btn">Import CSV…</button>
+        <button id="wl-enrich-btn" title="Fill in registration, type and operator for entries that only have a hex">✨ Fill in details</button>
         <input type="file" id="wl-import-file" accept=".csv,text/csv" hidden />
       </div>
       <div id="padb-results"></div>

@@ -2483,6 +2483,7 @@ function autoSelect(hex, ac) {
   $('#d-follow').classList.add('active');
   if (ac.lat != null) { const z = Math.max(map.getZoom(), 9); map.setView(centerShowing([ac.lat, ac.lon], z), z); }
   try { updateDetailLive(ac); } catch (e) { console.warn('detail render error', e); }
+  refreshWatchButtons();
   loadDetailExtras(hex);
   loadNote(hex);
 }
@@ -2812,6 +2813,7 @@ async function selectAircraft(hex, pan = false) {
   // Guard the live panel so a render glitch can never block the route / photo /
   // "seen before" fetches that follow.
   try { updateDetailLive(ac); } catch (e) { console.warn('detail render error', e); }
+  refreshWatchButtons();
   loadDetailExtras(hex);
   loadNote(hex);
 }
@@ -3060,11 +3062,21 @@ $('#d-watch-add').addEventListener('click', async () => {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify({
-      icao: ac.hex, registration: ac.registration || '', operator: ac.operator || ac.airline || '',
-      type: ac.typeName || ac.type || '', notify: true
+      icao: ac.hex, registration: ac.registration || '', callsign: ac.flight || '',
+      operator: ac.operator || ac.airline || '', type: ac.typeName || ac.type || '',
+      icaoType: ac.type || '', category: ac.category || '', notify: true
     })
   });
-  toast({ kind: 'watchlist', title: 'Added to watchlist', message: ac.flight || ac.hex.toUpperCase() });
+  toast({ kind: 'watchlist', title: 'Added to watchlist', message: ac.registration || ac.flight || ac.hex.toUpperCase() });
+  await refreshWatchState();
+});
+$('#d-watch-remove').addEventListener('click', async () => {
+  const ac = state.aircraft.get(state.selected);
+  const entry = watchEntryFor(ac);
+  if (!entry) return;
+  await fetch(`/api/watchlist/${entry.id}`, { method: 'DELETE' });
+  toast({ kind: 'watchlist', title: 'Removed from watchlist', message: ac.registration || ac.flight || ac.hex.toUpperCase() });
+  await refreshWatchState();
 });
 
 // ----------------------------------------------------------------- SSE live feed
@@ -3351,8 +3363,32 @@ function hbar(sel, rows, opts = {}) {
 $('#stats-days').addEventListener('change', loadStats);
 
 // ----------------------------------------------------------------- watchlist
+// The matching watchlist entry for an aircraft (by hex / registration / callsign), or null.
+function watchEntryFor(ac) {
+  if (!ac) return null;
+  const hex = (ac.hex || '').toLowerCase();
+  const reg = (ac.registration || '').toUpperCase();
+  const cs = (ac.flight || '').toUpperCase();
+  return (state.watchlist || []).find((w) =>
+    (w.icao && w.icao.toLowerCase() === hex)
+    || (w.registration && reg && w.registration.toUpperCase() === reg)
+    || (w.callsign && cs && w.callsign.toUpperCase() === cs)) || null;
+}
+// Show "Add" or "Remove from watchlist" in the detail panel for the selected aircraft.
+function refreshWatchButtons() {
+  const ac = state.aircraft.get(state.selected);
+  const onList = !!watchEntryFor(ac);
+  $('#d-watch-add')?.classList.toggle('hidden', onList);
+  $('#d-watch-remove')?.classList.toggle('hidden', !onList);
+}
+async function refreshWatchState() {
+  try { state.watchlist = (await (await fetch('/api/watchlist')).json()).watchlist || []; } catch { state.watchlist = []; }
+  refreshWatchButtons();
+}
 async function loadWatchlist() {
   const { watchlist } = await (await fetch('/api/watchlist')).json();
+  state.watchlist = watchlist || [];
+  refreshWatchButtons();
   $('#wl-table tbody').innerHTML = watchlist
     .map(
       (w) => `<tr>
@@ -3412,6 +3448,16 @@ async function doPadbSearch() {
     })
   );
 }
+$('#wl-enrich-btn')?.addEventListener('click', async () => {
+  const btn = $('#wl-enrich-btn'); const old = btn.textContent;
+  btn.disabled = true; btn.textContent = '✨ Filling in…';
+  try {
+    const r = await (await fetch('/api/watchlist/enrich', { method: 'POST' })).json();
+    toast({ kind: 'watchlist', title: 'Watchlist', message: r.changed ? 'Details filled in where possible.' : 'Nothing to fill in.' });
+    loadWatchlist();
+  } catch { toast({ kind: 'test', title: 'Watchlist', message: 'Could not fill in details.' }); }
+  finally { btn.disabled = false; btn.textContent = old; }
+});
 $('#wl-import-btn').addEventListener('click', () => $('#wl-import-file').click());
 $('#wl-import-file').addEventListener('change', async (e) => {
   const file = e.target.files[0];
@@ -5111,6 +5157,7 @@ document.getElementById('safe-exit')?.addEventListener('click', () => setSafeMod
   // Safe mode: do not start the live map, SSE or any periodic data fetches.
   if (state.config?.safeMode) return;
   if (isAuthed()) loadZones();
+  if (isAuthed()) refreshWatchState(); // so the detail panel knows add vs remove
   restoreLayerPrefs();
   connectStream();
   onStreamVisibility(); // opened in a background tab: start the pause timer

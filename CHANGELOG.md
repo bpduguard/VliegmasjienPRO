@@ -2,6 +2,16 @@
 
 The app version is shown in **Settings** and reported by `GET /api/status`.
 
+## 1.86.0
+- **Watchlist: clearer entries + remove from the detail panel.**
+  - Adding an aircraft now stores its **registration, type and operator** (not just the hex), filled in
+    server-side from the local databases (and backfilled from adsbdb in the background), so a watchlist
+    notification reads e.g. "⭐ Watchlist: PH-BVA · KLM spotted" instead of a bare hex.
+  - The aircraft detail panel now shows **Remove from watchlist** when the aircraft is already on it (next
+    to Add) — you no longer have to go to the Watchlist tab to take it off.
+  - New **✨ Fill in details** button on the Watchlist tab backfills registration/type/operator for older
+    entries that only have a hex, and the list auto-enriches from local data whenever it's opened.
+
 ## 1.85.1
 - **Kiosk news scene: centred and sized to its content.** The slide was left-aligned and used a fixed
   wide box; it is now centred (its scene was missing from the kiosk centring rule) and the card grows or
