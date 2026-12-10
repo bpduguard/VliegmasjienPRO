@@ -520,6 +520,28 @@ function checkAlerts(ac, cfg) {
       aircraft: ac
     });
   }
+
+  tickerArrivalLanding(ac);
+}
+
+// News-ticker only (no push): announce once when a flight with a known destination
+// reaches the "Landing" arrivals status (same rule the Arrivals board uses). Resets
+// once it's well clear again, so a later arrival re-announces.
+function tickerArrivalLanding(ac) {
+  if (ac.onGround || ac.lat == null || !ac.flight) { ac.arrLanding = false; return; }
+  const dest = cachedRoute(ac.flight)?.route?.destination;
+  if (!dest || dest.lat == null) return;
+  const toGoKm = haversineKm(ac.lat, ac.lon, dest.lat, dest.lon);
+  const etaSec = etaSeconds(ac.lat, ac.lon, ac.gs, dest.lat, dest.lon);
+  if (etaSec == null) return;
+  const landing = arrivalStatus(toGoKm, Math.round(etaSec), ac.baro_rate ?? null) === 'Landing';
+  if (landing && !ac.arrLanding) {
+    ac.arrLanding = true;
+    const to = dest.iata || dest.icao || dest.name || 'destination';
+    ticker({ kind: 'landing', title: `🛬 ${ac.flight} landing at ${to}`, hex: ac.hex, callsign: ac.flight, lat: ac.lat, lon: ac.lon });
+  } else if (!landing && toGoKm > 40) {
+    ac.arrLanding = false;
+  }
 }
 
 const COMPASS16 = ['N', 'NNE', 'NE', 'ENE', 'E', 'ESE', 'SE', 'SSE', 'S', 'SSW', 'SW', 'WSW', 'W', 'WNW', 'NW', 'NNW'];

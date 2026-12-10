@@ -265,6 +265,7 @@ applySeasonalDecor();
 // without a translation stays English, so a missing key can never break the UI.
 const I18N = {
   nl: {
+    'topbar.kiosk': 'Kioskmodus starten',
     'nav.map': 'Kaart', 'nav.arrivals': 'Aankomsten', 'nav.stats': 'Statistieken', 'nav.watchlist': 'Volglijst',
     'nav.spotted': 'Gespot', 'nav.zones': 'Zones', 'nav.alerts': 'Waarschuwingen', 'nav.detections': 'Detecties',
     'nav.weather': 'Weer', 'nav.skywatch': 'Sterrenkijken', 'nav.settings': 'Instellingen',
@@ -5121,6 +5122,7 @@ const kiosk = (function () {
   document.getElementById('kio-pause')?.addEventListener('click', togglePause);
   document.getElementById('kio-exit')?.addEventListener('click', exit);
   document.getElementById('kiosk-start')?.addEventListener('click', enter);
+  document.getElementById('kiosk-btn')?.addEventListener('click', enter); // top-bar launcher (auth-only)
 
   return { enter, exit, onData, active: () => active };
 })();

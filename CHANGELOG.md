@@ -2,6 +2,14 @@
 
 The app version is shown in **Settings** and reported by `GET /api/status`.
 
+## 1.87.0
+- **Ticker: flights entering the "Landing" arrivals status.** On top of the on-approach detection, the
+  news ticker now also announces a flight the moment it reaches the **Landing** status on the Arrivals
+  board (a known destination, within ~10 km / ~3 min) — e.g. "🛬 KLM1234 landing at AMS".
+- **Kiosk launch button in the top bar.** Now that the phone-friendly view switches on automatically, the
+  old 📱 manual toggle is gone; in its place is a 📺 **Start kiosk mode** button (shown only when you're
+  logged in), so you can go full-screen straight from the map.
+
 ## 1.86.0
 - **Watchlist: clearer entries + remove from the detail panel.**
   - Adding an aircraft now stores its **registration, type and operator** (not just the hex), filled in
