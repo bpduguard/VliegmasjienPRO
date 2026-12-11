@@ -1482,6 +1482,23 @@ body.safe-mode #topbar { margin-top: 44px; }
   box-shadow: 0 8px 30px rgba(0,0,0,.5); font-size: 0.82rem; color: var(--text);
 }
 .fl-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 9px 10px; border-bottom: 1px solid var(--border); font-weight: 700; }
+.fl-back { display: block; width: calc(100% - 12px); margin: 6px 6px 0; padding: 6px 8px; border-radius: 8px; font-weight: 600; text-align: left; }
+#hist-table th[data-sort] { cursor: pointer; user-select: none; white-space: nowrap; }
+#hist-table th[data-sort]:hover { color: var(--text); }
+#hist-table th.sorted { color: var(--accent); }
+#hist-table th[data-sort]::after { content: attr(data-arrow); }
+#hist-table tr.hist-last td { background: rgba(56,189,248,.12); }
+#hist-table tr.hist-last td:first-child { box-shadow: inset 3px 0 0 var(--accent); }
+#hist-table .hist-photo { cursor: zoom-in; }
+#hist-dir { min-width: 34px; padding: 5px 9px; }
+.img-modal-nav { position: absolute; top: 50%; transform: translateY(-50%); width: 52px; height: 52px; border-radius: 50%; font-size: 30px; line-height: 1; background: rgba(255,255,255,.1); border: 1px solid var(--border); color: #fff; cursor: pointer; z-index: 1; }
+.img-modal-nav.prev { left: 18px; }
+.img-modal-nav.next { right: 18px; }
+.img-modal-nav:disabled { opacity: .25; cursor: default; }
+.img-modal-nav.hidden, .img-modal-none.hidden, .img-modal img.hidden { display: none; }
+.img-modal-none { display: flex; flex-direction: column; align-items: center; gap: 10px; font-size: 64px; color: #5b6b86; padding: 60px 90px; border: 1px dashed var(--border); border-radius: 12px; }
+.img-modal-none span { font-size: 0.95rem; color: #cfe0ff; }
+@media (max-width: 760px) { .img-modal-nav { width: 42px; height: 42px; font-size: 24px; } .img-modal-nav.prev { left: 6px; } .img-modal-nav.next { right: 6px; } }
 .fl-close { background: none; border: none; color: var(--muted); cursor: pointer; font-size: 14px; }
 .fl-close:hover { color: var(--text); }
 .fl-body { padding: 6px; display: flex; flex-direction: column; gap: 3px; }

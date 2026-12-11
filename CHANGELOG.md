@@ -2,6 +2,17 @@
 
 The app version is shown in **Settings** and reported by `GET /api/status`.
 
+## 1.94.0
+- **History: sort on every column.** Click any column header (registration, hex, type, flight, route,
+  altitudes, speed, closest approach, first/last seen, visits, zones, flags) to sort; click again to reverse.
+  The Sort menu and the new ↑/↓ button stay in sync, empty values always go last, and your choice is remembered.
+- **History: back from a track.** After clicking **track**, the flight legend on the map has a
+  **← Back to History** button that returns you to the same page, search, sort and scroll position, with
+  the aircraft you just viewed highlighted — so you can quickly look at the next one.
+- **History: browse photos.** In the enlarged photo, use **‹ ›** or the **← →** arrow keys to step to the
+  previous/next aircraft in the list (it turns the page automatically at either end). Aircraft without a
+  photo show a "No photo available" card instead of a broken image.
+
 ## 1.93.0
 - **Smoother aircraft on the map.** Planes no longer freeze during short reception gaps and then "sprint"
   to catch up. Between position reports the map now predicts the path (dead reckoning on ground speed and

@@ -105,7 +105,11 @@ $$('#tabs button').forEach((btn) =>
     if (btn.dataset.tab === 'stats') loadStats();
     if (btn.dataset.tab === 'watchlist') loadWatchlist();
     if (btn.dataset.tab === 'spotted') loadSpotted();
-    if (btn.dataset.tab === 'history') loadHistory();
+    if (btn.dataset.tab === 'history') {
+      loadHistory().then(() => { // coming back from a track: restore where the list was
+        if (histState.scroll) { $('#tab-history').scrollTop = histState.scroll; histState.scroll = 0; }
+      });
+    }
     if (btn.dataset.tab === 'zones') loadZones();
     if (btn.dataset.tab === 'alerts') loadAlerts();
     if (btn.dataset.tab === 'weather') loadWeatherTab();
@@ -3924,16 +3928,51 @@ $$('#spotted-table th[data-sort]').forEach((th) =>
 // ----------------------------------------------------------------- history page
 // Every aircraft the receiver has logged, aggregated per hex, searchable + paginated
 // (server-side). Click a photo to enlarge; "track" draws the recorded path on the map.
-const histState = { q: '', sort: 'last', pageSize: 50, page: 1, total: 0 };
+// Default direction per sortable column (text A→Z, "max"/dates newest first, closest first).
+const HIST_DEFAULT_DIR = {
+  reg: 'asc', hex: 'asc', type: 'asc', callsign: 'asc', route: 'asc', zones: 'asc',
+  maxAlt: 'desc', minAlt: 'asc', maxSpeed: 'desc', dist: 'asc', first: 'desc', last: 'desc', visits: 'desc', flags: 'desc'
+};
+const histState = { q: '', sort: 'last', dir: 'desc', pageSize: 50, page: 1, total: 0, rows: [], lastHex: null, scroll: 0 };
+try {
+  const saved = JSON.parse(localStorage.getItem('vmp-hist-sort') || 'null');
+  if (saved && HIST_DEFAULT_DIR[saved.sort]) { histState.sort = saved.sort; histState.dir = saved.dir === 'asc' ? 'asc' : 'desc'; }
+} catch { /* storage unavailable */ }
 let histSearchTimer = null;
+let histLoadSeq = 0;
 async function loadHistory() {
-  const params = new URLSearchParams({ q: histState.q, sort: histState.sort, limit: histState.pageSize, page: histState.page });
+  const params = new URLSearchParams({ q: histState.q, sort: histState.sort, dir: histState.dir, limit: histState.pageSize, page: histState.page });
+  const seq = ++histLoadSeq;
   let data;
-  try { data = await (await fetch(`/api/history?${params}`)).json(); } catch { return; }
+  try { data = await (await fetch(`/api/history?${params}`)).json(); } catch { return false; }
+  if (seq !== histLoadSeq) return false; // a newer request (typing, sort click) superseded this one
   histState.total = data.total || 0;
-  renderHistory(data.rows || []);
+  histState.rows = data.rows || [];
+  renderHistory(histState.rows);
+  return true;
+}
+function setHistSort(key, dir) {
+  histState.sort = key;
+  histState.dir = dir || HIST_DEFAULT_DIR[key] || 'desc';
+  histState.page = 1;
+  try { localStorage.setItem('vmp-hist-sort', JSON.stringify({ sort: histState.sort, dir: histState.dir })); } catch { /* */ }
+  loadHistory();
+}
+function syncHistSortUI() {
+  const sel = $('#hist-sort'); if (sel) sel.value = histState.sort;
+  const db = $('#hist-dir');
+  if (db) {
+    db.textContent = histState.dir === 'asc' ? '↑' : '↓';
+    db.title = histState.dir === 'asc' ? 'Ascending — click for descending' : 'Descending — click for ascending';
+  }
+  $$('#hist-table th[data-sort]').forEach((th) => {
+    const on = th.dataset.sort === histState.sort;
+    th.classList.toggle('sorted', on);
+    th.dataset.arrow = on ? (histState.dir === 'asc' ? ' ▲' : ' ▼') : '';
+  });
 }
 function renderHistory(rows) {
+  syncHistSortUI();
   const tb = $('#hist-table tbody');
   if (!rows.length) {
     tb.innerHTML = `<tr><td colspan="16" class="muted">${histState.q ? 'No matches.' : 'No aircraft logged yet.'}</td></tr>`;
@@ -3950,7 +3989,7 @@ function renderHistory(rows) {
       r.watch ? `<button class="hist-unwatch" data-id="${esc(r.watch.id)}" title="On your watchlist — click to remove">⭐✕</button>` : ''
     ].filter(Boolean).join(' ') || '—';
     const zones = (r.zones && r.zones.length) ? esc(r.zones.join(', ')) : '—';
-    return `<tr data-hex="${esc(r.hex)}" data-from="${r.firstSeen}" data-to="${r.lastSeen}">
+    return `<tr data-hex="${esc(r.hex)}" data-from="${r.firstSeen}" data-to="${r.lastSeen}"${r.hex === histState.lastHex ? ' class="hist-last"' : ''}>
       <td class="hist-photo"><img class="hist-thumb" src="/api/photo/${esc(r.hex)}" loading="lazy" alt="" data-fallback="1" data-label="${esc(label)}"></td>
       <td>${esc(r.registration) || '—'}</td>
       <td class="mono">${esc(r.hex.toUpperCase())}</td>
@@ -3991,6 +4030,7 @@ function clearFlightTracks() {
   for (const l of flightLayers) { try { map.removeLayer(l); } catch { /* */ } }
   flightLayers = [];
   document.getElementById('flight-legend')?.remove();
+  histState.fromHistory = false;
 }
 async function showHistoryTrack(hex, from, to, label) {
   clearHistTrack(); // also clears any flight tracks (hooked into clearHistTrack)
@@ -4034,6 +4074,12 @@ async function showHistoryTrack(hex, from, to, label) {
   state.follow = false; $('#d-follow')?.classList.remove('active');
   if (bounds.length) { try { map.fitBounds(L.latLngBounds(bounds).pad(0.15), { maxZoom: 11 }); } catch { /* */ } }
 }
+// Return from a History "track" to the History page, where you left it (same page,
+// search, sort and scroll position), with the aircraft you just viewed highlighted.
+function backToHistory() {
+  clearHistTrack();
+  document.querySelector('#tabs button[data-tab="history"]')?.click();
+}
 function buildFlightLegend(title, flights) {
   document.getElementById('flight-legend')?.remove();
   const el = document.createElement('div');
@@ -4059,31 +4105,111 @@ function buildFlightLegend(title, flights) {
     el.querySelectorAll('.fl-row').forEach((r) => r.classList.toggle('active', isolated != null && +r.dataset.i === isolated));
   }));
 }
-function openImgModal(src, caption) {
-  $('#img-modal-img').src = src; $('#img-modal-cap').textContent = caption || '';
+// Photo lightbox. Opened from History it can browse: ‹ › (or ←/→) step to the
+// previous/next aircraft in the list, turning the page at either end.
+const imgNav = { active: false, idx: 0, busy: false };
+function openImgModal(src, caption, nav = false) {
+  imgNav.active = !!nav;
+  const img = $('#img-modal-img');
+  $('#img-modal-none')?.classList.add('hidden');
+  img.classList.remove('hidden');
+  img.src = src; $('#img-modal-cap').textContent = caption || '';
+  $('#img-modal-prev')?.classList.toggle('hidden', !nav);
+  $('#img-modal-next')?.classList.toggle('hidden', !nav);
   $('#img-modal').classList.remove('hidden');
+  if (nav) updateImgNavButtons();
 }
+function closeImgModal() { $('#img-modal')?.classList.add('hidden'); imgNav.active = false; }
+function histLabel(r) { return r.registration || r.callsign || r.hex.toUpperCase(); }
+function histCaption(r, i) {
+  const n = (histState.page - 1) * histState.pageSize + i + 1;
+  const bits = [histLabel(r), r.type, r.callsign && r.callsign !== histLabel(r) ? r.callsign : null].filter(Boolean);
+  return `${bits.join(' · ')}  —  ${n.toLocaleString()} / ${histState.total.toLocaleString()}`;
+}
+function showHistPhoto(i) {
+  const r = histState.rows[i]; if (!r) return;
+  imgNav.idx = i;
+  histState.lastHex = r.hex;
+  $$('#hist-table tr.hist-last').forEach((t) => t.classList.remove('hist-last'));
+  const tr = $(`#hist-table tr[data-hex="${r.hex}"]`);
+  if (tr) { tr.classList.add('hist-last'); tr.scrollIntoView({ block: 'nearest' }); }
+  openImgModal(`/api/photo/${r.hex}`, histCaption(r, i), true);
+}
+function updateImgNavButtons() {
+  const abs = (histState.page - 1) * histState.pageSize + imgNav.idx;
+  const p = $('#img-modal-prev'), n = $('#img-modal-next');
+  if (p) p.disabled = abs <= 0;
+  if (n) n.disabled = abs >= histState.total - 1;
+}
+async function stepHistPhoto(delta) {
+  if (!imgNav.active || imgNav.busy) return;
+  let i = imgNav.idx + delta;
+  if (i >= 0 && i < histState.rows.length) { showHistPhoto(i); return; }
+  const pages = Math.max(1, Math.ceil(histState.total / histState.pageSize));
+  const target = histState.page + (delta > 0 ? 1 : -1);
+  if (target < 1 || target > pages) return;
+  imgNav.busy = true;
+  histState.page = target;
+  const ok = await loadHistory();
+  imgNav.busy = false;
+  if (!ok || !histState.rows.length) return;
+  showHistPhoto(delta > 0 ? 0 : histState.rows.length - 1);
+}
+$('#img-modal-img')?.addEventListener('error', () => {
+  if ($('#img-modal').classList.contains('hidden')) return;
+  $('#img-modal-img').classList.add('hidden');
+  $('#img-modal-none')?.classList.remove('hidden');
+});
+$('#img-modal-prev')?.addEventListener('click', (e) => { e.stopPropagation(); stepHistPhoto(-1); });
+$('#img-modal-next')?.addEventListener('click', (e) => { e.stopPropagation(); stepHistPhoto(1); });
+
 $('#hist-search')?.addEventListener('input', (e) => { histState.q = e.target.value; histState.page = 1; clearTimeout(histSearchTimer); histSearchTimer = setTimeout(loadHistory, 300); });
-$('#hist-sort')?.addEventListener('change', (e) => { histState.sort = e.target.value; histState.page = 1; loadHistory(); });
+$('#hist-sort')?.addEventListener('change', (e) => setHistSort(e.target.value));
+$('#hist-dir')?.addEventListener('click', () => setHistSort(histState.sort, histState.dir === 'asc' ? 'desc' : 'asc'));
+$$('#hist-table th[data-sort]').forEach((th) => th.addEventListener('click', () => {
+  const k = th.dataset.sort;
+  if (k === histState.sort) setHistSort(k, histState.dir === 'asc' ? 'desc' : 'asc');
+  else setHistSort(k);
+}));
 $('#hist-pagesize')?.addEventListener('change', (e) => { histState.pageSize = parseInt(e.target.value, 10) || 50; histState.page = 1; loadHistory(); });
 $('#hist-pager')?.addEventListener('click', (e) => { const b = e.target.closest('.hp'); if (!b || b.disabled) return; histState.page = Math.max(1, parseInt(b.dataset.p, 10) || 1); loadHistory(); });
 $('#hist-table')?.addEventListener('click', async (e) => {
   const tr = e.target.closest('tr[data-hex]'); if (!tr) return;
   const hex = tr.dataset.hex;
-  if (e.target.closest('.hist-thumb')) {
-    openImgModal(`/api/photo/${hex}`, e.target.closest('.hist-thumb').dataset.label || hex.toUpperCase());
+  if (e.target.closest('.hist-thumb') || e.target.closest('.hist-photo')) {
+    const i = histState.rows.findIndex((r) => r.hex === hex);
+    if (i >= 0) showHistPhoto(i);
   } else if (e.target.closest('.hist-track')) {
     const label = tr.children[1]?.textContent?.trim() || tr.children[4]?.textContent?.trim() || hex.toUpperCase();
+    histState.lastHex = hex;
+    histState.scroll = $('#tab-history')?.scrollTop || 0;
     try { document.querySelector('#tabs button[data-tab="map"]')?.click(); } catch { /* */ }
-    setTimeout(() => showHistoryTrack(hex, +tr.dataset.from, +tr.dataset.to, label), 160);
+    setTimeout(async () => {
+      await showHistoryTrack(hex, +tr.dataset.from, +tr.dataset.to, label);
+      // showHistoryTrack clears old tracks first (resetting the flag), so set it after
+      // and add the back button to the freshly built legend.
+      histState.fromHistory = true;
+      const lg = document.getElementById('flight-legend');
+      if (lg && !lg.querySelector('.fl-back')) {
+        const b = document.createElement('button');
+        b.className = 'fl-back'; b.title = 'Back to the History list'; b.textContent = '← Back to History';
+        b.addEventListener('click', backToHistory);
+        lg.querySelector('.fl-head')?.after(b);
+      }
+    }, 160);
   } else if (e.target.closest('.hist-unwatch')) {
     await fetch(`/api/watchlist/${e.target.closest('.hist-unwatch').dataset.id}`, { method: 'DELETE' });
     await refreshWatchState(); loadHistory();
   }
 });
-$('#img-modal-close')?.addEventListener('click', () => $('#img-modal')?.classList.add('hidden'));
-$('#img-modal')?.addEventListener('click', (e) => { if (e.target.id === 'img-modal') $('#img-modal').classList.add('hidden'); });
-document.addEventListener('keydown', (e) => { if (e.key === 'Escape') $('#img-modal')?.classList.add('hidden'); });
+$('#img-modal-close')?.addEventListener('click', closeImgModal);
+$('#img-modal')?.addEventListener('click', (e) => { if (e.target.id === 'img-modal' || e.target.id === 'img-modal-none') closeImgModal(); });
+document.addEventListener('keydown', (e) => {
+  if ($('#img-modal')?.classList.contains('hidden')) return;
+  if (e.key === 'Escape') closeImgModal();
+  else if (imgNav.active && e.key === 'ArrowRight') { e.preventDefault(); stepHistPhoto(1); }
+  else if (imgNav.active && e.key === 'ArrowLeft') { e.preventDefault(); stepHistPhoto(-1); }
+});
 
 // ----------------------------------------------------------------- settings
 // ----------------------------------------------------------------- settings

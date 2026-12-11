@@ -399,34 +399,94 @@ export function upsertSighting(ac, now) {
   return res.lastInsertRowid;
 }
 
+// Sortable History columns: aggregate expression (per hex, over its matching sightings)
+// + default direction. Text columns sort case-insensitively; empty values always last.
+const HIST_SORT = {
+  reg: ["MAX(NULLIF(TRIM(registration),''))", 'asc', true],
+  hex: ['hex', 'asc', true],
+  type: ["MAX(NULLIF(TRIM(type),''))", 'asc', true],
+  callsign: ["MAX(NULLIF(TRIM(callsign),''))", 'asc', true],
+  route: ["MAX(NULLIF(COALESCE(origin,'') || '>' || COALESCE(destination,''), '>'))", 'asc', true],
+  maxAlt: ['MAX(max_alt)', 'desc'],
+  minAlt: ['MIN(min_alt)', 'asc'],
+  maxSpeed: ['MAX(max_speed)', 'desc'],
+  dist: ['MIN(min_dist_km)', 'asc'],
+  first: ['MIN(first_seen)', 'desc'],
+  last: ['MAX(last_seen)', 'desc'],
+  visits: ['COUNT(*)', 'desc'],
+  zones: ["MAX(CASE WHEN zones IS NULL OR zones IN ('','[]') THEN NULL ELSE zones END)", 'asc', true]
+};
+const HIST_SORT_ALIAS = { alt: 'maxAlt' };
+export const HISTORY_SORT_KEYS = [...Object.keys(HIST_SORT), ...Object.keys(HIST_SORT_ALIAS)];
+export function historySortDefaultDir(sort) {
+  return (HIST_SORT[HIST_SORT_ALIAS[sort] || sort] || HIST_SORT.last)[1];
+}
+
+function historyWhere(q) {
+  const term = String(q || '').trim().toLowerCase();
+  if (!term) return { where: '', wargs: [] };
+  const like = `%${term}%`;
+  return {
+    where: `(LOWER(hex) LIKE ? OR LOWER(COALESCE(registration,'')) LIKE ? OR LOWER(COALESCE(type,'')) LIKE ?
+         OR LOWER(COALESCE(callsign,'')) LIKE ? OR LOWER(COALESCE(airline,'')) LIKE ?)`,
+    wargs: [like, like, like, like, like]
+  };
+}
+
 // Paginated, searchable per-aircraft history for the History page. One row per hex:
 // overall extremes across all its sightings, earliest/latest seen, visit count, and
 // the identity/route/zones from its most recent sighting. Returns { total, rows }.
-export function historyRows({ q = '', limit = 50, offset = 0, sort = 'last' } = {}) {
-  const term = String(q || '').trim().toLowerCase();
-  const hasQ = term.length > 0;
-  const like = `%${term}%`;
-  const where = hasQ
-    ? `WHERE LOWER(hex) LIKE ? OR LOWER(COALESCE(registration,'')) LIKE ? OR LOWER(COALESCE(type,'')) LIKE ?
-         OR LOWER(COALESCE(callsign,'')) LIKE ? OR LOWER(COALESCE(airline,'')) LIKE ?`
-    : '';
-  const wargs = hasQ ? [like, like, like, like, like] : [];
-  const total = prep(`SELECT COUNT(DISTINCT hex) AS n FROM sightings ${where}`).get(...wargs).n;
-  const inner = ({ first: 'first_seen DESC', alt: 'max_alt DESC', dist: 'min_dist_km ASC', visits: 'visits DESC' })[sort] || 'last_seen DESC';
-  const outer = ({ first: 'g.first_seen DESC', alt: 'g.max_alt DESC', dist: 'g.min_dist_km ASC', visits: 'g.visits DESC' })[sort] || 'g.last_seen DESC';
+// With `hexes`, returns exactly those aircraft (unpaginated, caller orders them).
+export function historyRows({ q = '', limit = 50, offset = 0, sort = 'last', dir = '', hexes = null } = {}) {
+  const { where, wargs } = historyWhere(q);
+  const key = HIST_SORT[HIST_SORT_ALIAS[sort] || sort] ? (HIST_SORT_ALIAS[sort] || sort) : 'last';
+  const [expr, defDir, isText] = HIST_SORT[key];
+  const d = (dir === 'asc' || dir === 'desc' ? dir : defDir).toUpperCase();
+  const coll = isText ? ' COLLATE NOCASE' : '';
+  const conds = [];
+  const args = [...wargs];
+  if (where) conds.push(where);
+  if (hexes) {
+    if (!hexes.length) return { total: 0, rows: [] };
+    conds.push(`hex IN (${hexes.map(() => '?').join(',')})`);
+    args.push(...hexes);
+  }
+  const w = conds.length ? `WHERE ${conds.join(' AND ')}` : '';
+  const total = hexes ? hexes.length : prep(`SELECT COUNT(DISTINCT hex) AS n FROM sightings ${w}`).get(...args).n;
+  const order = (p) => `${p}sk IS NULL, ${p}sk${coll} ${d}, ${p}last_seen DESC, ${p}hex`;
+  const page = hexes ? '' : 'LIMIT ? OFFSET ?';
+  const pargs = hexes ? [] : [Math.max(1, Math.min(200, limit)), Math.max(0, offset)];
   const rows = prep(
     `SELECT g.hex, g.first_seen, g.last_seen, g.max_alt, g.min_alt, g.max_speed, g.min_dist_km, g.visits,
             l.registration, l.type, l.callsign, l.airline, l.origin, l.destination, l.zones, l.category
      FROM (SELECT hex, MIN(first_seen) AS first_seen, MAX(last_seen) AS last_seen,
                   MAX(max_alt) AS max_alt, MIN(min_alt) AS min_alt, MAX(max_speed) AS max_speed,
-                  MIN(min_dist_km) AS min_dist_km, COUNT(*) AS visits
-           FROM sightings ${where}
-           GROUP BY hex ORDER BY ${inner} LIMIT ? OFFSET ?) g
+                  MIN(min_dist_km) AS min_dist_km, COUNT(*) AS visits, ${expr} AS sk
+           FROM sightings ${w}
+           GROUP BY hex ORDER BY ${order('')} ${page}) g
      JOIN sightings l ON l.hex = g.hex AND l.last_seen = g.last_seen
      GROUP BY g.hex
-     ORDER BY ${outer}`
-  ).all(...wargs, Math.max(1, Math.min(200, limit)), Math.max(0, offset));
+     ORDER BY ${order('g.')}`
+  ).all(...args, ...pargs);
   return { total, rows };
+}
+
+// Lightweight per-hex index for sorting on things that live outside SQL (History
+// "Flags": watchlist / Spotted / logbook). Returns [{ hex, last_seen, registration, callsign }].
+export function historyIndex({ q = '' } = {}) {
+  const { where, wargs } = historyWhere(q);
+  return prep(
+    `SELECT hex, MAX(last_seen) AS last_seen, MAX(registration) AS registration, MAX(callsign) AS callsign
+     FROM sightings ${where ? 'WHERE ' + where : ''} GROUP BY hex`
+  ).all(...wargs);
+}
+
+export function noteFlags() {
+  const m = new Map();
+  for (const r of prep('SELECT hex, favorite, note FROM aircraft_notes').all()) {
+    m.set(r.hex, { favorite: !!r.favorite, note: (r.note || '').trim() });
+  }
+  return m;
 }
 
 export function aircraftHistory(hex, limit = 50) {

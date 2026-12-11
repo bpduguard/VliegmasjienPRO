@@ -463,18 +463,28 @@
     <div class="page page-wide">
       <h2 data-i18n-html="h2.history">History <span class="muted">(every aircraft your receiver has logged)</span></h2>
       <p class="muted">Search and browse everything seen on the map, with the same detail as the aircraft panel.
-        Click a photo to enlarge, <b>track</b> to draw its recorded path on the map.</p>
+        Click a column header to sort, a photo to enlarge (use ‹ › or the arrow keys to browse), <b>track</b> to draw its recorded path on the map.</p>
       <div class="row wrap">
         <input id="hist-search" type="search" placeholder="Search registration, hex, type, callsign, airline…" size="34" />
         <label>Sort
           <select id="hist-sort">
-            <option value="last">Last seen (newest)</option>
-            <option value="first">First seen (newest)</option>
-            <option value="alt">Highest altitude</option>
+            <option value="last">Last seen</option>
+            <option value="first">First seen</option>
+            <option value="reg">Registration</option>
+            <option value="hex">Hex</option>
+            <option value="type">Type</option>
+            <option value="callsign">Flight</option>
+            <option value="route">Route</option>
+            <option value="maxAlt">Max altitude</option>
+            <option value="minAlt">Min altitude</option>
+            <option value="maxSpeed">Max speed</option>
             <option value="dist">Closest approach</option>
-            <option value="visits">Most visits</option>
+            <option value="visits">Visits</option>
+            <option value="zones">Zones</option>
+            <option value="flags">Flags</option>
           </select>
         </label>
+        <button id="hist-dir" title="Toggle sort direction">↓</button>
         <label>Per page
           <select id="hist-pagesize">
             <option value="25">25</option><option value="50" selected>50</option>
@@ -486,10 +496,11 @@
       <div class="table-scroll">
         <table class="table" id="hist-table">
           <thead><tr>
-            <th></th><th>Registration</th><th>Hex</th><th>Type</th><th>Flight</th><th>Route</th>
-            <th>Max alt</th><th>Min alt</th><th>Max spd</th><th>Closest</th>
-            <th>First seen</th><th>Last seen</th><th>Visits</th><th>Zones</th>
-            <th>Flags</th><th></th>
+            <th></th><th data-sort="reg">Registration</th><th data-sort="hex">Hex</th><th data-sort="type">Type</th>
+            <th data-sort="callsign">Flight</th><th data-sort="route">Route</th>
+            <th data-sort="maxAlt">Max alt</th><th data-sort="minAlt">Min alt</th><th data-sort="maxSpeed">Max spd</th>
+            <th data-sort="dist">Closest</th><th data-sort="first">First seen</th><th data-sort="last">Last seen</th>
+            <th data-sort="visits">Visits</th><th data-sort="zones">Zones</th><th data-sort="flags">Flags</th><th></th>
           </tr></thead>
           <tbody></tbody>
         </table>
@@ -501,7 +512,10 @@
   <!-- Image lightbox (click a small photo to see a large version). -->
   <div id="img-modal" class="img-modal hidden" role="dialog" aria-label="Photo">
     <button id="img-modal-close" class="img-modal-close" aria-label="Close">✕</button>
+    <button id="img-modal-prev" class="img-modal-nav prev hidden" aria-label="Previous aircraft" title="Previous aircraft (←)">‹</button>
     <img id="img-modal-img" alt="aircraft photo" />
+    <div id="img-modal-none" class="img-modal-none hidden">✈<span>No photo available</span></div>
+    <button id="img-modal-next" class="img-modal-nav next hidden" aria-label="Next aircraft" title="Next aircraft (→)">›</button>
     <div id="img-modal-cap" class="img-modal-cap"></div>
   </div>
 

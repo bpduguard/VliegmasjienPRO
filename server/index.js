@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import crypto from 'node:crypto';
 import { loadConfig, getConfig, saveConfig, publicConfig, DATA_DIR } from './config.js';
-import { initDb, aircraftHistory, recentAlerts, statsSummary, aircraftDbCount, bulkImportAircraftDb, logStorageInfo, purgeLogs, getAircraftTrack, recordsSummary, getNote, setNote, listNotes, favoriteHexes, historyRows } from './db.js';
+import { initDb, aircraftHistory, recentAlerts, statsSummary, aircraftDbCount, bulkImportAircraftDb, logStorageInfo, purgeLogs, getAircraftTrack, recordsSummary, getNote, setNote, listNotes, favoriteHexes, historyRows, historyIndex, noteFlags, HISTORY_SORT_KEYS, historySortDefaultDir } from './db.js';
 import {
   loadPlaneDbFromDisk, refreshPlaneDb, planeDbMeta, planeDbLookup, planeDbSearch, aircraftDbError, lookupRoute
 } from './enrich.js';
@@ -1077,16 +1077,36 @@ app.post('/api/watchlist/enrich', requireAuth, async (req, res) => {
 app.get('/api/history', requireAuth, (req, res) => {
   const limit = Math.max(1, Math.min(200, parseInt(req.query.limit, 10) || 50));
   const page = Math.max(1, parseInt(req.query.page, 10) || 1);
-  const sort = ['last', 'first', 'alt', 'dist', 'visits'].includes(req.query.sort) ? req.query.sort : 'last';
-  const { total, rows } = historyRows({ q: req.query.q || '', limit, offset: (page - 1) * limit, sort });
+  const sort = [...HISTORY_SORT_KEYS, 'flags'].includes(req.query.sort) ? req.query.sort : 'last';
+  const dir = ['asc', 'desc'].includes(req.query.dir) ? req.query.dir : (sort === 'flags' ? 'desc' : historySortDefaultDir(sort));
+  const q = String(req.query.q || '').slice(0, 100);
   const wl = getConfig().watchlist || [];
+  const watchFor = (hex, reg, cs) => wl.find((e) => (e.icao && e.icao.toLowerCase() === hex)
+    || (e.registration && reg && e.registration.toUpperCase() === reg)
+    || (e.callsign && cs && e.callsign.toUpperCase() === cs));
+  let total, rows;
+  if (sort === 'flags') {
+    // Flags live outside SQL (config watchlist, plane-alert-db, logbook): score every
+    // matching aircraft, sort, then fetch full rows for just this page.
+    const notes = noteFlags();
+    const scored = historyIndex({ q }).map((r) => {
+      const n = notes.get(r.hex);
+      const score = (watchFor(r.hex, (r.registration || '').toUpperCase(), (r.callsign || '').toUpperCase()) ? 8 : 0)
+        + (planeDbLookup(r.hex) ? 4 : 0) + (n?.favorite ? 2 : 0) + (n?.note ? 1 : 0);
+      return { hex: r.hex, score, last: r.last_seen };
+    });
+    const sgn = dir === 'asc' ? 1 : -1;
+    scored.sort((a, b) => (a.score - b.score) * sgn || b.last - a.last);
+    total = scored.length;
+    const pageHexes = scored.slice((page - 1) * limit, page * limit).map((r) => r.hex);
+    const pos = new Map(pageHexes.map((h, i) => [h, i]));
+    rows = historyRows({ q, hexes: pageHexes }).rows.sort((a, b) => pos.get(a.hex) - pos.get(b.hex));
+  } else {
+    ({ total, rows } = historyRows({ q, limit, offset: (page - 1) * limit, sort, dir }));
+  }
   const out = rows.map((r) => {
     const hex = r.hex;
-    const reg = (r.registration || '').toUpperCase();
-    const cs = (r.callsign || '').toUpperCase();
-    const w = wl.find((e) => (e.icao && e.icao.toLowerCase() === hex)
-      || (e.registration && reg && e.registration.toUpperCase() === reg)
-      || (e.callsign && cs && e.callsign.toUpperCase() === cs));
+    const w = watchFor(hex, (r.registration || '').toUpperCase(), (r.callsign || '').toUpperCase());
     const padb = planeDbLookup(hex);
     let zones = [];
     try { zones = r.zones ? JSON.parse(r.zones) : []; } catch { zones = []; }
@@ -1100,7 +1120,7 @@ app.get('/api/history', requireAuth, (req, res) => {
       watch: w ? { id: w.id } : null, spotted: !!padb, tags: padb?.tags || null
     };
   });
-  res.json({ total, page, limit, rows: out });
+  res.json({ total, page, limit, sort, dir, rows: out });
 });
 
 app.delete('/api/watchlist/:id', requireAuth, (req, res) => {
