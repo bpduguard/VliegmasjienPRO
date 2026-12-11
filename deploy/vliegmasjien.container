@@ -20,6 +20,9 @@ Wants=network-online.target
 Image=localhost/vliegmasjien-pro:latest
 ContainerName=vliegmasjien-pro
 PublishPort=8390:8390
+# Optional — Datalink (ACARS/VDL2) UDP inputs, see Settings → Datalink:
+#PublishPort=5550:5550/udp
+#PublishPort=5555:5555/udp
 Volume=vliegmasjien-data:/data
 
 # Point this at your dump1090 / readsb aircraft.json (adjust IP/port):

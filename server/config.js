@@ -111,6 +111,13 @@ const DEFAULTS = {
   // prefix, from an open logo set (no API key). sourceUrl optionally overrides the
   // base URL (…/<ICAO>.png) if the default set ever moves. Off by default.
   airlineLogos: { enabled: false, sourceUrl: '' },
+  // Datalink (ACARS / VDL2 / CPDLC) feed from dumpvdl2, acarsdec, dumphfdl or
+  // acars_router — the decoders docker-acarshub uses. Off by default; the
+  // Datalink tab and detail-panel section only appear once it's enabled AND has
+  // an input. udpPorts: ports we listen on (decoders push JSON to us, e.g.
+  // "5550,5555"); tcpTargets: "host:port" list we connect to (acars_router
+  // serve ports, e.g. "acars_router:15555").
+  datalink: { enabled: false, udpPorts: '', tcpTargets: '', retentionDays: 14 },
   // News ticker display: how many items show at once, and whether items auto-hide
   // after N seconds (0 = off). On/off itself is a per-browser Layers-menu toggle.
   ticker: { maxItems: 5, autoHideSec: 0 },
@@ -228,6 +235,12 @@ export function publicConfig() {
     // v = app version, used by the client as a logo-URL cache-buster so a deploy
     // forces a refetch (a previously cached 404 for an airline never sticks).
     airlineLogos: { enabled: !!c.airlineLogos?.enabled, v: VERSION },
+    datalink: {
+      enabled: !!c.datalink?.enabled, udpPorts: String(c.datalink?.udpPorts ?? ''), tcpTargets: String(c.datalink?.tcpTargets ?? ''),
+      retentionDays: Math.max(1, Math.min(365, parseInt(c.datalink?.retentionDays, 10) || 14)),
+      // active = enabled AND at least one input: the client shows the feature only then
+      active: !!c.datalink?.enabled && (/\d/.test(String(c.datalink?.udpPorts ?? '')) || /:\d/.test(String(c.datalink?.tcpTargets ?? '')))
+    },
     ticker: { maxItems: Math.max(1, Math.min(10, c.ticker?.maxItems || 5)), autoHideSec: Math.max(0, c.ticker?.autoHideSec || 0) },
     kiosk: { periodSec: Math.max(3, Math.min(120, c.kiosk?.periodSec || 12)), scenes: Array.isArray(c.kiosk?.scenes) ? c.kiosk.scenes : ['live', 'overhead', 'worldtime', 'today', 'catches', 'news'] }
   };

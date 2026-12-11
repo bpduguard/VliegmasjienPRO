@@ -110,6 +110,7 @@ $$('#tabs button').forEach((btn) =>
         if (histState.scroll) { $('#tab-history').scrollTop = histState.scroll; histState.scroll = 0; }
       });
     }
+    if (btn.dataset.tab === 'datalink') { dlState.newFlag = false; loadDatalink(); }
     if (btn.dataset.tab === 'zones') loadZones();
     if (btn.dataset.tab === 'alerts') loadAlerts();
     if (btn.dataset.tab === 'weather') loadWeatherTab();
@@ -297,6 +298,8 @@ const I18N = {
     'nav.map': 'Kaart', 'nav.arrivals': 'Aankomsten', 'nav.stats': 'Statistieken', 'nav.watchlist': 'Volglijst',
     'nav.spotted': 'Gespot', 'nav.history': 'Historie', 'nav.zones': 'Zones', 'nav.alerts': 'Waarschuwingen', 'nav.detections': 'Detecties',
     'h2.history': 'Historie <span class="muted">(elk toestel dat je ontvanger heeft gezien)</span>',
+    'nav.datalink': 'Datalink',
+    'h2.datalink': 'Datalink <span class="muted">(ontvangen ACARS- &amp; CPDLC-berichten)</span>',
     'nav.weather': 'Weer', 'nav.skywatch': 'Sterrenkijken', 'nav.settings': 'Instellingen',
     'tb.all': 'Alle', 'tb.searchPh': 'Maatschappij / callsign…', 'tb.source': '📡 Bron ▾',
     'tb.replay': '⏮ Herhaling', 'tb.autofollow': '🎯 Auto-volgen', 'tb.layers': '⧉ Lagen ▾', 'tb.legend': '❔ Legenda',
@@ -3076,6 +3079,8 @@ async function loadDetailExtras(hex) {
         .join('');
     })
     .catch(() => {});
+
+  loadDetailDatalink(hex);
 }
 
 $('#d-close').addEventListener('click', () => {
@@ -3188,6 +3193,7 @@ function connectStream(mode = 'live') {
   });
   // Ticker-only events (new catches, aircraft on approach): no toast/push.
   es.addEventListener('ticker', (e) => { try { pushTicker(JSON.parse(e.data)); } catch { /* ignore */ } });
+  es.addEventListener('datalink', (e) => { try { onDatalinkLive(JSON.parse(e.data)); } catch { /* ignore */ } });
   es.onerror = () => {
     es.onerror = null; // fires repeatedly during an outage — only schedule one reconnect
     $('#conn-status').classList.remove('ok');
@@ -4211,6 +4217,278 @@ document.addEventListener('keydown', (e) => {
   else if (imgNav.active && e.key === 'ArrowLeft') { e.preventDefault(); stepHistPhoto(-1); }
 });
 
+// ----------------------------------------------------------------- datalink
+// ACARS / VDL2 / CPDLC messages from an optional dumpvdl2 / acarsdec / acars_router
+// feed (configured in Settings). Owner-only, and hidden entirely (tab + detail
+// section) until the feature is enabled with an input — body.dl-on drives that.
+const dlActive = () => isAuthed() && !!state.config?.datalink?.active;
+function applyDatalinkUI() {
+  const on = dlActive();
+  document.body.classList.toggle('dl-on', on);
+  // Feature switched off while its tab was open: fall back to the map.
+  if (!on && $('#tab-datalink')?.classList.contains('active')) document.querySelector('#tabs button[data-tab="map"]')?.click();
+}
+const DL_KIND = { acars: 'ACARS', cpdlc: 'CPDLC', adsc: 'ADS-C', cm: 'CPDLC logon' };
+const DL_DEFAULT_DIR = { ts: 'desc', reg: 'asc', hex: 'asc', flight: 'asc', kind: 'asc', dir: 'asc', label: 'asc', freq: 'asc', sig: 'desc' };
+const dlState = {
+  q: '', kind: '', direction: '', label: '', hours: 0, hideEmpty: true, hex: '', hexLabel: '',
+  sort: 'ts', dir: 'desc', pageSize: 50, page: 1, total: 0, rows: [], open: new Set(), newFlag: false, labelsLoaded: false
+};
+let dlSearchTimer = null;
+let dlLoadSeq = 0;
+let dlLiveTimer = null;
+
+function dlLabelHtml(m) {
+  if (!m.label) return '—';
+  const t = m.labelText ? ` title="${esc(m.labelText)}"` : '';
+  return `<span class="dl-label${m.labelText ? ' known' : ''}"${t}>${esc(m.label)}${m.sublabel ? '/' + esc(m.sublabel) : ''}</span>`;
+}
+function dlDirHtml(d) {
+  if (d === 'down') return '<span class="dl-dir down" title="From aircraft (downlink)">↓</span>';
+  if (d === 'up') return '<span class="dl-dir up" title="To aircraft (uplink)">↑</span>';
+  return '—';
+}
+function dlKindHtml(k) { return `<span class="dl-kind dl-kind-${esc(k)}">${esc(DL_KIND[k] || k)}</span>`; }
+// One-line preview of the message: the ACARS text, else the decoded summary.
+function dlPreview(m) {
+  const t = (m.text || '').replace(/\s+/g, ' ').trim();
+  if (t) return t;
+  if (m.decoded?.lines?.length) return m.decoded.lines.join(' · ');
+  return m.labelText || '';
+}
+function dlFullHtml(m) {
+  const parts = [];
+  if (m.text) parts.push(`<pre class="dl-text">${esc(m.text)}</pre>`);
+  if (m.decoded?.lines?.length) {
+    parts.push(`<div class="dl-decoded"><div class="muted">Decoded ${esc(String(m.decoded.type || '').replace(/_/g, ' '))}</div>`
+      + `<ul>${m.decoded.lines.map((l) => `<li>${esc(l)}</li>`).join('')}</ul></div>`);
+  }
+  const meta = [
+    m.labelText ? `Label ${esc(m.label)}: ${esc(m.labelText)}` : null,
+    m.msgno ? `msg no. ${esc(m.msgno)}` : null,
+    m.src ? `via ${esc(String(m.src).toUpperCase())}` : null,
+    m.station ? `station ${esc(m.station)}` : null,
+    m.callsign && m.callsign !== m.flight ? `ADS-B callsign ${esc(m.callsign)}` : null
+  ].filter(Boolean).join(' · ');
+  if (meta) parts.push(`<div class="muted dl-meta">${meta}</div>`);
+  return parts.join('') || '<span class="muted">No message content (acknowledgement / link-layer message).</span>';
+}
+
+async function loadDatalink() {
+  if (!dlActive()) return false;
+  const params = new URLSearchParams({
+    q: dlState.q, kind: dlState.kind, direction: dlState.direction, label: dlState.label, hours: dlState.hours,
+    hideEmpty: dlState.hideEmpty ? '1' : '0', hex: dlState.hex, sort: dlState.sort, dir: dlState.dir,
+    limit: dlState.pageSize, page: dlState.page
+  });
+  const seq = ++dlLoadSeq;
+  let data;
+  try {
+    const r = await fetch(`/api/datalink/messages?${params}`);
+    if (!r.ok) return false;
+    data = await r.json();
+  } catch { return false; }
+  if (seq !== dlLoadSeq) return false;
+  dlState.total = data.total || 0;
+  dlState.rows = data.rows || [];
+  dlState.newFlag = false;
+  $('#dl-new')?.classList.add('hidden');
+  renderDatalink();
+  loadDatalinkSummary();
+  return true;
+}
+async function loadDatalinkSummary() {
+  let st;
+  try { st = await (await fetch('/api/datalink/status')).json(); } catch { return; }
+  const sm = st.summary || {};
+  const k = Object.fromEntries((sm.kinds || []).map((r) => [r.kind, r.n]));
+  const n24 = (sm.kinds || []).reduce((a, r) => a + r.n, 0);
+  const up = (st.inputs || []).filter((i) => i.connected).length;
+  const chip = (v, l) => `<div class="dl-chip"><b>${(v || 0).toLocaleString()}</b><span>${l}</span></div>`;
+  $('#dl-summary').innerHTML =
+    chip(n24, 'messages · 24 h') + chip(sm.aircraft, 'aircraft · 24 h')
+    + chip(k.acars, 'ACARS · 24 h') + chip((k.cpdlc || 0) + (k.cm || 0), 'CPDLC · 24 h') + chip(k.adsc, 'ADS-C · 24 h')
+    + chip(sm.total, 'stored in total')
+    + `<div class="dl-chip"><b class="${up ? 'ok' : 'bad'}">${up}/${(st.inputs || []).length}</b><span>inputs online</span></div>`
+    + (sm.last ? `<div class="dl-chip"><b>${fmt.hm(sm.last)}</b><span>last message</span></div>` : '');
+  // Label filter: fill once with the labels seen (most frequent first).
+  if (!dlState.labelsLoaded && sm.labels?.length) {
+    const sel = $('#dl-label');
+    const names = st.labels || {};
+    sel.innerHTML = '<option value="">All</option>' + sm.labels
+      .map((r) => `<option value="${esc(r.label)}">${esc(r.label)}${names[r.label] ? ' — ' + esc(names[r.label]) : ''} (${r.n})</option>`).join('');
+    sel.value = dlState.label;
+    dlState.labelsLoaded = true;
+  }
+}
+function syncDlSortUI() {
+  const sel = $('#dl-sort'); if (sel) sel.value = dlState.sort;
+  const b = $('#dl-dir');
+  if (b) { b.textContent = dlState.dir === 'asc' ? '↑' : '↓'; b.title = dlState.dir === 'asc' ? 'Ascending — click for descending' : 'Descending — click for ascending'; }
+  $$('#dl-table th[data-sort]').forEach((th) => {
+    const on = th.dataset.sort === dlState.sort;
+    th.classList.toggle('sorted', on);
+    th.dataset.arrow = on ? (dlState.dir === 'asc' ? ' ▲' : ' ▼') : '';
+  });
+  const ch = $('#dl-clear-hex');
+  if (ch) { ch.classList.toggle('hidden', !dlState.hex); ch.textContent = `✕ Only ${dlState.hexLabel || dlState.hex.toUpperCase()}`; }
+}
+function renderDatalink() {
+  syncDlSortUI();
+  const tb = $('#dl-table tbody');
+  const rows = dlState.rows;
+  if (!rows.length) {
+    const filtered = dlState.q || dlState.kind || dlState.direction || dlState.label || dlState.hours || dlState.hex;
+    tb.innerHTML = `<tr><td colspan="11" class="muted">${filtered ? 'No messages match these filters.' : 'No messages received yet — check the input status in Settings.'}</td></tr>`;
+    $('#dl-count').textContent = ''; $('#dl-pager').innerHTML = '';
+    return;
+  }
+  tb.innerHTML = rows.map((m) => {
+    const open = dlState.open.has(m.id);
+    const live = m.hex && state.aircraft.has(m.hex);
+    return `<tr class="dl-row${open ? ' open' : ''}" data-id="${m.id}" data-hex="${esc(m.hex || '')}" data-ts="${m.ts}">
+      <td>${fmt.dateTime(m.ts)}</td>
+      <td>${esc(m.reg) || '—'}</td>
+      <td class="mono">${m.hex ? esc(m.hex.toUpperCase()) : '—'}</td>
+      <td>${esc(m.flight || m.callsign) || '—'}</td>
+      <td>${dlKindHtml(m.kind)}</td>
+      <td>${dlDirHtml(m.dir)}</td>
+      <td>${dlLabelHtml(m)}</td>
+      <td>${m.freq != null ? m.freq.toFixed(3) : '—'}</td>
+      <td>${m.sig != null ? m.sig.toFixed(1) : '—'}</td>
+      <td class="dl-msg">${esc(dlPreview(m)) || '<span class="muted">—</span>'}</td>
+      <td>${m.hex ? `<button class="dl-map" title="${live ? 'Show this aircraft on the map' : 'Show its recorded track around this time'}">${live ? '📍' : '🛰'} map</button>` : ''}</td>
+    </tr>${open ? `<tr class="dl-detail" data-for="${m.id}"><td colspan="11">${dlFullHtml(m)}</td></tr>` : ''}`;
+  }).join('');
+  const from = (dlState.page - 1) * dlState.pageSize + 1;
+  $('#dl-count').textContent = `${from}–${from + rows.length - 1} of ${dlState.total.toLocaleString()}`;
+  const pages = Math.max(1, Math.ceil(dlState.total / dlState.pageSize)), p = dlState.page;
+  $('#dl-pager').innerHTML =
+    `<button class="hp" data-p="1" ${p <= 1 ? 'disabled' : ''}>« First</button>`
+    + `<button class="hp" data-p="${p - 1}" ${p <= 1 ? 'disabled' : ''}>‹ Prev</button>`
+    + `<span class="muted">Page ${p} / ${pages}</span>`
+    + `<button class="hp" data-p="${p + 1}" ${p >= pages ? 'disabled' : ''}>Next ›</button>`
+    + `<button class="hp" data-p="${pages}" ${p >= pages ? 'disabled' : ''}>Last »</button>`;
+}
+function setDlSort(key, dir) {
+  dlState.sort = key;
+  dlState.dir = dir || DL_DEFAULT_DIR[key] || 'desc';
+  dlState.page = 1;
+  loadDatalink();
+}
+// Open the Datalink tab filtered to one aircraft (from the detail panel).
+function openDatalinkFor(hex, label) {
+  dlState.hex = hex; dlState.hexLabel = label || hex.toUpperCase(); dlState.page = 1;
+  document.querySelector('#tabs button[data-tab="datalink"]')?.click();
+}
+
+// Detail panel: the latest messages for the selected aircraft.
+async function loadDetailDatalink(hex) {
+  const box = $('#d-datalink');
+  if (!box) return;
+  if (!dlActive()) { box.textContent = '—'; $('#d-dl-count').textContent = ''; return; }
+  box.textContent = 'Loading…';
+  let data;
+  try {
+    const r = await fetch(`/api/aircraft/${hex}/datalink?limit=5`);
+    if (!r.ok) throw new Error();
+    data = await r.json();
+  } catch { if (state.selected === hex) box.textContent = 'Datalink unavailable.'; return; }
+  if (state.selected !== hex) return;
+  renderDetailDatalink(data.messages || [], data.total || 0);
+}
+function renderDetailDatalink(msgs, total) {
+  const box = $('#d-datalink');
+  $('#d-dl-count').textContent = total ? `(${total.toLocaleString()})` : '';
+  $('#d-dl-all')?.classList.toggle('hidden', !total);
+  if (!msgs.length) { box.innerHTML = '<span class="muted">No datalink messages from this aircraft yet.</span>'; return; }
+  box.innerHTML = msgs.map((m) => `<div class="dl-line" title="${esc(m.labelText || '')}">
+      <div class="dl-line-head">${dlDirHtml(m.dir)} ${dlKindHtml(m.kind)} ${dlLabelHtml(m)}
+        <span class="muted">${fmt.dayTime(m.ts)}${m.flight ? ' · ' + esc(m.flight) : ''}</span></div>
+      <div class="dl-line-text">${esc(dlPreview(m)) || '<span class="muted">(no text)</span>'}</div>
+    </div>`).join('');
+  box.dataset.total = String(total);
+}
+// Live push (SSE 'datalink'): update the open detail panel and flag the tab.
+function onDatalinkLive(m) {
+  if (!dlActive()) return;
+  if (m.hex && state.selected === m.hex) {
+    clearTimeout(dlLiveTimer);
+    dlLiveTimer = setTimeout(() => loadDetailDatalink(m.hex), 1500); // debounce bursts
+  }
+  if ($('#tab-datalink')?.classList.contains('active')) {
+    // Only auto-refresh the live view (newest first, first page); otherwise just flag it.
+    if (dlState.sort === 'ts' && dlState.dir === 'desc' && dlState.page === 1 && !dlState.open.size) {
+      clearTimeout(dlState.refreshTimer);
+      dlState.refreshTimer = setTimeout(loadDatalink, 2000);
+    } else {
+      dlState.newFlag = true;
+      $('#dl-new')?.classList.remove('hidden');
+    }
+  }
+}
+
+$('#dl-search')?.addEventListener('input', (e) => { dlState.q = e.target.value; dlState.page = 1; clearTimeout(dlSearchTimer); dlSearchTimer = setTimeout(loadDatalink, 300); });
+for (const [id, key, num] of [['#dl-kind', 'kind'], ['#dl-direction', 'direction'], ['#dl-label', 'label'], ['#dl-hours', 'hours', true]]) {
+  $(id)?.addEventListener('change', (e) => { dlState[key] = num ? parseInt(e.target.value, 10) || 0 : e.target.value; dlState.page = 1; loadDatalink(); });
+}
+$('#dl-hide-empty')?.addEventListener('change', (e) => { dlState.hideEmpty = e.target.checked; dlState.page = 1; loadDatalink(); });
+$('#dl-sort')?.addEventListener('change', (e) => setDlSort(e.target.value));
+$('#dl-dir')?.addEventListener('click', () => setDlSort(dlState.sort, dlState.dir === 'asc' ? 'desc' : 'asc'));
+$$('#dl-table th[data-sort]').forEach((th) => th.addEventListener('click', () => {
+  const k = th.dataset.sort;
+  if (k === dlState.sort) setDlSort(k, dlState.dir === 'asc' ? 'desc' : 'asc');
+  else setDlSort(k);
+}));
+$('#dl-pagesize')?.addEventListener('change', (e) => { dlState.pageSize = parseInt(e.target.value, 10) || 50; dlState.page = 1; loadDatalink(); });
+$('#dl-pager')?.addEventListener('click', (e) => { const b = e.target.closest('.hp'); if (!b || b.disabled) return; dlState.page = Math.max(1, parseInt(b.dataset.p, 10) || 1); dlState.open.clear(); loadDatalink(); });
+$('#dl-clear-hex')?.addEventListener('click', () => { dlState.hex = ''; dlState.hexLabel = ''; dlState.page = 1; loadDatalink(); });
+$('#dl-new')?.addEventListener('click', () => { dlState.page = 1; dlState.open.clear(); loadDatalink(); });
+$('#dl-table')?.addEventListener('click', (e) => {
+  const tr = e.target.closest('tr.dl-row'); if (!tr) return;
+  const hex = tr.dataset.hex;
+  if (e.target.closest('.dl-map')) {
+    if (!hex) return;
+    document.querySelector('#tabs button[data-tab="map"]')?.click();
+    if (state.aircraft.has(hex)) {
+      setTimeout(() => selectAircraft(hex, true), 120);
+    } else {
+      const ts = +tr.dataset.ts;
+      const label = tr.children[1]?.textContent?.trim() !== '—' ? tr.children[1].textContent.trim() : hex.toUpperCase();
+      setTimeout(() => showHistoryTrack(hex, ts - 3 * 3600000, ts + 3 * 3600000, label), 160);
+    }
+    return;
+  }
+  const id = +tr.dataset.id;
+  if (dlState.open.has(id)) dlState.open.delete(id); else dlState.open.add(id);
+  renderDatalink();
+});
+$('#d-dl-all')?.addEventListener('click', () => {
+  const hex = state.selected; if (!hex) return;
+  const ac = state.aircraft.get(hex);
+  openDatalinkFor(hex, ac?.registration || ac?.flight?.trim() || hex.toUpperCase());
+});
+
+// Settings: input health under the datalink settings block.
+async function loadDatalinkStatus() {
+  const el = $('#s-dl-status'); if (!el) return;
+  if (!isAuthed()) { el.textContent = ''; return; }
+  let st;
+  try { st = await (await fetch('/api/datalink/status')).json(); } catch { el.textContent = ''; return; }
+  if (!st.inputs?.length) {
+    el.innerHTML = state.config?.datalink?.enabled
+      ? '⚠ Enabled, but no valid input yet — enter a UDP port and/or a TCP host:port, then Save settings.'
+      : 'Off.';
+    return;
+  }
+  const rows = st.inputs.map((i) => {
+    const state_ = i.connected ? '<span class="ok">● online</span>' : `<span class="bad">● ${i.kind === 'tcp' ? 'not connected' : 'not listening'}</span>`;
+    const last = i.lastTs ? ` · last data ${fmt.hms(i.lastTs)}` : ' · no data yet';
+    return `<div>${i.kind.toUpperCase()} ${esc(i.target)} — ${state_} · ${i.messages.toLocaleString()} messages / ${i.frames.toLocaleString()} frames${last}${i.error ? ` · <span class="bad">${esc(i.error)}</span>` : ''}</div>`;
+  }).join('');
+  el.innerHTML = rows + `<div>Since start: ${st.kept.toLocaleString()} kept, ${st.dropped.toLocaleString()} link-layer/duplicate frames skipped${st.parseErrors ? `, ${st.parseErrors} unreadable` : ''}.</div>`;
+}
+
 // ----------------------------------------------------------------- settings
 // ----------------------------------------------------------------- settings
 // In-app changelog (rendered in the Settings page next to the auth/2FA card).
@@ -4334,6 +4612,12 @@ async function loadSettings() {
   if ($('#s-ai-baseurl')) $('#s-ai-baseurl').value = c.ai?.baseUrl || '';
   applyAiProviderUI();
   $('#s-logos-enabled').checked = c.airlineLogos?.enabled || false;
+  $('#s-dl-enabled').checked = !!c.datalink?.enabled;
+  $('#s-dl-udp').value = c.datalink?.udpPorts || '';
+  $('#s-dl-tcp').value = c.datalink?.tcpTargets || '';
+  $('#s-dl-retention').value = c.datalink?.retentionDays || 14;
+  applyDatalinkUI();
+  loadDatalinkStatus();
   if ($('#s-ticker-max')) $('#s-ticker-max').value = String(c.ticker?.maxItems || 5);
   if ($('#s-ticker-autohide')) $('#s-ticker-autohide').value = String(c.ticker?.autoHideSec ?? 0);
   if ($('#s-kiosk-period')) $('#s-kiosk-period').value = String(c.kiosk?.periodSec || 12);
@@ -4591,6 +4875,12 @@ $('#s-save').addEventListener('click', async () => {
     militaryFeed: { enabled: $('#s-milfeed-enabled').checked },
     ai: { enabled: $('#s-ai-enabled').checked, provider: $('#s-ai-provider')?.value === 'ollama' ? 'ollama' : 'anthropic', model: $('#s-ai-model').value.trim(), baseUrl: $('#s-ai-baseurl')?.value.trim() || 'http://localhost:11434' },
     airlineLogos: { enabled: $('#s-logos-enabled').checked },
+    datalink: {
+      enabled: $('#s-dl-enabled').checked,
+      udpPorts: $('#s-dl-udp').value.trim(),
+      tcpTargets: $('#s-dl-tcp').value.trim(),
+      retentionDays: Math.max(1, Math.min(365, parseInt($('#s-dl-retention').value, 10) || 14))
+    },
     ticker: { maxItems: parseInt($('#s-ticker-max')?.value, 10) || 5, autoHideSec: parseInt($('#s-ticker-autohide')?.value, 10) || 0 },
     kiosk: { periodSec: parseInt($('#s-kiosk-period')?.value, 10) || 12, scenes: $$('#s-kiosk-scenes input[data-scene]:checked').map((el) => el.dataset.scene) },
     ui: {
@@ -5516,6 +5806,7 @@ document.getElementById('safe-exit')?.addEventListener('click', () => setSafeMod
     state.units = state.config.ui?.units || 'aviation';
     applyBasemapKey();
     updateAiFab();
+    applyDatalinkUI();
     applySafeModeUI();
     applySeasonalDecor();
     applyMotionMode();

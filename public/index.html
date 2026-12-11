@@ -72,6 +72,7 @@
       <button data-tab="watchlist" class="auth-only" data-i18n="nav.watchlist">Watchlist</button>
       <button data-tab="spotted" data-i18n="nav.spotted">Spotted</button>
       <button data-tab="history" class="auth-only" data-i18n="nav.history">History</button>
+      <button data-tab="datalink" class="auth-only dl-only" data-i18n="nav.datalink">Datalink</button>
       <button data-tab="zones" class="auth-only" data-i18n="nav.zones">Zones</button>
       <button data-tab="alerts" class="auth-only" data-i18n="nav.alerts">Alerts</button>
       <button data-tab="detections" class="auth-only" data-i18n="nav.detections">Detections</button>
@@ -290,6 +291,11 @@
         <h4>Seen before</h4>
         <div id="d-history" class="muted">—</div>
       </section>
+      <section class="d-section auth-only dl-only" id="d-datalink-section">
+        <h4>Datalink <span id="d-dl-count" class="muted"></span>
+          <button id="d-dl-all" class="d-dl-all" title="Open every message from this aircraft in the Datalink tab">All messages ›</button></h4>
+        <div id="d-datalink" class="muted">—</div>
+      </section>
       <section class="d-section auth-only" id="d-logbook-section">
         <h4>Logbook <button id="d-fav" class="fav-btn" title="Mark as favourite">☆</button></h4>
         <textarea id="d-note" class="d-note" rows="2" placeholder="Your note on this aircraft… (saved automatically)"></textarea>
@@ -506,6 +512,82 @@
         </table>
       </div>
       <div id="hist-pager" class="pager"></div>
+    </div>
+  </main>
+
+  <!-- ============================== DATALINK TAB ============================== -->
+  <main id="tab-datalink" class="tab">
+    <div class="page page-wide">
+      <h2 data-i18n-html="h2.datalink">Datalink <span class="muted">(ACARS &amp; CPDLC messages received)</span></h2>
+      <p class="muted">Messages from aircraft and ground stations decoded by your ACARS / VDL2 receiver: airline
+        ACARS messages, controller–pilot datalink (CPDLC), ADS-C reports and CPDLC logons. Click a row to see the full
+        message, <b>map</b> to show the aircraft. Empty acknowledgements and link tests are hidden unless you untick
+        <b>Hide empty</b>.</p>
+      <div id="dl-summary" class="dl-summary"></div>
+      <div class="row wrap">
+        <input id="dl-search" type="search" placeholder="Search text, registration, flight, hex, label…" size="34" />
+        <label>Type
+          <select id="dl-kind">
+            <option value="">All</option>
+            <option value="acars">ACARS</option>
+            <option value="cpdlc">CPDLC</option>
+            <option value="adsc">ADS-C</option>
+            <option value="cm">CPDLC logon</option>
+          </select>
+        </label>
+        <label>Direction
+          <select id="dl-direction">
+            <option value="">Both</option>
+            <option value="down">↓ From aircraft</option>
+            <option value="up">↑ To aircraft</option>
+          </select>
+        </label>
+        <label>Label <select id="dl-label"><option value="">All</option></select></label>
+        <label>Period
+          <select id="dl-hours">
+            <option value="0">All</option><option value="1">Last hour</option>
+            <option value="24">Last 24 h</option><option value="168">Last 7 days</option>
+          </select>
+        </label>
+        <label class="toggle"><input type="checkbox" id="dl-hide-empty" checked /> Hide empty</label>
+      </div>
+      <div class="row wrap">
+        <label>Sort
+          <select id="dl-sort">
+            <option value="ts">Time</option>
+            <option value="reg">Registration</option>
+            <option value="hex">Hex</option>
+            <option value="flight">Flight</option>
+            <option value="kind">Type</option>
+            <option value="dir">Direction</option>
+            <option value="label">Label</option>
+            <option value="freq">Frequency</option>
+            <option value="sig">Signal</option>
+          </select>
+        </label>
+        <button id="dl-dir" title="Toggle sort direction">↓</button>
+        <label>Per page
+          <select id="dl-pagesize">
+            <option value="25">25</option><option value="50" selected>50</option>
+            <option value="100">100</option><option value="200">200</option>
+          </select>
+        </label>
+        <button id="dl-clear-hex" class="hidden" title="Show messages from every aircraft again"></button>
+        <span id="dl-count" class="muted"></span>
+        <span id="dl-new" class="dl-new hidden">● new messages</span>
+      </div>
+      <div class="table-scroll">
+        <table class="table" id="dl-table">
+          <thead><tr>
+            <th data-sort="ts">Time</th><th data-sort="reg">Registration</th><th data-sort="hex">Hex</th>
+            <th data-sort="flight">Flight</th><th data-sort="kind">Type</th><th data-sort="dir">Dir</th>
+            <th data-sort="label">Label</th><th data-sort="freq">Freq</th><th data-sort="sig">Signal</th>
+            <th>Message</th><th></th>
+          </tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+      <div id="dl-pager" class="pager"></div>
     </div>
   </main>
 
@@ -743,6 +825,34 @@
             <button id="src-add-btn" type="button" class="primary">+ Add source</button>
           </div>
           <div id="src-add-msg" class="muted"></div>
+        </div>
+
+        <div class="settings-block">
+          <h3>📨 Datalink (ACARS / VDL2 / CPDLC)</h3>
+          <p class="muted">Show ACARS and CPDLC messages from a second receiver tuned to the airband. Works with the
+            decoders <a href="https://github.com/sdr-enthusiasts/docker-acarshub" target="_blank" rel="noopener">docker-acarshub</a>
+            uses: <b>dumpvdl2</b> (VDL Mode 2, the main datalink in Europe), <b>acarsdec</b> (VHF ACARS),
+            <b>vdlm2dec</b>, <b>dumphfdl</b> (HF) and <b>acars_router</b>. Point the decoder's JSON output at this
+            app (UDP) or let this app connect to acars_router (TCP). Once enabled and configured, a <b>Datalink</b>
+            tab and a section in the aircraft panel appear (owner only — never on the public map).</p>
+          <div class="row wrap">
+            <label class="toggle"><input type="checkbox" id="s-dl-enabled" /> Enable datalink</label>
+            <label>UDP listen ports <input id="s-dl-udp" size="14" placeholder="5550,5555" /></label>
+            <label>TCP sources <input id="s-dl-tcp" size="30" placeholder="acars_router:15555, 192.168.1.60:15550" /></label>
+            <label>Keep messages (days) <input id="s-dl-retention" type="number" min="1" max="365" size="5" /></label>
+          </div>
+          <div id="s-dl-status" class="muted dl-status"></div>
+          <details class="dl-help">
+            <summary>Decoder examples</summary>
+            <p class="muted">dumpvdl2 (all European VDL2 channels on one RTL-SDR), sending to this app on UDP 5555:</p>
+            <pre>dumpvdl2 --rtlsdr 0 --gain 40 --output decoded:json:udp:address=&lt;this-host&gt;,port=5555 136725000 136775000 136875000 136975000</pre>
+            <p class="muted">acarsdec (VHF ACARS, Europe 131.525 / 131.725 MHz), sending to UDP 5550 — the JSON flag
+              differs between forks (<code>-j host:port</code> in the airframes fork):</p>
+            <pre>acarsdec -j &lt;this-host&gt;:5550 -r 0 131.525 131.725</pre>
+            <p class="muted">acars_router: enter its TCP serve ports here, e.g. <code>acars_router:15550</code> (ACARS) and
+              <code>acars_router:15555</code> (VDL2). With Docker, publish the UDP ports (e.g. <code>5555:5555/udp</code>).
+              Plain ACARS carries no ICAO address; such messages are linked to a plane via its registration.</p>
+          </details>
         </div>
 
         <div class="settings-block">

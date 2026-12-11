@@ -117,6 +117,30 @@ export function initDb() {
       last_seen INTEGER NOT NULL,
       count INTEGER NOT NULL DEFAULT 0
     );
+    -- Datalink messages (ACARS / VDL2 / HFDL, incl. decoded CPDLC & ADS-C) from
+    -- an optional dumpvdl2 / acarsdec / acars_router feed. Retention-governed
+    -- (config.datalink.retentionDays). decoded = JSON {type, lines[]}.
+    CREATE TABLE IF NOT EXISTS datalink_msgs (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      ts INTEGER NOT NULL,
+      src TEXT,
+      hex TEXT,
+      reg TEXT,
+      flight TEXT,
+      callsign TEXT,
+      kind TEXT NOT NULL,
+      label TEXT,
+      sublabel TEXT,
+      dir TEXT,
+      freq REAL,
+      sig REAL,
+      station TEXT,
+      msgno TEXT,
+      text TEXT,
+      decoded TEXT
+    );
+    CREATE INDEX IF NOT EXISTS idx_dl_ts ON datalink_msgs(ts);
+    CREATE INDEX IF NOT EXISTS idx_dl_hex_ts ON datalink_msgs(hex, ts);
     -- Personal logbook: per-aircraft favourite flag + free-text note.
     CREATE TABLE IF NOT EXISTS aircraft_notes (
       hex TEXT PRIMARY KEY,
@@ -134,6 +158,9 @@ export function initDb() {
   for (const [col, type] of [['min_alt', 'INTEGER'], ['zones', 'TEXT']]) {
     try { db.exec(`ALTER TABLE sightings ADD COLUMN ${col} ${type}`); } catch { /* already exists */ }
   }
+  // Registration -> hex lookups for datalink messages that carry only a tail
+  // number (plain ACARS). Hyphen-insensitive, since ACARS often drops the dash.
+  try { db.exec("CREATE INDEX IF NOT EXISTS idx_acdb_regkey ON aircraft_db(REPLACE(UPPER(registration),'-',''))"); } catch { /* */ }
   // First-run backfill: seed the known-identity ledgers from existing sightings so
   // upgrading users don't get flooded with "first-time" flags for planes they've
   // already seen. Only when the ledgers are still empty.
@@ -657,7 +684,7 @@ export function pruneOldData(retentionDays) {
 // the alert log, and the replay position trail. Reference/cache tables
 // (aircraft_db, photos, airport_freqs) are deliberately excluded — they're not
 // time-based logs and are expensive to rebuild.
-const LOG_TABLES = ['sightings', 'alerts', 'tracks'];
+const LOG_TABLES = ['sightings', 'alerts', 'tracks', 'datalink_msgs'];
 
 // On-disk footprint of the log data plus the whole database file. Uses SQLite's
 // dbstat virtual table to attribute pages (incl. indexes) to the log tables.
@@ -686,7 +713,8 @@ export function logStorageInfo() {
     logBytes,
     sightings: count('sightings'),
     alerts: count('alerts'),
-    tracks: count('tracks')
+    tracks: count('tracks'),
+    datalink: count('datalink_msgs')
   };
 }
 
@@ -701,7 +729,7 @@ export function backupDatabaseTo(dest) {
 
 // Which tables belong to each restore category.
 export const RESTORE_TABLE_GROUPS = {
-  history: ['sightings', 'alerts', 'known_types', 'known_operators'],
+  history: ['sightings', 'alerts', 'known_types', 'known_operators', 'datalink_msgs'],
   tracks: ['tracks'],
   reference: ['aircraft_db', 'photos', 'airport_freqs']
 };
@@ -894,4 +922,100 @@ export function heatmapCells(sinceMs, grid = 0.01, limit = 80000) {
 
 export function tracksCount() {
   return db.prepare('SELECT COUNT(*) AS c FROM tracks').get().c;
+}
+
+// --- datalink (ACARS / VDL2 / CPDLC) ----------------------------------------
+
+export function insertDatalinkRows(rows) {
+  if (!rows.length) return 0;
+  withTransaction(() => {
+    const stmt = prep(`INSERT INTO datalink_msgs (ts, src, hex, reg, flight, callsign, kind, label, sublabel, dir,
+      freq, sig, station, msgno, text, decoded) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`);
+    for (const m of rows) {
+      stmt.run(m.ts, m.src ?? null, m.hex ?? null, m.reg ?? null, m.flight ?? null, m.callsign ?? null, m.kind,
+        m.label ?? null, m.sublabel ?? null, m.dir ?? null, m.freq ?? null, m.sig ?? null, m.station ?? null,
+        m.msgno ?? null, m.text ?? null, m.decoded ? JSON.stringify(m.decoded) : null);
+    }
+  });
+  return rows.length;
+}
+
+export function pruneDatalink(retentionDays) {
+  const cutoff = Date.now() - Math.max(1, retentionDays) * 86400000;
+  return prep('DELETE FROM datalink_msgs WHERE ts < ?').run(cutoff).changes;
+}
+
+export function hexForRegistration(reg) {
+  const key = String(reg || '').toUpperCase().replace(/-/g, '');
+  if (!key) return null;
+  const r = prep("SELECT hex FROM aircraft_db WHERE REPLACE(UPPER(registration),'-','') = ? LIMIT 1").get(key);
+  return r?.hex || null;
+}
+
+function dlRow(r) {
+  let decoded = null;
+  if (r.decoded) { try { decoded = JSON.parse(r.decoded); } catch { decoded = null; } }
+  return { ...r, decoded };
+}
+
+const DL_SORT = {
+  ts: ['ts', 'desc'],
+  reg: ['reg', 'asc', true],
+  hex: ['hex', 'asc', true],
+  flight: ["COALESCE(NULLIF(flight,''), callsign)", 'asc', true],
+  kind: ['kind', 'asc', true],
+  label: ['label', 'asc', true],
+  dir: ['dir', 'asc', true],
+  freq: ['freq', 'asc'],
+  sig: ['sig', 'desc']
+};
+export const DATALINK_SORT_KEYS = Object.keys(DL_SORT);
+export function datalinkSortDefaultDir(sort) { return (DL_SORT[sort] || DL_SORT.ts)[1]; }
+
+// Paginated, searchable datalink message log. Filters: q (text/reg/flight/hex/
+// label), hex, kind, dir, label, since (ms), hideEmpty (drop ACARS with no text
+// and nothing decoded — acknowledgements, link tests).
+export function datalinkRows({ q = '', hex = '', kind = '', dir = '', label = '', since = 0, hideEmpty = false,
+  limit = 50, offset = 0, sort = 'ts', order = '' } = {}) {
+  const conds = [];
+  const args = [];
+  const term = String(q || '').trim().toLowerCase();
+  if (term) {
+    const like = `%${term}%`;
+    conds.push(`(LOWER(COALESCE(text,'')) LIKE ? OR LOWER(COALESCE(reg,'')) LIKE ? OR LOWER(COALESCE(flight,'')) LIKE ?
+      OR LOWER(COALESCE(callsign,'')) LIKE ? OR LOWER(COALESCE(hex,'')) LIKE ? OR LOWER(COALESCE(label,'')) = ?
+      OR LOWER(COALESCE(decoded,'')) LIKE ?)`);
+    args.push(like, like, like, like, like, term, like);
+  }
+  if (hex) { conds.push('hex = ?'); args.push(String(hex).toLowerCase()); }
+  if (kind) { conds.push('kind = ?'); args.push(kind); }
+  if (dir) { conds.push('dir = ?'); args.push(dir); }
+  if (label) { conds.push('label = ?'); args.push(label); }
+  if (since) { conds.push('ts >= ?'); args.push(since); }
+  if (hideEmpty) conds.push("(COALESCE(text,'') <> '' OR decoded IS NOT NULL)");
+  const w = conds.length ? `WHERE ${conds.join(' AND ')}` : '';
+  const [expr, defDir, isText] = DL_SORT[sort] || DL_SORT.ts;
+  const d = (order === 'asc' || order === 'desc' ? order : defDir).toUpperCase();
+  const total = prep(`SELECT COUNT(*) AS n FROM datalink_msgs ${w}`).get(...args).n;
+  const rows = prep(
+    `SELECT * FROM datalink_msgs ${w}
+     ORDER BY (${expr}) IS NULL, (${expr})${isText ? ' COLLATE NOCASE' : ''} ${d}, ts DESC, id DESC
+     LIMIT ? OFFSET ?`
+  ).all(...args, Math.max(1, Math.min(200, limit)), Math.max(0, offset));
+  return { total, rows: rows.map(dlRow) };
+}
+
+export function datalinkForHex(hex, limit = 20) {
+  return prep('SELECT * FROM datalink_msgs WHERE hex = ? ORDER BY ts DESC, id DESC LIMIT ?')
+    .all(String(hex || '').toLowerCase(), Math.max(1, Math.min(200, limit))).map(dlRow);
+}
+
+export function datalinkSummary(since) {
+  const kinds = prep('SELECT kind, COUNT(*) AS n FROM datalink_msgs WHERE ts >= ? GROUP BY kind').all(since);
+  const labels = prep(`SELECT label, COUNT(*) AS n FROM datalink_msgs WHERE label IS NOT NULL AND label <> ''
+    GROUP BY label ORDER BY n DESC LIMIT 60`).all();
+  const aircraft = prep('SELECT COUNT(DISTINCT COALESCE(hex, reg)) AS n FROM datalink_msgs WHERE ts >= ?').get(since).n;
+  const total = prep('SELECT COUNT(*) AS n FROM datalink_msgs').get().n;
+  const last = prep('SELECT MAX(ts) AS t FROM datalink_msgs').get().t || null;
+  return { kinds, labels, aircraft, total, last };
 }
