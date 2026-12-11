@@ -2149,6 +2149,7 @@ function clearHistTrack() {
   hideTrackScrub();
   refreshTrackHud();
   $$('#d-history .hist-line.active').forEach((r) => r.classList.remove('active'));
+  if (typeof clearFlightTracks === 'function') clearFlightTracks();
 }
 
 async function toggleHistTrack(hex, from, to, row) {
@@ -3835,19 +3836,85 @@ function renderHistory(rows) {
     + `<button class="hp" data-p="${p + 1}" ${p >= pages ? 'disabled' : ''}>Next ›</button>`
     + `<button class="hp" data-p="${pages}" ${p >= pages ? 'disabled' : ''}>Last »</button>`;
 }
-// Draw a logged aircraft's recorded track on the map (standalone — unlike the detail
-// panel's version it doesn't need the aircraft to be selected/live).
-async function showHistoryTrack(hex, from, to) {
-  clearHistTrack();
+// Draw a logged aircraft's recorded track on the map, SPLIT INTO SEPARATE FLIGHTS so
+// multiple passes (a scheduled flight several times a day) or back-and-forth sessions
+// don't read as one tangled line. A gap > 30 min between points = a new flight; a
+// short gap (signal loss) is kept within the flight and drawn dashed. Each flight gets
+// its own colour + a numbered start marker, and a legend lets you isolate one.
+const FLIGHT_GAP_MS = 30 * 60 * 1000;
+const FLIGHT_COLORS = ['#38bdf8', '#f59e0b', '#a855f7', '#22c55e', '#f43f5e', '#ec4899', '#14b8a6', '#eab308', '#60a5fa', '#fb923c'];
+let flightLayers = [];
+function clearFlightTracks() {
+  for (const l of flightLayers) { try { map.removeLayer(l); } catch { /* */ } }
+  flightLayers = [];
+  document.getElementById('flight-legend')?.remove();
+}
+async function showHistoryTrack(hex, from, to, label) {
+  clearHistTrack(); // also clears any flight tracks (hooked into clearHistTrack)
+  let pts;
   try {
     const r = await fetch(`/api/aircraft/${hex}/track?from=${from}&to=${to}`);
     if (!r.ok) { toast({ kind: 'test', title: 'Track', message: 'No recorded track for this aircraft.' }); return; }
-    const pts = ((await r.json()).track || []).filter((p) => p.lat != null && p.lon != null);
-    if (pts.length < 2) { toast({ kind: 'test', title: 'Track', message: 'No recorded track — older than the replay retention window (see Settings).' }); return; }
-    histTrackKey = `${hex}:${from}`;
-    drawHistTrack(pts);
-    try { map.fitBounds(L.latLngBounds(pts.map((p) => [p.lat, p.lon])).pad(0.2)); } catch { /* */ }
-  } catch { toast({ kind: 'test', title: 'Track', message: 'Could not load the track.' }); }
+    pts = ((await r.json()).track || []).filter((p) => p.lat != null && p.lon != null).sort((a, b) => a.ts - b.ts);
+  } catch { toast({ kind: 'test', title: 'Track', message: 'Could not load the track.' }); return; }
+  if (pts.length < 2) { toast({ kind: 'test', title: 'Track', message: 'No recorded track — older than the replay retention window (see Settings).' }); return; }
+  const flights = []; let cur = [pts[0]];
+  for (let i = 1; i < pts.length; i++) {
+    if (pts[i].ts - pts[i - 1].ts > FLIGHT_GAP_MS) { flights.push(cur); cur = []; }
+    cur.push(pts[i]);
+  }
+  if (cur.length) flights.push(cur);
+  const bounds = [];
+  flights.forEach((fp, idx) => {
+    const color = FLIGHT_COLORS[idx % FLIGHT_COLORS.length];
+    const layer = L.layerGroup();
+    let seg = [];
+    const flush = () => { if (seg.length >= 2) L.polyline(seg, { color, weight: 3, opacity: 0.9 }).addTo(layer); };
+    const SIGNAL_LOSS_MS = 120000; // within a flight, a gap longer than this = signal loss (dashed)
+    for (let i = 0; i < fp.length; i++) {
+      const ll = [fp[i].lat, fp[i].lon]; bounds.push(ll);
+      if (i > 0 && fp[i].ts - fp[i - 1].ts > SIGNAL_LOSS_MS) { // signal loss within the flight
+        flush();
+        L.polyline([[fp[i - 1].lat, fp[i - 1].lon], ll], { color, weight: 1.5, opacity: 0.45, dashArray: '4 6' }).addTo(layer);
+        seg = [ll]; continue;
+      }
+      seg.push(ll);
+    }
+    flush();
+    const f0 = fp[0], f1 = fp[fp.length - 1];
+    L.marker([f0.lat, f0.lon], { icon: L.divIcon({ className: 'flight-num', html: `<span style="background:${color}">${idx + 1}</span>`, iconSize: [22, 22], iconAnchor: [11, 11] }) })
+      .bindTooltip(`Flight ${idx + 1} · ${fmt.dateTime(f0.ts)}`, { direction: 'top' }).addTo(layer);
+    L.marker([f1.lat, f1.lon], { icon: L.divIcon({ className: 'flight-num flight-end', html: `<span style="border-color:${color}">${idx + 1}</span>`, iconSize: [18, 18], iconAnchor: [9, 9] }) }).addTo(layer);
+    layer.addTo(map); flightLayers.push(layer);
+  });
+  buildFlightLegend(label || hex.toUpperCase(), flights);
+  state.follow = false; $('#d-follow')?.classList.remove('active');
+  if (bounds.length) { try { map.fitBounds(L.latLngBounds(bounds).pad(0.15), { maxZoom: 11 }); } catch { /* */ } }
+}
+function buildFlightLegend(title, flights) {
+  document.getElementById('flight-legend')?.remove();
+  const el = document.createElement('div');
+  el.id = 'flight-legend';
+  const rows = flights.map((fp, idx) => {
+    const color = FLIGHT_COLORS[idx % FLIGHT_COLORS.length];
+    const t0 = new Date(fp[0].ts), t1 = new Date(fp[fp.length - 1].ts);
+    const sameDay = t0.toDateString() === t1.toDateString();
+    const d = (t) => t.toLocaleString([], { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
+    const when = `${d(t0)} – ${sameDay ? t1.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : d(t1)}`;
+    return `<button class="fl-row" data-i="${idx}"><span class="fl-dot" style="background:${color}"></span><span class="fl-n">${idx + 1}</span><span class="fl-when">${esc(when)}</span></button>`;
+  }).join('');
+  el.innerHTML = `<div class="fl-head"><span>🛰 ${esc(title)} · ${flights.length} flight${flights.length > 1 ? 's' : ''}</span><button class="fl-close" title="Hide tracks">✕</button></div>`
+    + `<div class="fl-body">${rows}</div>`
+    + (flights.length > 1 ? '<div class="fl-hint muted">Click a flight to isolate it</div>' : '');
+  document.body.appendChild(el);
+  let isolated = null;
+  el.querySelector('.fl-close').addEventListener('click', clearFlightTracks);
+  el.querySelectorAll('.fl-row').forEach((b) => b.addEventListener('click', () => {
+    const i = +b.dataset.i;
+    isolated = (isolated === i) ? null : i;
+    flightLayers.forEach((l, j) => { if (isolated == null || j === isolated) l.addTo(map); else l.remove(); });
+    el.querySelectorAll('.fl-row').forEach((r) => r.classList.toggle('active', isolated != null && +r.dataset.i === isolated));
+  }));
 }
 function openImgModal(src, caption) {
   $('#img-modal-img').src = src; $('#img-modal-cap').textContent = caption || '';
@@ -3863,8 +3930,9 @@ $('#hist-table')?.addEventListener('click', async (e) => {
   if (e.target.closest('.hist-thumb')) {
     openImgModal(`/api/photo/${hex}`, e.target.closest('.hist-thumb').dataset.label || hex.toUpperCase());
   } else if (e.target.closest('.hist-track')) {
+    const label = tr.children[1]?.textContent?.trim() || tr.children[4]?.textContent?.trim() || hex.toUpperCase();
     try { document.querySelector('#tabs button[data-tab="map"]')?.click(); } catch { /* */ }
-    setTimeout(() => showHistoryTrack(hex, +tr.dataset.from, +tr.dataset.to), 160);
+    setTimeout(() => showHistoryTrack(hex, +tr.dataset.from, +tr.dataset.to, label), 160);
   } else if (e.target.closest('.hist-unwatch')) {
     await fetch(`/api/watchlist/${e.target.closest('.hist-unwatch').dataset.id}`, { method: 'DELETE' });
     await refreshWatchState(); loadHistory();

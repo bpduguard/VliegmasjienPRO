@@ -2,6 +2,15 @@
 
 The app version is shown in **Settings** and reported by `GET /api/status`.
 
+## 1.92.0
+- **History "track" splits into separate flights.** Clicking **track** used to draw every recorded point
+  between first- and last-seen as one tangled line, mixing multiple passes together. It now splits the
+  path into distinct **flights** — a gap over 30 minutes starts a new flight (a scheduled flight seen a few
+  times a day = several flights), while a short gap is signal loss kept within the same flight (drawn
+  dashed), so back-and-forth or circling sessions stay as one. Each flight gets its own colour and a
+  numbered start/end marker, and a **legend** lists them (number, colour, time) — click a flight to isolate
+  it on the map.
+
 ## 1.91.0
 - **New History page.** A searchable, paginated table of **every aircraft the receiver has logged**, with
   the detail you'd expect from the aircraft panel: registration, hex, type, flight, origin → destination,
