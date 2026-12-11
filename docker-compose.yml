@@ -35,6 +35,12 @@ services:
       start_period: 40s
     ports:
       - "8390:8390"
+      # Optional — Datalink (ACARS/VDL2): publish the UDP ports you enter in
+      # Settings → Receiver & sources → Datalink, so dumpvdl2 / acarsdec on
+      # another machine can push their JSON here. Not needed when this app
+      # connects out to acars_router over TCP.
+      # - "5550:5550/udp"   # acarsdec (ACARS)
+      # - "5555:5555/udp"   # dumpvdl2 / vdlm2dec (VDL2)
     volumes:
       - vliegmasjien-data:/data
     environment:

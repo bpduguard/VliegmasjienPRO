@@ -20,6 +20,10 @@ container.
 - 📡 **Multiple receivers** — merge extra `aircraft.json` feeds (a second or mobile Pi) into one map;
   aircraft are combined by ICAO address and tagged with which receivers saw them, each with live health.
   The range outline stays tied to your primary receiver
+- 📨 **Datalink (ACARS / VDL2 / CPDLC)** — optional: feed it the JSON from **dumpvdl2**, **acarsdec**,
+  **vdlm2dec**, **dumphfdl** or **acars_router** (the decoders docker-acarshub uses) and get a searchable
+  **Datalink** tab plus the latest messages in the aircraft panel, linked to planes on the map by ICAO
+  address (or registration for plain ACARS). Owner-only; hidden entirely until configured
 - 💾 **Backup & restore** — download a ZIP with the whole database, settings and reference data, and
   restore selected parts of it (settings / history / replay / reference) later, live and without a restart.
   Optional **scheduled automatic backups** (off by default) write timestamped ZIPs to a folder you choose
@@ -416,6 +420,48 @@ The **📻 Freqs** toggle on the map shows airport radio frequencies near your c
 time, download the data in *Settings → Communication frequencies → Download frequencies now* (a few MB
 from OurAirports); after that it's stored locally and works offline. Pan/zoom and the airports in view
 update automatically; click a 📻 pin to see that airport's tower/ground/approach/ATIS/etc. frequencies.
+
+### Datalink: ACARS & CPDLC messages
+
+With a second RTL-SDR on the airband antenna you can receive the text messages aircraft exchange with
+the ground: airline **ACARS** messages and, in Europe mostly over **VDL Mode 2**, controller–pilot
+datalink (**CPDLC**), **ADS-C** reports and CPDLC logons. VliegmasjienPRO doesn't decode radio itself — it
+takes the JSON output of the same decoders [docker-acarshub](https://github.com/sdr-enthusiasts/docker-acarshub)
+uses. Enable it in *Settings → Receiver & sources → Datalink* and enter one or both of:
+
+| Setting | What | Example |
+|---|---|---|
+| UDP listen ports | the decoders push JSON to this app | `5550,5555` |
+| TCP sources | this app connects out to acars_router's serve ports | `acars_router:15550, acars_router:15555` |
+
+Decoder examples (replace `<this-host>` with the IP of the machine running VliegmasjienPRO):
+
+```bash
+dumpvdl2 --rtlsdr 0 --gain 40 --output decoded:json:udp:address=<this-host>,port=5555 136725000 136775000 136875000 136975000
+```
+
+```bash
+acarsdec -j <this-host>:5550 -r 0 131.525 131.725
+```
+
+(acarsdec's JSON flag differs between forks; check `acarsdec --help`.) One RTL-SDR covers all European
+VDL2 channels at once (136.725–136.975 MHz), but not VDL2 and VHF ACARS (131.525/131.725 MHz) together —
+that needs a second dongle. In Docker, publish the UDP ports (see the commented lines in
+`docker-compose.yml`).
+
+What you get:
+- a **Datalink** tab: search, filter by type / direction / label / period, sort on every column, click a
+  row for the full text and decoded CPDLC/ADS-C content, **map** to show the aircraft (or its recorded
+  track when it's no longer live);
+- a **Datalink** section in the aircraft panel with the latest messages and **All messages ›**;
+- input health in Settings. Most VDL2 frames are link-layer housekeeping; those are counted but not
+  stored, and empty acknowledgements are hidden by default.
+
+Messages are kept for *Keep messages (days)* (default 14), count as log data for *Purge logs*, and are
+included in backups. VDL2 and HFDL carry the aircraft's ICAO address; plain ACARS only has a tail number,
+so those messages are linked via the registration (live map or the local aircraft database). Datalink is
+owner-only: it never appears on the public map, and nothing about it shows until it is enabled with at
+least one input. Check your local rules before sharing received messages with others.
 
 ### Reception-source colours & filter (incl. MLAT)
 

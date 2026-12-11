@@ -2,6 +2,20 @@
 
 The app version is shown in **Settings** and reported by `GET /api/status`.
 
+## 1.95.0
+- **New: Datalink (ACARS / VDL2 / CPDLC).** Feed VliegmasjienPRO the JSON from **dumpvdl2**, **acarsdec**,
+  **vdlm2dec**, **dumphfdl** or **acars_router** — the decoders docker-acarshub uses — over UDP (decoders push
+  to it) or TCP (it connects to acars_router). Configure it in **Settings → Receiver & sources → Datalink**,
+  where you also see each input's health.
+- **Datalink tab.** Every message received, searchable (text, registration, flight, hex, label) and
+  filterable by type (ACARS, CPDLC, ADS-C, CPDLC logon), direction, label and period, sortable on every
+  column, paginated like History. Click a row for the full text and the decoded CPDLC/ADS-C content;
+  **map** shows the aircraft or its recorded track. Empty acknowledgements are hidden by default.
+- **Datalink in the aircraft panel.** The latest messages from the selected aircraft, updated live, with
+  **All messages ›** to open them in the Datalink tab.
+- Owner-only and hidden entirely until enabled with at least one input, so nobody sees empty pages.
+  Messages have their own retention (default 14 days) and are part of Purge logs and backups.
+
 ## 1.94.0
 - **History: sort on every column.** Click any column header (registration, hex, type, flight, route,
   altitudes, speed, closest approach, first/last seen, visits, zones, flags) to sort; click again to reverse.

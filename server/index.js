@@ -15,6 +15,8 @@ import {
 import { setBroadcast, notify } from './notify.js';
 import { refreshFrequencies, frequenciesMeta } from './freq.js';
 import { airportFreqsInBounds, replayBounds, replayFrame, spottedSince, heatmapCells, airportByIdent, exportSightings, exportTracks } from './db.js';
+import { datalinkRows, datalinkForHex, datalinkSummary, DATALINK_SORT_KEYS, datalinkSortDefaultDir } from './db.js';
+import { startDatalink, applyDatalinkConfig, datalinkActive, datalinkStatus, setDatalinkBroadcast, flushDatalink, LABELS as DATALINK_LABELS } from './datalink.js';
 import { recentDetectionList } from './detect.js';
 import { webcamsInBounds, normalizeEmbed, isEmbeddableHost } from './webcams.js';
 import { createBackup, restoreBackup, readManifest } from './backup.js';
@@ -166,6 +168,9 @@ function broadcast(event, data) {
   }
 }
 setBroadcast(broadcast);
+// Live datalink messages go to authenticated clients only (broadcast() sends any
+// non-aircraft event to authed clients), for the detail panel / Datalink tab.
+setDatalinkBroadcast(broadcast);
 // Only build aircraft snapshots while some client actually wants them.
 setTrackerBroadcast(broadcast, () => { for (const c of sseClients) if (!c.alertsOnly) return true; return false; });
 
@@ -936,6 +941,9 @@ app.get('/api/config', (req, res) => {
     c.receiver = { lat: null, lon: null };
     c.weather = { hasOwmKey: false }; // owner's API keys aren't offered to public clients
     c.openAip = { hasKey: false };
+    c.datalink = { active: false }; // datalink is an owner-only feature
+  } else {
+    c.datalink.active = datalinkActive();
   }
   res.json(c);
 });
@@ -953,7 +961,10 @@ app.post('/api/config', requireAuth, (req, res) => {
   saveConfig(patch);
   // MQTT keeps a live connection, so re-apply when its settings may have changed.
   if (patch.mqtt) { try { applyMqttConfig(); } catch (e) { console.warn('[mqtt] reconfigure failed:', e.message); } }
-  res.json(publicConfig());
+  if (patch.datalink) { try { applyDatalinkConfig(); } catch (e) { console.warn('[datalink] reconfigure failed:', e.message); } }
+  const out = publicConfig();
+  out.datalink.active = datalinkActive();
+  res.json(out);
 });
 
 // ------------------------------------------------------------------ zones
@@ -1121,6 +1132,51 @@ app.get('/api/history', requireAuth, (req, res) => {
     };
   });
   res.json({ total, page, limit, sort, dir, rows: out });
+});
+
+// ------------------------------------------------------------------ datalink
+// ACARS / VDL2 / CPDLC messages from an optional dumpvdl2 / acarsdec / acars_router
+// feed. Owner-only (messages can hold operational detail) and only while the
+// feature is configured — otherwise 404, so nothing half-empty is ever served.
+function requireDatalink(req, res, next) {
+  if (!datalinkActive()) return res.status(404).json({ error: 'datalink not configured' });
+  next();
+}
+const dlEnrich = (r) => ({ ...r, labelText: DATALINK_LABELS[r.label] || null });
+
+app.get('/api/datalink/status', requireAuth, (req, res) => {
+  // Status works while disabled too, so Settings can show input health.
+  const st = datalinkStatus();
+  let summary = null;
+  try { summary = datalinkSummary(Date.now() - 86400000); } catch { /* */ }
+  res.json({ ...st, summary, labels: DATALINK_LABELS });
+});
+
+app.get('/api/datalink/messages', requireAuth, requireDatalink, (req, res) => {
+  flushDatalink();
+  const limit = Math.max(1, Math.min(200, parseInt(req.query.limit, 10) || 50));
+  const page = Math.max(1, parseInt(req.query.page, 10) || 1);
+  const sort = DATALINK_SORT_KEYS.includes(req.query.sort) ? req.query.sort : 'ts';
+  const dir = ['asc', 'desc'].includes(req.query.dir) ? req.query.dir : datalinkSortDefaultDir(sort);
+  const kind = ['acars', 'cpdlc', 'adsc', 'cm'].includes(req.query.kind) ? req.query.kind : '';
+  const direction = ['up', 'down'].includes(req.query.direction) ? req.query.direction : '';
+  const hex = /^[0-9a-f]{6}$/i.test(req.query.hex || '') ? req.query.hex : '';
+  const label = String(req.query.label || '').slice(0, 4);
+  const hours = Math.max(0, Math.min(24 * 365, parseInt(req.query.hours, 10) || 0));
+  const { total, rows } = datalinkRows({
+    q: String(req.query.q || '').slice(0, 100), hex, kind, dir: direction, label,
+    since: hours ? Date.now() - hours * 3600000 : 0, hideEmpty: req.query.hideEmpty === '1',
+    limit, offset: (page - 1) * limit, sort, order: dir
+  });
+  res.json({ total, page, limit, sort, dir, rows: rows.map(dlEnrich) });
+});
+
+app.get('/api/aircraft/:hex/datalink', requireAuth, requireDatalink, (req, res) => {
+  if (!/^[0-9a-f]{6}$/i.test(req.params.hex)) return res.status(400).json({ error: 'bad hex' });
+  flushDatalink();
+  const limit = Math.max(1, Math.min(50, parseInt(req.query.limit, 10) || 15));
+  const { total } = datalinkRows({ hex: req.params.hex, limit: 1 });
+  res.json({ total, messages: datalinkForHex(req.params.hex, limit).map(dlEnrich) });
 });
 
 app.delete('/api/watchlist/:id', requireAuth, (req, res) => {
@@ -1537,6 +1593,7 @@ app.listen(PORT, () => {
   startMqtt();
   startFeedMonitor();
   startResourceMonitor();
+  startDatalink();
   // Warm caches a few seconds after boot (non-blocking, best-effort) so the first
   // Statistics / Weather / Sky Watch load after a restart is already fast instead
   // of paying the cold SQLite page cache + first network fetch.
