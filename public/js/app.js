@@ -36,6 +36,16 @@ const esc = (v) => (v == null ? '' : String(v).replace(/[&<>"']/g, (c) =>
 const unitLabels = () =>
   state.units === 'metric' ? { alt: 'Alt m', spd: 'Spd km/h', vr: 'V/S m/s' } : { alt: 'Alt ft', spd: 'Spd kt', vr: 'V/S fpm' };
 
+// Date/time formatting: always the BROWSER's locale and time zone (Intl default), with
+// an optional 24-hour / 12-hour override from Settings (ui.hourCycle). Every time the
+// app shows goes through these helpers, so it's consistent everywhere.
+function dtOpts(extra = {}) {
+  const hc = state.config?.ui?.hourCycle;
+  if (hc === 'h23') return { ...extra, hourCycle: 'h23' };
+  if (hc === 'h12') return { ...extra, hour12: true };
+  return extra;
+}
+
 const fmt = {
   // altitude: input is feet (the ADS-B native unit)
   alt: (v) => {
@@ -73,8 +83,11 @@ const fmt = {
     if (m < 60) return `${m}m ${Math.round(s % 60)}s`;
     return `${Math.floor(m / 60)}h ${m % 60}m`;
   },
-  time: (ts) => new Date(ts).toLocaleTimeString(),
-  dateTime: (ts) => new Date(ts).toLocaleString()
+  time: (ts) => new Date(ts).toLocaleTimeString(undefined, dtOpts()),
+  hm: (ts) => new Date(ts).toLocaleTimeString(undefined, dtOpts({ hour: '2-digit', minute: '2-digit' })),
+  hms: (ts) => new Date(ts).toLocaleTimeString(undefined, dtOpts({ hour: '2-digit', minute: '2-digit', second: '2-digit' })),
+  dateTime: (ts) => new Date(ts).toLocaleString(undefined, dtOpts()),
+  dayTime: (ts) => new Date(ts).toLocaleString(undefined, dtOpts({ day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }))
 };
 
 // ----------------------------------------------------------------- tabs
@@ -245,6 +258,16 @@ function buildStarwars(brand) {
   saber.innerHTML = '<span class="saber-hilt"></span><span class="saber-blade"></span>';
   brand.appendChild(saber);
 }
+// Settings → Display → "Seasonal greetings". The server setting wins once config is
+// loaded; until then a per-browser cache avoids a flash of decorations on page load.
+function seasonalEnabled() {
+  const v = state.config?.ui?.seasonal;
+  if (typeof v === 'boolean') {
+    try { localStorage.setItem('vmp-seasonal', v ? '1' : '0'); } catch { /* */ }
+    return v;
+  }
+  try { return localStorage.getItem('vmp-seasonal') !== '0'; } catch { return true; }
+}
 function applySeasonalDecor() {
   const fx = $('#season-fx'), brand = $('#brand');
   if (!fx || !brand) return;
@@ -252,7 +275,7 @@ function applySeasonalDecor() {
   fx.innerHTML = '';
   brand.querySelectorAll('.brand-decor').forEach((n) => n.remove());
   const s = currentSeason();
-  if (!s) return;
+  if (!s || !seasonalEnabled()) return;
   document.body.classList.add('season-' + s);
   if (s === 'xmas') buildXmas(fx);
   else if (s === 'nye') buildNye(fx);
@@ -1233,7 +1256,7 @@ function refreshArrDestFilter() {
 
 function renderArrivalsBoard() {
   const now = Date.now();
-  $('#arr-clock').textContent = new Date(now).toLocaleTimeString();
+  $('#arr-clock').textContent = fmt.time(now);
   const filter = arrivalsBoardState.filter;
   const rows = arrivalsBoardState.data.filter((a) =>
     filter === 'all' || a.destination.iata === filter || a.destination.icao === filter);
@@ -2275,6 +2298,92 @@ function mapVisible() {
   return !document.hidden && $('#tab-map').classList.contains('active');
 }
 
+// ----------------------------------------------------------------- smooth motion
+// Between feed updates — and through short reception gaps — each aircraft is
+// dead-reckoned along its track at its groundspeed, and its marker GLIDES there (a
+// CSS transition exactly one tick long), so planes move continuously instead of
+// standing still and then "sprinting" to catch up. When a real fix arrives, the gap
+// between prediction and reality is blended out at no more than ~aircraft speed, so a
+// correction never looks like a sprint either. Labels use the same transition, so
+// they stay glued to their plane. Toggle: Settings → Display (ui.smoothMotion).
+const GLIDE_MS = 1000;    // tick and transition length while smoothing
+const MAX_DR_MS = 30000;  // never extrapolate further than this past the last real fix
+const SNAP_KM = 15;       // a correction bigger than this snaps (long gap / bad data)
+const motion = new Map(); // hex -> motion state (see motionUpdate)
+const smoothOn = () => state.config?.ui?.smoothMotion !== false;
+
+// Predicted position at time t: anchor + velocity·dt (capped at MAX_DR_MS after the
+// last real fix), plus any pending correction offset that fades to zero.
+function motionPredict(m, t, withOffset = true) {
+  let lat = m.aLat, lon = m.aLon;
+  if (m.dr) {
+    const end = Math.min(t, m.rawTs + MAX_DR_MS);
+    const dt = Math.max(0, end - m.aTs) / 1000;
+    const d = m.gs * 0.514444 * dt; // knots → metres
+    const tr = (m.trk * Math.PI) / 180;
+    lat += (d * Math.cos(tr)) / 111320;
+    lon += (d * Math.sin(tr)) / (111320 * Math.cos((lat * Math.PI) / 180));
+  }
+  if (withOffset && m.offTs) {
+    const k = Math.max(0, 1 - (t - m.offTs) / m.blendMs);
+    lat += m.offLat * k; lon += m.offLon * k;
+  }
+  return [lat, lon];
+}
+function motionUpdate(ac, now) {
+  const fixTs = now - (Number.isFinite(ac.posAge) ? ac.posAge : 0);
+  const dr = !ac.onGround && Number.isFinite(ac.gs) && ac.gs >= 40 && Number.isFinite(ac.track);
+  let m = motion.get(ac.hex);
+  if (!m) {
+    m = { rawLat: ac.lat, rawLon: ac.lon, rawTs: fixTs, aLat: ac.lat, aLon: ac.lon, aTs: fixTs,
+      gs: ac.gs || 0, trk: ac.track || 0, dr, offLat: 0, offLon: 0, offTs: 0, blendMs: 2000 };
+    motion.set(ac.hex, m);
+    return m;
+  }
+  if (ac.lat !== m.rawLat || ac.lon !== m.rawLon) {
+    // New real position: re-anchor on it, and carry the difference to where the
+    // marker is shown right now as an offset that fades out (no jump).
+    const [pl, pn] = motionPredict(m, now);
+    Object.assign(m, { rawLat: ac.lat, rawLon: ac.lon, rawTs: fixTs, aLat: ac.lat, aLon: ac.lon, aTs: fixTs,
+      gs: ac.gs || 0, trk: ac.track || 0, dr });
+    const [nl, nn] = motionPredict(m, now, false);
+    const offLat = pl - nl, offLon = pn - nn;
+    const offKm = Math.hypot(offLat * 111.32, offLon * 111.32 * Math.cos((nl * Math.PI) / 180));
+    if (offKm > SNAP_KM) { m.offTs = 0; m.offLat = 0; m.offLon = 0; }
+    else {
+      m.offLat = offLat; m.offLon = offLon; m.offTs = now;
+      m.blendMs = Math.min(10000, Math.max(2000, offKm * 4000)); // ≤ ~250 m/s visual correction
+    }
+  } else if (dr && (Math.abs((ac.gs || 0) - m.gs) > 1 || Math.abs((ac.track ?? m.trk) - m.trk) > 0.5)) {
+    // Speed/heading changed without a new position: re-base the anchor on the current
+    // prediction first, so the path bends instead of jumping sideways.
+    const [al, an] = motionPredict(m, now, false);
+    Object.assign(m, { aLat: al, aLon: an, aTs: now, gs: ac.gs || 0, trk: ac.track ?? m.trk, dr });
+  } else {
+    m.dr = dr;
+  }
+  return m;
+}
+function motionTick() {
+  if (!smoothOn() || !mapVisible() || state.replay?.active) return;
+  const t = Date.now() + GLIDE_MS; // aim where it should be when this glide finishes
+  for (const [hex, entry] of markers) {
+    const m = motion.get(hex);
+    if (m) entry.marker.setLatLng(motionPredict(m, t));
+  }
+}
+setInterval(motionTick, GLIDE_MS);
+// Marker + label glide length follows the mode (smooth: one tick; off: a short ease).
+function applyMotionMode() {
+  try { map.getContainer().style.setProperty('--glide', smoothOn() ? `${GLIDE_MS / 1000}s` : '0.5s'); } catch { /* */ }
+}
+// Give a freshly bound plane label the glide transition one frame later, so it doesn't
+// animate in from the corner of the map on creation.
+function glideLabel(entry) {
+  const el = entry.marker.getTooltip()?.getElement();
+  if (el) requestAnimationFrame(() => el.classList.add('glide'));
+}
+
 function renderAircraft() {
   if (!mapVisible()) return;
   // During replay we freeze the live planes and show historical frames instead;
@@ -2291,14 +2400,17 @@ function renderAircraft() {
     const html = planeSvg(ac.iconKind || 'airliner', color, ac.track, ac.onGround);
     let entry = markers.get(ac.hex);
     const labelText = airlineLogoHtml(ac.flight) + esc(ac.flight || ac.registration || ac.hex.toUpperCase());
+    const smooth = smoothOn();
+    if (smooth) motionUpdate(ac, Date.now()); else motion.delete(ac.hex);
     if (!entry) {
       const icon = L.divIcon({ className: 'plane-icon', html, iconSize: [26, 26], iconAnchor: [13, 13] });
-      const marker = L.marker([ac.lat, ac.lon], { icon }).addTo(map);
+      const start = smooth ? motionPredict(motion.get(ac.hex), Date.now()) : [ac.lat, ac.lon];
+      const marker = L.marker(start, { icon }).addTo(map);
       marker.on('click', () => selectAircraft(ac.hex));
       entry = { marker, trail: null, lastHtml: html, labeled: false };
       markers.set(ac.hex, entry);
     } else {
-      entry.marker.setLatLng([ac.lat, ac.lon]);
+      if (!smooth) entry.marker.setLatLng([ac.lat, ac.lon]); // smooth mode: motionTick moves it
       if (entry.lastHtml !== html) {
         entry.marker.setIcon(L.divIcon({ className: 'plane-icon', html, iconSize: [26, 26], iconAnchor: [13, 13] }));
         entry.lastHtml = html;
@@ -2310,6 +2422,7 @@ function renderAircraft() {
         permanent: true, direction: 'right', offset: [14, 0], className: 'plane-label'
       });
       entry.labeled = true;
+      glideLabel(entry); // label glides with its plane (same transition) — no lag/jitter
     } else if (!state.showLabels && entry.labeled) {
       entry.marker.unbindTooltip();
       entry.labeled = false;
@@ -2333,6 +2446,7 @@ function renderAircraft() {
       map.removeLayer(entry.marker);
       removeAllTrail(entry);
       markers.delete(hex);
+      motion.delete(hex);
     }
   }
   // the selected plane's trail persists until it actually leaves the map
@@ -2442,12 +2556,42 @@ function rowClasses(ac, base) {
   ].join(' ');
 }
 
+// Keyed, incremental list update. Rows are reused and only patched where something
+// changed (class, style, text), and only moved when the order changes — the panel is
+// never wiped and rebuilt, so no scrollbar flash, and scroll position / hover stay put.
+const listDom = { mode: '', head: '', parent: null, rows: new Map() };
+function syncListRows(parent, items, tag) {
+  const seen = new Set();
+  let prev = null;
+  for (const it of items) {
+    seen.add(it.key);
+    let el = listDom.rows.get(it.key);
+    if (!el) { el = document.createElement(tag); el.dataset.hex = it.key; listDom.rows.set(it.key, el); }
+    if (el.className !== it.cls) el.className = it.cls;
+    if (el._style !== it.style) { el.setAttribute('style', it.style); el._style = it.style; }
+    if (it.title != null && el._title !== it.title) { el.title = it.title; el._title = it.title; }
+    if (el._inner !== it.inner) { el.innerHTML = it.inner; el._inner = it.inner; }
+    const want = prev ? prev.nextSibling : parent.firstChild;
+    if (want !== el) parent.insertBefore(el, want);
+    prev = el;
+  }
+  for (const [k, el] of listDom.rows) if (!seen.has(k)) { el.remove(); listDom.rows.delete(k); }
+}
+
 function renderList() {
   const all = [...state.aircraft.values()].filter(classifiedVisible);
   $('#ac-count').textContent = `${all.length} aircraft`;
   const rows = sortRows(all).slice(0, 250);
+  const box = $('#ac-list');
+  const mode = state.listExpanded ? 'table' : 'compact';
+  if (listDom.mode !== mode || !listDom.parent || !box.contains(listDom.parent)) {
+    // (re)build the skeleton only when switching between compact and table view
+    box.innerHTML = mode === 'table' ? '<table class="ac-table"><thead><tr></tr></thead><tbody></tbody></table>' : '';
+    listDom.mode = mode; listDom.head = ''; listDom.rows = new Map();
+    listDom.parent = mode === 'table' ? box.querySelector('tbody') : box;
+  }
 
-  if (state.listExpanded) {
+  if (mode === 'table') {
     const { key, dir } = state.listSort;
     // hide the distance-from-receiver column for public (anonymous) viewers
     const cols = isAuthed() ? LIST_COLUMNS : LIST_COLUMNS.filter(([k]) => k !== 'distKm');
@@ -2457,29 +2601,27 @@ function renderList() {
         return `<th data-key="${k}" class="${k === key ? 'sorted' : ''}">${text}${k === key ? (dir > 0 ? ' ▲' : ' ▼') : ''}</th>`;
       }
     ).join('');
-    const body = rows
-      .map(
-        (ac) => `<tr class="${rowClasses(ac, '')}" data-hex="${ac.hex}" style="box-shadow: inset 4px 0 0 ${sourceColor(ac.source)}">
-          ${cols.map(([, , render]) => `<td>${render(ac)}</td>`).join('')}
-        </tr>`
-      )
-      .join('');
-    $('#ac-list').innerHTML = `<table class="ac-table"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table>`;
+    if (head !== listDom.head) { box.querySelector('thead tr').innerHTML = head; listDom.head = head; }
+    syncListRows(listDom.parent, rows.map((ac) => ({
+      key: ac.hex,
+      cls: rowClasses(ac, ''),
+      style: `box-shadow: inset 4px 0 0 ${sourceColor(ac.source)}`,
+      inner: cols.map(([, , render]) => `<td>${render(ac)}</td>`).join('')
+    })), 'tr');
     return;
   }
 
-  $('#ac-list').innerHTML = rows
-    .slice(0, 150)
-    .map(
-      (ac) => `<div class="${rowClasses(ac, 'ac-row')}" data-hex="${ac.hex}" style="border-left:4px solid ${sourceColor(ac.source)}" title="Source: ${sourceLabel(ac.source)}">
-        <div>
+  syncListRows(listDom.parent, rows.slice(0, 150).map((ac) => ({
+    key: ac.hex,
+    cls: rowClasses(ac, 'ac-row'),
+    style: `border-left:4px solid ${sourceColor(ac.source)}`,
+    title: `Source: ${sourceLabel(ac.source)}`,
+    inner: `<div>
           <div class="cs">${state.favorites.has(ac.hex) ? '⭐ ' : ''}${flagHtml(ac.country)}${esc(ac.flight || ac.registration || ac.hex.toUpperCase())}</div>
           <div class="meta">${esc(ac.type || ac.typeName || '')}</div>
         </div>
-        <div class="meta">${fmt.alt(ac.alt)}<br>${ac.distKm != null ? ac.distKm + ' km' : ''}</div>
-      </div>`
-    )
-    .join('');
+        <div class="meta">${fmt.alt(ac.alt)}<br>${ac.distKm != null ? ac.distKm + ' km' : ''}</div>`
+  })), 'div');
 }
 
 $('#ac-list').addEventListener('click', (e) => {
@@ -2566,7 +2708,7 @@ function updateScrub() {
   const { dayStart, dayEnd, vt } = state.replay;
   const frac = (vt - dayStart) / (dayEnd - dayStart);
   $('#rb-scrub').value = String(Math.round(Math.max(0, Math.min(1, frac)) * 1000));
-  $('#rb-clock').textContent = new Date(vt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+  $('#rb-clock').textContent = fmt.hms(vt);
 }
 
 async function fetchReplayFrame() {
@@ -2637,7 +2779,7 @@ $('#rb-scrub').addEventListener('input', (e) => {
   pauseReplay();
   const frac = parseInt(e.target.value, 10) / 1000;
   state.replay.vt = state.replay.dayStart + frac * (state.replay.dayEnd - state.replay.dayStart);
-  $('#rb-clock').textContent = new Date(state.replay.vt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+  $('#rb-clock').textContent = fmt.hms(state.replay.vt);
   fetchReplayFrame();
 });
 
@@ -2903,7 +3045,7 @@ async function loadDetailExtras(hex) {
         if (d.distToDestKm != null) etas.push(`${d.distToDestKm} km to go`);
         if (d.etaDestSec != null) {
           const eta = new Date(Date.now() + d.etaDestSec * 1000);
-          etas.push(`<b>ETA ${eta.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</b> (~${fmt.dur(d.etaDestSec)})`);
+          etas.push(`<b>ETA ${fmt.hm(eta)}</b> (~${fmt.dur(d.etaDestSec)})`);
         }
       }
       etas.push(`tracked since ${fmt.time(d.firstSeen)}`);
@@ -3233,7 +3375,7 @@ function renderRecords(r) {
 function fsList(sel, rows, key) {
   const el = $(sel);
   el.innerHTML = rows.length
-    ? rows.map((r) => `<div class="fs-row" title="First seen ${esc(new Date(r.first_seen).toLocaleString())}">
+    ? rows.map((r) => `<div class="fs-row" title="First seen ${esc(fmt.dateTime(r.first_seen))}">
         <span class="fs-name">${esc(r[key] || '—')}</span>
         <span class="fs-meta">${esc(new Date(r.first_seen).toLocaleDateString())}${r.count > 1 ? ` · ${Number(r.count).toLocaleString()}×` : ''}</span>
       </div>`).join('')
@@ -3803,7 +3945,8 @@ function renderHistory(rows) {
     const route = (r.origin || r.destination) ? `${esc(r.origin || '?')} → ${esc(r.destination || '?')}` : '—';
     const flags = [
       r.spotted ? '<span class="badge" title="In the Spotted list (plane-alert-db)">📖</span>' : '',
-      r.note ? `<span class="badge" title="${esc(r.note)}">📝</span>` : '',
+      r.favorite ? '<span class="badge" title="Favourite (logbook)">♥</span>' : '',
+      r.note ? `<span class="badge" title="Logbook: ${esc(r.note)}">📝</span>` : '',
       r.watch ? `<button class="hist-unwatch" data-id="${esc(r.watch.id)}" title="On your watchlist — click to remove">⭐✕</button>` : ''
     ].filter(Boolean).join(' ') || '—';
     const zones = (r.zones && r.zones.length) ? esc(r.zones.join(', ')) : '—';
@@ -3899,8 +4042,8 @@ function buildFlightLegend(title, flights) {
     const color = FLIGHT_COLORS[idx % FLIGHT_COLORS.length];
     const t0 = new Date(fp[0].ts), t1 = new Date(fp[fp.length - 1].ts);
     const sameDay = t0.toDateString() === t1.toDateString();
-    const d = (t) => t.toLocaleString([], { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
-    const when = `${d(t0)} – ${sameDay ? t1.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : d(t1)}`;
+    const d = (t) => fmt.dayTime(t);
+    const when = `${d(t0)} – ${sameDay ? fmt.hm(t1) : d(t1)}`;
     return `<button class="fl-row" data-i="${idx}"><span class="fl-dot" style="background:${color}"></span><span class="fl-n">${idx + 1}</span><span class="fl-when">${esc(when)}</span></button>`;
   }).join('');
   el.innerHTML = `<div class="fl-head"><span>🛰 ${esc(title)} · ${flights.length} flight${flights.length > 1 ? 's' : ''}</span><button class="fl-close" title="Hide tracks">✕</button></div>`
@@ -4034,6 +4177,8 @@ async function loadSettings() {
   const c = await (await fetch('/api/config')).json();
   state.config = c;
   applySafeModeUI();
+  applySeasonalDecor();
+  applyMotionMode();
   loadWebcamCustom();
   loadExtraSources();
   $('#s-src-mode').value = c.source?.mode || 'json';
@@ -4071,6 +4216,9 @@ async function loadSettings() {
   updateAiFab();
   loadHealth();
   $('#s-units').value = c.ui?.units || 'aviation';
+  if ($('#s-hourcycle')) $('#s-hourcycle').value = c.ui?.hourCycle || 'auto';
+  if ($('#s-smooth')) $('#s-smooth').checked = c.ui?.smoothMotion !== false;
+  if ($('#s-seasonal')) $('#s-seasonal').checked = c.ui?.seasonal !== false;
   $('#s-po-enabled').checked = c.pushover.enabled;
   $('#s-po-token').value = c.pushover.token;
   $('#s-po-user').value = c.pushover.user;
@@ -4193,7 +4341,7 @@ $('#s-restore-file').addEventListener('change', async (e) => {
   try {
     const m = await (await fetch('/api/backup/inspect', { method: 'POST', headers: { 'content-type': 'application/octet-stream' }, body: restoreFile })).json();
     if (m.error) { $('#s-restore-info').textContent = m.error; return; }
-    const when = m.createdAt ? new Date(m.createdAt).toLocaleString() : 'unknown date';
+    const when = m.createdAt ? fmt.dateTime(m.createdAt) : 'unknown date';
     $('#s-restore-info').textContent = `Backup from ${when}${m.version ? ` · v${m.version}` : ''}`;
     $('#s-restore-opts').classList.remove('hidden');
   } catch { $('#s-restore-info').textContent = 'Could not read the file.'; }
@@ -4319,7 +4467,12 @@ $('#s-save').addEventListener('click', async () => {
     airlineLogos: { enabled: $('#s-logos-enabled').checked },
     ticker: { maxItems: parseInt($('#s-ticker-max')?.value, 10) || 5, autoHideSec: parseInt($('#s-ticker-autohide')?.value, 10) || 0 },
     kiosk: { periodSec: parseInt($('#s-kiosk-period')?.value, 10) || 12, scenes: $$('#s-kiosk-scenes input[data-scene]:checked').map((el) => el.dataset.scene) },
-    ui: { units: $('#s-units').value }
+    ui: {
+      units: $('#s-units').value,
+      hourCycle: $('#s-hourcycle')?.value || 'auto',
+      smoothMotion: $('#s-smooth') ? $('#s-smooth').checked : true,
+      seasonal: $('#s-seasonal') ? $('#s-seasonal').checked : true
+    }
   };
   patch.skywatch = { bortle: parseInt($('#s-bortle').value, 10) || 4 };
   if ($('#s-owm').value.trim()) patch.weather = { openWeatherMapKey: $('#s-owm').value.trim() };
@@ -4425,7 +4578,7 @@ function wxWind(kmh, dir) {
 const wxTemp = (c) => (c == null ? '—' : `${Math.round(c)}°`);
 function wxHourLabel(iso) {
   const d = new Date(iso);
-  return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  return fmt.hm(d);
 }
 function wxDateHeading(iso) {
   return new Date(iso).toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' });
@@ -4705,7 +4858,7 @@ function showWxRadarFrame(i) {
   if (fr) {
     const t = new Date(fr.time * 1000);
     const future = fr.time * 1000 > Date.now();
-    $('#wx-radar-time').textContent = `${future ? 'forecast ' : ''}${t.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`;
+    $('#wx-radar-time').textContent = `${future ? 'forecast ' : ''}${fmt.hm(t)}`;
   }
 }
 function startWxRadarAnim() {
@@ -5238,6 +5391,8 @@ document.getElementById('safe-exit')?.addEventListener('click', () => setSafeMod
     applyBasemapKey();
     updateAiFab();
     applySafeModeUI();
+    applySeasonalDecor();
+    applyMotionMode();
   } catch { /* server starting */ }
   // Safe mode: do not start the live map, SSE or any periodic data fetches.
   if (state.config?.safeMode) return;

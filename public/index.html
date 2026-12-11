@@ -796,6 +796,19 @@
                 <option value="nl">Nederlands</option>
               </select>
             </label>
+            <label>Time format
+              <select id="s-hourcycle">
+                <option value="auto">Automatic (browser)</option>
+                <option value="h23">24-hour</option>
+                <option value="h12">12-hour (AM/PM)</option>
+              </select>
+            </label>
+          </div>
+          <p class="muted" style="margin:8px 0 4px">Dates and times follow your browser's language and time zone.
+            If you see AM/PM, your browser language is English (US) — pick <b>24-hour</b> to force it.</p>
+          <div class="row wrap">
+            <label class="toggle"><input type="checkbox" id="s-smooth" /> Smooth aircraft motion (predict position between updates)</label>
+            <label class="toggle"><input type="checkbox" id="s-seasonal" /> Seasonal greetings (Christmas, New Year, May the 4th)</label>
           </div>
         </div>
 

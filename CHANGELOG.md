@@ -2,6 +2,23 @@
 
 The app version is shown in **Settings** and reported by `GET /api/status`.
 
+## 1.93.0
+- **Smoother aircraft on the map.** Planes no longer freeze during short reception gaps and then "sprint"
+  to catch up. Between position reports the map now predicts the path (dead reckoning on ground speed and
+  track, capped at 30 s) and gently blends corrections in over a few seconds instead of jumping. Can be
+  switched off in **Settings → Units & display → Smooth aircraft motion**.
+- **Labels stay glued to their plane.** Aircraft labels now move with exactly the same timing as the icon,
+  so they no longer lag behind or jitter.
+- **Calmer aircraft list.** The list on the left of the map is now updated row by row instead of being
+  rebuilt every refresh, so the scrollbar no longer flickers and scroll position/hover stay put.
+- **Times follow your browser.** All times and dates use your browser's locale, format and time zone.
+  A new **Time format** setting (Automatic / 24-hour / 12-hour) lets you force 24-hour if your browser
+  language would otherwise show AM/PM.
+- **Seasonal greetings can be turned off.** New toggle in Settings for the Christmas / New Year touches.
+- **Wider pages.** Spotted, Statistics, Weather and the other pages now use the same wider layout as History.
+- **History flags tooltip fixed.** Hovering the note flag showed "[object Object]"; it now shows the logbook
+  note text, and favourites get their own ♥ flag.
+
 ## 1.92.0
 - **History "track" splits into separate flights.** Clicking **track** used to draw every recorded point
   between first- and last-seen as one tangled line, mixing multiple passes together. It now splits the

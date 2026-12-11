@@ -652,6 +652,9 @@ function snapshotAircraft(ac, tail, since = null) {
     rssi: ac.rssi ?? null,
     messages: ac.messages ?? null,
     seen: ac.seen ?? null,
+    // How old the position is (ms) at snapshot time — relative, so the browser can
+    // dead-reckon from the true fix time without depending on server/client clocks.
+    posAge: Number.isFinite(ac.posTs) ? Math.max(0, Date.now() - ac.posTs) : null,
     distKm: ac.distKm ?? null,
     firstSeen: ac.firstSeen,
     zones: ac.zones || [],

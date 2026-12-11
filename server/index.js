@@ -1090,12 +1090,13 @@ app.get('/api/history', requireAuth, (req, res) => {
     const padb = planeDbLookup(hex);
     let zones = [];
     try { zones = r.zones ? JSON.parse(r.zones) : []; } catch { zones = []; }
+    const nb = getNote(hex) || {}; // { favorite, note } — expose the text, not the object
     return {
       hex, registration: r.registration || null, type: r.type || null, callsign: r.callsign || null,
       airline: r.airline || null, origin: r.origin || null, destination: r.destination || null,
       firstSeen: r.first_seen, lastSeen: r.last_seen, visits: r.visits,
       maxAlt: r.max_alt ?? null, minAlt: r.min_alt ?? null, maxSpeed: r.max_speed ?? null, minDistKm: r.min_dist_km ?? null,
-      zones: Array.isArray(zones) ? zones : [], note: getNote(hex) || null,
+      zones: Array.isArray(zones) ? zones : [], note: (nb.note || '').trim() || null, favorite: !!nb.favorite,
       watch: w ? { id: w.id } : null, spotted: !!padb, tags: padb?.tags || null
     };
   });

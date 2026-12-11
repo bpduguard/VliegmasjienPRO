@@ -74,7 +74,7 @@ code { background: var(--bg2); padding: 1px 5px; border-radius: 4px; }
 .tab.active { display: block; }
 #tab-map.active { display: block; overflow: hidden; }
 
-.page { max-width: 1100px; margin: 0 auto; padding: 24px; }
+.page { max-width: 1500px; margin: 0 auto; padding: 24px; } /* same width on every tab */
 h2 { margin-top: 0; }
 .muted { color: var(--muted); font-weight: normal; font-size: 0.9em; }
 .row { display: flex; align-items: center; gap: 12px; margin: 10px 0; }
@@ -607,14 +607,19 @@ body.phone-mode #ticker { top: 96px; width: calc(100vw - 20px); }
 .hist-clickable.active .hist-track-hint::before { content: '● '; }
 
 /* plane markers */
-.plane-icon { transition: transform 0.5s linear; }
+.plane-icon { transition: transform var(--glide, 0.5s) linear; }
+/* Plane labels glide with exactly the same transition as their icon, so they stay
+   glued to the plane (the .glide class is added one frame after binding, so a new
+   label doesn't animate in from the map corner). */
+.leaflet-tooltip.plane-label.glide { transition: transform var(--glide, 0.5s) linear, opacity 0.2s linear; }
 /* Leaflet places markers with `transform` too, so while zooming (wheel, pinch,
    flyTo) the glide above would make planes lag behind the map and float back
    afterwards. Switch it off for the duration of a zoom — except during Leaflet's
    own animated zoom step (wheel, +/-, the settle after a pinch), where the
    markers must keep Leaflet's transition to move in step with the tiles. */
-.map-zooming .plane-icon { transition: none; }
-.map-zooming .leaflet-zoom-anim .plane-icon.leaflet-zoom-animated { transition: transform 0.25s cubic-bezier(0,0,0.25,1); }
+.map-zooming .plane-icon, .map-zooming .leaflet-tooltip.plane-label.glide { transition: none; }
+.map-zooming .leaflet-zoom-anim .plane-icon.leaflet-zoom-animated,
+.map-zooming .leaflet-zoom-anim .leaflet-tooltip.plane-label.glide.leaflet-zoom-animated { transition: transform 0.25s cubic-bezier(0,0,0.25,1); }
 .map-dot svg { display: block; overflow: visible; }
 /* receiver location: same look as the former 6 px Leaflet circleMarker */
 .receiver-dot { box-sizing: border-box; border: 3px solid #38bdf8; border-radius: 50%; background: rgba(56, 189, 248, 0.9); }
@@ -852,7 +857,7 @@ body.phone-mode .wx-acts { grid-template-columns: 1fr 1fr; }
 .twofa-secret { font-family: ui-monospace, monospace; letter-spacing: 1px; color: var(--accent); background: var(--bg2); border: 1px solid var(--border); border-radius: 7px; padding: 6px 9px; display: inline-block; margin-top: 3px; user-select: all; }
 
 /* ============================== WEATHER TAB ============================== */
-.wx-page { max-width: 1000px; }
+.wx-page { max-width: 1500px; }
 .wx-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .wx-head h2 { margin: 0; }
 .wx-head-ctl { display: flex; align-items: center; gap: 10px; }
