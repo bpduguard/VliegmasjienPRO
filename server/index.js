@@ -6,7 +6,7 @@ import crypto from 'node:crypto';
 import { loadConfig, getConfig, saveConfig, publicConfig, DATA_DIR } from './config.js';
 import { initDb, aircraftHistory, recentAlerts, statsSummary, aircraftDbCount, bulkImportAircraftDb, logStorageInfo, purgeLogs, getAircraftTrack, recordsSummary, getNote, setNote, listNotes, favoriteHexes, historyRows, historyIndex, noteFlags, HISTORY_SORT_KEYS, historySortDefaultDir } from './db.js';
 import {
-  loadPlaneDbFromDisk, refreshPlaneDb, planeDbMeta, planeDbLookup, planeDbSearch, aircraftDbError, lookupRoute
+  loadPlaneDbFromDisk, refreshPlaneDb, planeDbMeta, planeDbLookup, planeDbSearch, planeDbOperatorHexes, aircraftDbError, lookupRoute
 } from './enrich.js';
 import { lookupPhoto, extFetch, photoServiceError, parseCsvLine, aircraftDbLocal, lookupAircraft } from './enrich.js';
 import {
@@ -1090,6 +1090,7 @@ app.get('/api/history', requireAuth, (req, res) => {
   const sort = [...HISTORY_SORT_KEYS, 'flags'].includes(req.query.sort) ? req.query.sort : 'last';
   const dir = ['asc', 'desc'].includes(req.query.dir) ? req.query.dir : (sort === 'flags' ? 'desc' : historySortDefaultDir(sort));
   const q = String(req.query.q || '').slice(0, 100);
+  const opHexes = planeDbOperatorHexes(q);
   const wl = getConfig().watchlist || [];
   const watchFor = (hex, reg, cs) => wl.find((e) => (e.icao && e.icao.toLowerCase() === hex)
     || (e.registration && reg && e.registration.toUpperCase() === reg)
@@ -1099,7 +1100,7 @@ app.get('/api/history', requireAuth, (req, res) => {
     // Flags live outside SQL (config watchlist, plane-alert-db, logbook): score every
     // matching aircraft, sort, then fetch full rows for just this page.
     const notes = noteFlags();
-    const scored = historyIndex({ q }).map((r) => {
+    const scored = historyIndex({ q, opHexes }).map((r) => {
       const n = notes.get(r.hex);
       const score = (watchFor(r.hex, (r.registration || '').toUpperCase(), (r.callsign || '').toUpperCase()) ? 8 : 0)
         + (planeDbLookup(r.hex) ? 4 : 0) + (n?.favorite ? 2 : 0) + (n?.note ? 1 : 0);
@@ -1110,9 +1111,9 @@ app.get('/api/history', requireAuth, (req, res) => {
     total = scored.length;
     const pageHexes = scored.slice((page - 1) * limit, page * limit).map((r) => r.hex);
     const pos = new Map(pageHexes.map((h, i) => [h, i]));
-    rows = historyRows({ q, hexes: pageHexes }).rows.sort((a, b) => pos.get(a.hex) - pos.get(b.hex));
+    rows = historyRows({ q, opHexes, hexes: pageHexes }).rows.sort((a, b) => pos.get(a.hex) - pos.get(b.hex));
   } else {
-    ({ total, rows } = historyRows({ q, limit, offset: (page - 1) * limit, sort, dir }));
+    ({ total, rows } = historyRows({ q, opHexes, limit, offset: (page - 1) * limit, sort, dir }));
   }
   const out = rows.map((r) => {
     const hex = r.hex;
@@ -1123,7 +1124,8 @@ app.get('/api/history', requireAuth, (req, res) => {
     const nb = getNote(hex) || {}; // { favorite, note } — expose the text, not the object
     return {
       hex, registration: r.registration || null, type: r.type || null, callsign: r.callsign || null,
-      airline: r.airline || null, origin: r.origin || null, destination: r.destination || null,
+      airline: r.airline || null, operator: padb?.operator || r.db_operator || null,
+      origin: r.origin || null, destination: r.destination || null,
       firstSeen: r.first_seen, lastSeen: r.last_seen, visits: r.visits,
       maxAlt: r.max_alt ?? null, minAlt: r.min_alt ?? null, maxSpeed: r.max_speed ?? null, minDistKm: r.min_dist_km ?? null,
       zones: Array.isArray(zones) ? zones : [], note: (nb.note || '').trim() || null, favorite: !!nb.favorite,

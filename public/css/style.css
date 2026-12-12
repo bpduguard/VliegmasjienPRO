@@ -1390,6 +1390,8 @@ body.safe-mode #topbar { margin-top: 44px; }
 .hist-thumb { width: 64px; height: 42px; object-fit: cover; border-radius: 6px; background: #0c1120; display: block; cursor: pointer; }
 .hist-zones { max-width: 200px; white-space: normal !important; font-size: 0.85em; color: var(--muted); }
 .hist-flags { white-space: nowrap; }
+#hist-table td.hist-operator { white-space: normal; min-width: 120px; max-width: 220px; }
+.hist-op { font-size: 0.85em; }
 .hist-track, .hist-unwatch { padding: 3px 8px; font-size: 0.82em; border: 1px solid var(--border); border-radius: 7px; background: var(--panel); color: var(--text); cursor: pointer; }
 .hist-track:hover, .hist-unwatch:hover { border-color: var(--accent); }
 .pager { display: flex; gap: 8px; align-items: center; justify-content: center; margin-top: 14px; flex-wrap: wrap; }

@@ -470,7 +470,7 @@
       <p class="muted">Search and browse everything seen on the map, with the same detail as the aircraft panel.
         Click a column header to sort, a photo to enlarge (use ‹ › or the arrow keys to browse), <b>track</b> to draw its recorded path on the map.</p>
       <div class="row wrap">
-        <input id="hist-search" type="search" placeholder="Search registration, hex, type, callsign, airline…" size="34" />
+        <input id="hist-search" type="search" placeholder="Search registration, hex, type, callsign, airline, operator…" size="34" />
         <label>Sort
           <select id="hist-sort">
             <option value="last">Last seen</option>
@@ -480,6 +480,7 @@
             <option value="type">Type</option>
             <option value="callsign">Flight</option>
             <option value="route">Route</option>
+            <option value="operator">Airline / operator</option>
             <option value="maxAlt">Max altitude</option>
             <option value="minAlt">Min altitude</option>
             <option value="maxSpeed">Max speed</option>
@@ -502,7 +503,7 @@
         <table class="table" id="hist-table">
           <thead><tr>
             <th></th><th data-sort="reg">Registration</th><th data-sort="hex">Hex</th><th data-sort="type">Type</th>
-            <th data-sort="callsign">Flight</th><th data-sort="route">Route</th>
+            <th data-sort="callsign">Flight</th><th data-sort="operator">Airline / operator</th><th data-sort="route">Route</th>
             <th data-sort="maxAlt">Max alt</th><th data-sort="minAlt">Min alt</th><th data-sort="maxSpeed">Max spd</th>
             <th data-sort="dist">Closest</th><th data-sort="first">First seen</th><th data-sort="last">Last seen</th>
             <th data-sort="visits">Visits</th><th data-sort="zones">Zones</th><th data-sort="flags">Flags</th><th></th>
