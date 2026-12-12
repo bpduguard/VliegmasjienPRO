@@ -647,14 +647,13 @@ app.get('/api/worldclock', async (req, res) => {
   catch { res.status(502).json({ error: 'world weather unavailable' }); }
 });
 
-// Optional AI assistant. Auth-only (it uses the owner's key + their data). A tiny
-// throttle guards against runaway key usage. The context is built from the app's
+// Optional AI assistant (local Ollama). Auth-only (it uses the owner's data). A tiny
+// throttle guards against a flood of requests to the model. The context is built from the app's
 // own derived data only — never the receiver coordinates or any secret.
 let lastAiCall = 0;
 app.post('/api/ai/ask', requireAuth, async (req, res) => {
   const cfg = getConfig().ai || {};
   if (!cfg.enabled) return res.status(400).json({ error: 'AI assistant is off — enable it in Settings.' });
-  if (cfg.provider !== 'ollama' && !cfg.apiKey) return res.status(400).json({ error: 'No API key configured for the AI assistant.' });
   const q = String(req.body?.question || '').trim();
   if (!q) return res.status(400).json({ error: 'Empty question.' });
   if (Date.now() - lastAiCall < 2000) return res.status(429).json({ error: 'Even geduld — net een vraag gesteld.' });
@@ -671,8 +670,8 @@ app.post('/api/ai/ask', requireAuth, async (req, res) => {
     const answer = await askAssistant(q, context, req.body?.lang === 'nl' ? 'nl' : 'en');
     res.json({ answer });
   } catch (e) {
-    const msg = e.code === 'api' ? `Provider error: ${e.message}` : (e.message || 'AI request failed');
-    res.status(e.code === 'api' && e.status === 401 ? 401 : 502).json({ error: msg });
+    const msg = e.code === 'api' ? `Ollama error: ${e.message}` : (e.message || 'AI request failed');
+    res.status(e.code === 'config' ? 400 : 502).json({ error: msg });
   }
 });
 

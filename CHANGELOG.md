@@ -2,6 +2,20 @@
 
 The app version is shown in **Settings** and reported by `GET /api/status`.
 
+## 1.96.0
+- **History: flight details.** After opening an aircraft's track from History, click a flight on the map
+  (or in the flight list) to open its details pane: start and end time, duration, distance tracked, highest
+  and lowest altitude, top and average speed, closest approach, altitude profile and the route recorded for
+  it, plus the photo, logbook and watchlist buttons. The other flights are dimmed. Close the pane (✕ or a
+  click on the empty map) and the tracks stay, so you can pick the next flight; **← Back to History** still
+  returns to the list.
+- **AI assistant: Ollama only.** The assistant now runs only on a local model via Ollama, with no cloud
+  provider and no API key. A previously saved Anthropic key is deleted from the config on upgrade; set your
+  Ollama URL and model in **Settings → AI assistant**. The URL must be http:// or https://, and redirects
+  are not followed.
+- **Removed: seasonal greetings.** The Christmas, New Year and May the 4th decorations around the logo
+  and their setting are gone.
+
 ## 1.95.0
 - **New: Datalink (ACARS / VDL2 / CPDLC).** Feed VliegmasjienPRO the JSON from **dumpvdl2**, **acarsdec**,
   **vdlm2dec**, **dumphfdl** or **acars_router** — the decoders docker-acarshub uses — over UDP (decoders push
