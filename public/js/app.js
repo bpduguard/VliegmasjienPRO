@@ -3035,7 +3035,7 @@ $('#d-follow').addEventListener('click', () => {
 $('#d-watch-add').addEventListener('click', async () => {
   const ac = selectedAc();
   if (!ac) return;
-  await fetch('/api/watchlist', {
+  const r = await fetch('/api/watchlist', {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify({
@@ -3043,7 +3043,8 @@ $('#d-watch-add').addEventListener('click', async () => {
       operator: ac.operator || ac.airline || '', type: ac.typeName || ac.type || '',
       icaoType: ac.type || '', category: ac.category || '', notify: true
     })
-  });
+  }).catch(() => null);
+  if (!r?.ok) { toast({ kind: 'test', title: 'Watchlist', message: 'Could not add to the watchlist.' }); return; }
   toast({ kind: 'watchlist', title: 'Added to watchlist', message: ac.registration || ac.flight || ac.hex.toUpperCase() });
   await refreshWatchState();
 });
@@ -3051,7 +3052,8 @@ $('#d-watch-remove').addEventListener('click', async () => {
   const ac = selectedAc();
   const entry = watchEntryFor(ac);
   if (!entry) return;
-  await fetch(`/api/watchlist/${entry.id}`, { method: 'DELETE' });
+  const r = await fetch(`/api/watchlist/${encodeURIComponent(entry.id)}`, { method: 'DELETE' }).catch(() => null);
+  if (!r?.ok) { toast({ kind: 'test', title: 'Watchlist', message: 'Could not remove from the watchlist.' }); return; }
   toast({ kind: 'watchlist', title: 'Removed from watchlist', message: ac.registration || ac.flight || ac.hex.toUpperCase() });
   await refreshWatchState();
 });

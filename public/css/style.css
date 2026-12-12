@@ -557,6 +557,8 @@ body.phone-mode #ticker { top: 96px; width: calc(100vw - 20px); }
   padding: 14px;
 }
 #detail.hidden { display: none; }
+/* Detail panel: only one of the two watchlist buttons shows (refreshWatchButtons). */
+#d-watch-add.hidden, #d-watch-remove.hidden { display: none; }
 .detail-head { display: flex; justify-content: space-between; align-items: start; }
 #d-callsign { font-size: 1.35rem; font-weight: 700; color: var(--accent); }
 #d-sub { color: var(--muted); font-size: 0.88rem; margin-top: 2px; }
