@@ -2,6 +2,12 @@
 
 The app version is shown in **Settings** and reported by `GET /api/status`.
 
+## 1.97.1
+- **Aircraft details: one watchlist button.** The panel now shows only **Add to watchlist** when the
+  aircraft isn't on your watchlist, and only **Remove from watchlist** when it is, instead of both.
+- The watchlist button is no longer shown in the public view, where it couldn't work, and you now get a
+  message if adding or removing fails instead of a false "Added to watchlist".
+
 ## 1.97.0
 - **History: airline / operator column.** The History table now shows who flies each aircraft: the airline
   from its callsign, or else the registered operator (from plane-alert-db or the aircraft database). When the
