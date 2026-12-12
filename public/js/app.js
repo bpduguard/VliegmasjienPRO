@@ -202,92 +202,6 @@ if ('serviceWorker' in navigator) {
   });
 }
 
-// ----------------------------------------------------------------- seasonal logo ✨
-// A little festive decoration around the logo on a few special dates. Purely
-// cosmetic, client-side, and date-gated. (?season=xmas|nye|starwars forces one.)
-function currentSeason() {
-  try {
-    const q = new URLSearchParams(location.search).get('season');
-    if (q && ['xmas', 'nye', 'starwars'].includes(q)) return q;
-  } catch { /* ignore */ }
-  const d = new Date(), m = d.getMonth() + 1, day = d.getDate();
-  if (m === 12 && day >= 11 && day <= 26) return 'xmas';          // Christmas + the two weeks before
-  if ((m === 12 && day === 31) || (m === 1 && day === 1)) return 'nye'; // New Year's Eve / Day
-  if (m === 5 && day === 4) return 'starwars';                    // May the 4th
-  return null;
-}
-function buildXmas(fx) {
-  const flakes = ['❄', '❅', '•', '·'];
-  for (let i = 0; i < 20; i++) {
-    const f = document.createElement('span');
-    f.className = 'snowflake';
-    f.textContent = flakes[i % flakes.length];
-    f.style.left = (Math.random() * 100) + '%';
-    f.style.animationDuration = (3 + Math.random() * 4).toFixed(2) + 's';
-    f.style.animationDelay = (-Math.random() * 6).toFixed(2) + 's';
-    f.style.fontSize = (6 + Math.random() * 8).toFixed(0) + 'px';
-    f.style.opacity = (0.5 + Math.random() * 0.5).toFixed(2);
-    fx.appendChild(f);
-  }
-  const sleigh = document.createElement('div');
-  sleigh.className = 'sleigh';
-  sleigh.textContent = '🦌🦌🛷🎅';
-  fx.appendChild(sleigh);
-}
-function buildNye(fx) {
-  const colors = ['#ffd54a', '#ff5a5a', '#5ad1ff', '#b67bff', '#7dff9e'];
-  const spots = [20, 46, 70, 88];
-  spots.forEach((left, idx) => {
-    const fw = document.createElement('div');
-    fw.className = 'firework';
-    fw.style.left = left + '%';
-    fw.style.setProperty('--c', colors[idx % colors.length]);
-    fw.style.setProperty('--delay', (idx * 1.1).toFixed(2) + 's');
-    const rocket = document.createElement('span');
-    rocket.className = 'fw-rocket';
-    fw.appendChild(rocket);
-    const burst = document.createElement('span');
-    burst.className = 'fw-burst';
-    for (let p = 0; p < 12; p++) {
-      const particle = document.createElement('i');
-      particle.style.setProperty('--a', (p * 30) + 'deg');
-      burst.appendChild(particle);
-    }
-    fw.appendChild(burst);
-    fx.appendChild(fw);
-  });
-}
-function buildStarwars(brand) {
-  const saber = document.createElement('span');
-  saber.className = 'brand-decor saber';
-  saber.innerHTML = '<span class="saber-hilt"></span><span class="saber-blade"></span>';
-  brand.appendChild(saber);
-}
-// Settings → Display → "Seasonal greetings". The server setting wins once config is
-// loaded; until then a per-browser cache avoids a flash of decorations on page load.
-function seasonalEnabled() {
-  const v = state.config?.ui?.seasonal;
-  if (typeof v === 'boolean') {
-    try { localStorage.setItem('vmp-seasonal', v ? '1' : '0'); } catch { /* */ }
-    return v;
-  }
-  try { return localStorage.getItem('vmp-seasonal') !== '0'; } catch { return true; }
-}
-function applySeasonalDecor() {
-  const fx = $('#season-fx'), brand = $('#brand');
-  if (!fx || !brand) return;
-  document.body.classList.remove('season-xmas', 'season-nye', 'season-starwars');
-  fx.innerHTML = '';
-  brand.querySelectorAll('.brand-decor').forEach((n) => n.remove());
-  const s = currentSeason();
-  if (!s || !seasonalEnabled()) return;
-  document.body.classList.add('season-' + s);
-  if (s === 'xmas') buildXmas(fx);
-  else if (s === 'nye') buildNye(fx);
-  else if (s === 'starwars') buildStarwars(brand);
-}
-applySeasonalDecor();
-
 // ----------------------------------------------------------------- i18n (English default, Dutch optional)
 // Safe & additive: English is the source text that lives in the HTML. A Dutch
 // translation is overlaid only for elements that have a matching key; anything
@@ -2439,7 +2353,7 @@ function renderAircraft() {
     if (state.showAllTrails && state.selected !== ac.hex) drawAllTrail(entry, ac);
     else if (entry.trail) removeAllTrail(entry);
     // selected: accumulate + draw the full trail (with visible gaps) + follow
-    if (state.selected === ac.hex) {
+    if (state.selected === ac.hex && !state.flightDetail) {
       if (selTrailHex !== ac.hex) { clearSelTrail(); selTrailHex = ac.hex; }
       mergeSelTrail(ac.trail);
       drawSelTrail();
@@ -2497,6 +2411,7 @@ function autoFollowTick() {
 // Select + follow a plane without re-entering renderAircraft (avoids recursion
 // when called from inside the render pass). Mirrors selectAircraft's side panel.
 function autoSelect(hex, ac) {
+  if (state.flightDetail) { clearHistTrack(); leaveFlightMode(); }
   state.selected = hex;
   state.follow = true;
   $('#detail').classList.remove('hidden');
@@ -2847,7 +2762,8 @@ function inVisibleMap(ll, margin = 24) {
 async function selectAircraft(hex, pan = false) {
   // A manual pick takes over from auto-follow.
   if (state.autoFollow) { state.autoFollow = false; $('#autofollow-btn').classList.remove('active'); }
-  if (hex !== state.selected) clearHistTrack(); // drop a previous plane's historical track
+  if (hex !== state.selected || state.flightDetail) clearHistTrack(); // drop a previous plane's historical track
+  leaveFlightMode();
   state.selected = hex;
   state.follow = false;
   $('#d-follow').classList.remove('active');
@@ -2921,7 +2837,7 @@ function updateDetailLive(ac) {
 
 // Compact altitude-vs-time sparkline from the aircraft's recent trail
 // ([lat, lon, alt, ts] points). Coloured by altitude like the map tracks.
-function renderAltChart(ac) {
+function renderAltChart(ac, spanLabel = null) {
   const box = $('#d-alt-chart');
   if (!box) return;
   const pts = (ac.trail || [])
@@ -2943,7 +2859,7 @@ function renderAltChart(ac) {
   const mins = Math.max(1, Math.round(span / 60000));
   box.innerHTML =
     `<svg class="alt-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="altitude over time">${segs}</svg>` +
-    `<div class="alt-chart-meta"><span>${esc(fmt.alt(amin))}</span><span>peak ${esc(fmt.alt(amax))}</span><span>last ${mins} min</span></div>`;
+    `<div class="alt-chart-meta"><span>${esc(fmt.alt(amin))}</span><span>peak ${esc(fmt.alt(amax))}</span><span>${spanLabel ? esc(spanLabel) : `last ${mins} min`}</span></div>`;
 }
 
 function badgeClass(ac) {
@@ -2996,7 +2912,7 @@ $('#d-fav')?.addEventListener('click', async () => {
 $('#d-note')?.addEventListener('change', saveNote);
 $('#d-note')?.addEventListener('blur', saveNote);
 
-async function loadDetailExtras(hex) {
+async function loadDetailExtras(hex, { route = true } = {}) {
   // photo (image via the cached proxy; metadata for the credit/link)
   $('#d-photo').innerHTML = '';
   fetch(`/api/aircraft/${hex}/photo`)
@@ -3013,9 +2929,9 @@ async function loadDetailExtras(hex) {
     })
     .catch(() => {});
 
-  // route + ETA
-  $('#d-route').textContent = 'Looking up route…';
-  fetch(`/api/aircraft/${hex}`)
+  // route + ETA (live aircraft only; a recorded flight fills its own route)
+  if (route) $('#d-route').textContent = 'Looking up route…';
+  if (route) fetch(`/api/aircraft/${hex}`)
     .then((r) => r.json())
     .then((d) => {
       if (state.selected !== hex) return;
@@ -3083,7 +2999,17 @@ async function loadDetailExtras(hex) {
   loadDetailDatalink(hex);
 }
 
+// Leaving a recorded flight's details for a live aircraft: restore the live-only bits.
+function leaveFlightMode() {
+  if (!state.flightDetail) return;
+  state.flightDetail = null;
+  document.body.classList.remove('fl-detail');
+  if ($('#d-follow')) $('#d-follow').style.display = '';
+  $('#d-zones-section').style.display = state.zones.length ? '' : 'none';
+}
 $('#d-close').addEventListener('click', () => {
+  // A recorded flight: just close its details, keep the tracks to pick another one.
+  if (state.flightDetail) { closeFlightDetail(); return; }
   if (state.autoFollow) { state.autoFollow = false; $('#autofollow-btn').classList.remove('active'); }
   state.selected = null;
   state.follow = false;
@@ -3096,6 +3022,7 @@ $('#d-close').addEventListener('click', () => {
 // clicks on to the map, so tapping another plane still just switches selection;
 // left alone while measuring, where map clicks place points.
 map.on('click', () => {
+  if (Date.now() - flightClickAt < 400) return; // that click was on a recorded flight
   if (state.measureOn || $('#detail').classList.contains('hidden')) return;
   $('#d-close').click();
 });
@@ -3106,7 +3033,7 @@ $('#d-follow').addEventListener('click', () => {
   if (state.follow && ac?.lat != null) { const z = Math.max(map.getZoom(), 9); map.setView(centerShowing([ac.lat, ac.lon], z), z); }
 });
 $('#d-watch-add').addEventListener('click', async () => {
-  const ac = state.aircraft.get(state.selected);
+  const ac = selectedAc();
   if (!ac) return;
   await fetch('/api/watchlist', {
     method: 'POST',
@@ -3121,7 +3048,7 @@ $('#d-watch-add').addEventListener('click', async () => {
   await refreshWatchState();
 });
 $('#d-watch-remove').addEventListener('click', async () => {
-  const ac = state.aircraft.get(state.selected);
+  const ac = selectedAc();
   const entry = watchEntryFor(ac);
   if (!entry) return;
   await fetch(`/api/watchlist/${entry.id}`, { method: 'DELETE' });
@@ -3426,8 +3353,13 @@ function watchEntryFor(ac) {
     || (w.callsign && cs && w.callsign.toUpperCase() === cs)) || null;
 }
 // Show "Add" or "Remove from watchlist" in the detail panel for the selected aircraft.
+// The aircraft the details panel shows: live, or the recorded flight's aircraft.
+function selectedAc() {
+  if (state.flightDetail) return state.aircraft.get(state.selected) || state.flightDetail.ac;
+  return state.aircraft.get(state.selected);
+}
 function refreshWatchButtons() {
-  const ac = state.aircraft.get(state.selected);
+  const ac = selectedAc();
   const onList = !!watchEntryFor(ac);
   $('#d-watch-add')?.classList.toggle('hidden', onList);
   $('#d-watch-remove')?.classList.toggle('hidden', !onList);
@@ -4028,13 +3960,16 @@ function renderHistory(rows) {
 // multiple passes (a scheduled flight several times a day) or back-and-forth sessions
 // don't read as one tangled line. A gap > 30 min between points = a new flight; a
 // short gap (signal loss) is kept within the flight and drawn dashed. Each flight gets
-// its own colour + a numbered start marker, and a legend lets you isolate one.
+// its own colour + a numbered start marker; clicking one opens its details pane.
 const FLIGHT_GAP_MS = 30 * 60 * 1000;
 const FLIGHT_COLORS = ['#38bdf8', '#f59e0b', '#a855f7', '#22c55e', '#f43f5e', '#ec4899', '#14b8a6', '#eab308', '#60a5fa', '#fb923c'];
 let flightLayers = [];
+let flightData = null;      // { hex, label, flights: [[pt,…],…] } for the tracks on the map
+let flightClickAt = 0;      // a track click must not also count as an empty-map click
 function clearFlightTracks() {
   for (const l of flightLayers) { try { map.removeLayer(l); } catch { /* */ } }
   flightLayers = [];
+  flightData = null;
   document.getElementById('flight-legend')?.remove();
   histState.fromHistory = false;
 }
@@ -4056,15 +3991,15 @@ async function showHistoryTrack(hex, from, to, label) {
   const bounds = [];
   flights.forEach((fp, idx) => {
     const color = FLIGHT_COLORS[idx % FLIGHT_COLORS.length];
-    const layer = L.layerGroup();
+    const layer = L.featureGroup();
     let seg = [];
-    const flush = () => { if (seg.length >= 2) L.polyline(seg, { color, weight: 3, opacity: 0.9 }).addTo(layer); };
+    const flush = () => { if (seg.length >= 2) L.polyline(seg, { color, weight: 3, opacity: 0.9, bubblingMouseEvents: false, className: 'flight-line' }).addTo(layer); };
     const SIGNAL_LOSS_MS = 120000; // within a flight, a gap longer than this = signal loss (dashed)
     for (let i = 0; i < fp.length; i++) {
       const ll = [fp[i].lat, fp[i].lon]; bounds.push(ll);
       if (i > 0 && fp[i].ts - fp[i - 1].ts > SIGNAL_LOSS_MS) { // signal loss within the flight
         flush();
-        L.polyline([[fp[i - 1].lat, fp[i - 1].lon], ll], { color, weight: 1.5, opacity: 0.45, dashArray: '4 6' }).addTo(layer);
+        L.polyline([[fp[i - 1].lat, fp[i - 1].lon], ll], { color, weight: 1.5, opacity: 0.45, dashArray: '4 6', bubblingMouseEvents: false, className: 'flight-line' }).addTo(layer);
         seg = [ll]; continue;
       }
       seg.push(ll);
@@ -4074,8 +4009,18 @@ async function showHistoryTrack(hex, from, to, label) {
     L.marker([f0.lat, f0.lon], { icon: L.divIcon({ className: 'flight-num', html: `<span style="background:${color}">${idx + 1}</span>`, iconSize: [22, 22], iconAnchor: [11, 11] }) })
       .bindTooltip(`Flight ${idx + 1} · ${fmt.dateTime(f0.ts)}`, { direction: 'top' }).addTo(layer);
     L.marker([f1.lat, f1.lon], { icon: L.divIcon({ className: 'flight-num flight-end', html: `<span style="border-color:${color}">${idx + 1}</span>`, iconSize: [18, 18], iconAnchor: [9, 9] }) }).addTo(layer);
+    // A 3 px line is nearly impossible to hit with a mouse, let alone a finger: an
+    // invisible, wide copy of the whole flight takes the clicks (and the hover tooltip).
+    L.polyline(fp.map((p) => [p.lat, p.lon]), { color, weight: 18, opacity: 0, hit: true, bubblingMouseEvents: false, className: 'flight-hit' })
+      .bindTooltip(`Flight ${idx + 1} · click for details`, { sticky: true }).addTo(layer);
+    layer.on('click', (e) => {
+      flightClickAt = Date.now();
+      if (e.originalEvent) L.DomEvent.stopPropagation(e.originalEvent);
+      showFlightDetail(idx);
+    });
     layer.addTo(map); flightLayers.push(layer);
   });
+  flightData = { hex, label: label || hex.toUpperCase(), flights };
   buildFlightLegend(label || hex.toUpperCase(), flights);
   state.follow = false; $('#d-follow')?.classList.remove('active');
   if (bounds.length) { try { map.fitBounds(L.latLngBounds(bounds).pad(0.15), { maxZoom: 11 }); } catch { /* */ } }
@@ -4083,6 +4028,7 @@ async function showHistoryTrack(hex, from, to, label) {
 // Return from a History "track" to the History page, where you left it (same page,
 // search, sort and scroll position), with the aircraft you just viewed highlighted.
 function backToHistory() {
+  if (state.flightDetail) closeFlightDetail();
   clearHistTrack();
   document.querySelector('#tabs button[data-tab="history"]')?.click();
 }
@@ -4100,16 +4046,154 @@ function buildFlightLegend(title, flights) {
   }).join('');
   el.innerHTML = `<div class="fl-head"><span>🛰 ${esc(title)} · ${flights.length} flight${flights.length > 1 ? 's' : ''}</span><button class="fl-close" title="Hide tracks">✕</button></div>`
     + `<div class="fl-body">${rows}</div>`
-    + (flights.length > 1 ? '<div class="fl-hint muted">Click a flight to isolate it</div>' : '');
+    + '<div class="fl-hint muted">Click a flight (here or on the map) for its details</div>';
   document.body.appendChild(el);
-  let isolated = null;
-  el.querySelector('.fl-close').addEventListener('click', clearFlightTracks);
+  el.querySelector('.fl-close').addEventListener('click', () => {
+    if (state.flightDetail) closeFlightDetail();
+    clearFlightTracks();
+  });
   el.querySelectorAll('.fl-row').forEach((b) => b.addEventListener('click', () => {
     const i = +b.dataset.i;
-    isolated = (isolated === i) ? null : i;
-    flightLayers.forEach((l, j) => { if (isolated == null || j === isolated) l.addTo(map); else l.remove(); });
-    el.querySelectorAll('.fl-row').forEach((r) => r.classList.toggle('active', isolated != null && +r.dataset.i === isolated));
+    if (state.flightDetail && state.flightDetail.idx === i) closeFlightDetail();
+    else showFlightDetail(i);
   }));
+}
+
+// ---- details pane for one recorded flight (History → track → click a flight)
+// Reuses the aircraft details panel, filled from the recorded track points plus the
+// matching sighting, instead of live data. Closing it keeps the tracks on the map, so
+// another flight can be picked straight away.
+function highlightFlight(idx) {
+  flightLayers.forEach((layer, j) => {
+    const on = idx == null || j === idx;
+    layer.eachLayer((l) => { if (l.setStyle && !l.options.hit) l.setStyle({ opacity: on ? (l.options.dashArray ? 0.45 : 0.9) : 0.15 }); });
+    if (on && idx != null) layer.eachLayer((l) => l.bringToFront?.());
+  });
+  document.querySelectorAll('#flight-legend .fl-row').forEach((r) => r.classList.toggle('active', idx != null && +r.dataset.i === idx));
+}
+function closeFlightDetail() {
+  state.flightDetail = null;
+  document.body.classList.remove('fl-detail');
+  state.selected = null;
+  if ($('#d-follow')) $('#d-follow').style.display = '';
+  $('#detail').classList.add('hidden');
+  highlightFlight(null);
+  renderAircraft();
+}
+async function showFlightDetail(idx) {
+  if (!flightData || !flightData.flights[idx]) return;
+  const { hex, flights } = flightData;
+  const fp = flights[idx];
+  if (state.autoFollow) { state.autoFollow = false; $('#autofollow-btn').classList.remove('active'); }
+  clearSelTrail();
+  state.selected = hex;
+  state.follow = false;
+  const stats = flightStats(fp);
+  state.flightDetail = { hex, idx, stats, ac: { hex, flight: stats.callsign || '' } };
+  $('#d-follow').classList.remove('active');
+  $('#d-follow').style.display = 'none'; // nothing to follow on a past flight
+  $('#detail').classList.remove('hidden');
+  document.body.classList.add('fl-detail');
+  highlightFlight(idx);
+  fitFlight(fp);
+  renderFlightDetail(null);
+  renderAircraft();
+  refreshWatchButtons();
+  loadDetailExtras(hex, { route: false });
+  loadNote(hex);
+  // The sighting that overlaps this flight holds registration, type, operator, route.
+  try {
+    const { history } = await (await fetch(`/api/aircraft/${hex}/history`)).json();
+    if (state.flightDetail?.hex !== hex || state.flightDetail.idx !== idx) return;
+    renderFlightDetail(matchSighting(history || [], fp[0].ts, fp[fp.length - 1].ts));
+  } catch { /* the track-based details are already shown */ }
+}
+// Frame one flight in the part of the map the details pane leaves free (a side
+// panel on desktop, a bottom sheet on phones).
+function fitFlight(fp) {
+  try {
+    const box = $('#map').getBoundingClientRect(), d = $('#detail').getBoundingClientRect();
+    const sheet = d.top > box.top + box.height * 0.3;
+    const br = sheet ? [20, Math.max(20, box.bottom - d.top + 20)] : [Math.max(20, box.right - d.left + 20), 20];
+    map.fitBounds(L.latLngBounds(fp.map((p) => [p.lat, p.lon])), { paddingTopLeft: [20, 70], paddingBottomRight: br, maxZoom: 11 });
+  } catch { /* */ }
+}
+// Pick the sighting session that overlaps [t0, t1] the most (null when none does).
+function matchSighting(history, t0, t1) {
+  let best = null, bestOv = -Infinity;
+  for (const h of history) {
+    const ov = Math.min(h.last_seen, t1) - Math.max(h.first_seen, t0);
+    if (ov > -120000 && ov > bestOv) { best = h; bestOv = ov; }
+  }
+  return best;
+}
+function kmBetween(a, b) {
+  const R = 6371, rad = Math.PI / 180;
+  const dLat = (b.lat - a.lat) * rad, dLon = (b.lon - a.lon) * rad;
+  const x = Math.sin(dLat / 2) ** 2 + Math.cos(a.lat * rad) * Math.cos(b.lat * rad) * Math.sin(dLon / 2) ** 2;
+  return 2 * R * Math.asin(Math.min(1, Math.sqrt(x)));
+}
+function flightStats(fp) {
+  const alts = fp.map((p) => p.alt).filter(Number.isFinite);
+  const spds = fp.map((p) => p.gs).filter(Number.isFinite);
+  let km = 0, gaps = 0;
+  for (let i = 1; i < fp.length; i++) {
+    km += kmBetween(fp[i - 1], fp[i]);
+    if (fp[i].ts - fp[i - 1].ts > 120000) gaps++;
+  }
+  const cs = {};
+  for (const p of fp) if (p.callsign) cs[p.callsign.trim()] = (cs[p.callsign.trim()] || 0) + 1;
+  const callsign = Object.entries(cs).sort((a, b) => b[1] - a[1])[0]?.[0] || null;
+  return {
+    t0: fp[0].ts, t1: fp[fp.length - 1].ts, points: fp.length, km, gaps, callsign,
+    maxAlt: alts.length ? Math.max(...alts) : null, minAlt: alts.length ? Math.min(...alts) : null,
+    maxGs: spds.length ? Math.max(...spds) : null,
+    avgGs: spds.length ? Math.round(spds.reduce((a, b) => a + b, 0) / spds.length) : null,
+    start: fp[0], end: fp[fp.length - 1],
+    trail: fp.map((p) => [p.lat, p.lon, p.alt, p.ts])
+  };
+}
+function renderFlightDetail(sighting) {
+  const fd = state.flightDetail; if (!fd) return;
+  const { hex, idx, stats: st } = fd;
+  const callsign = st.callsign || sighting?.callsign || null;
+  fd.ac = {
+    hex, flight: callsign || '', registration: sighting?.registration || '', type: sighting?.type || '',
+    airline: sighting?.airline || '', category: sighting?.category || ''
+  };
+  lastDetailCs = null; // the live header cache must not skip the next live render
+  $('#d-callsign').innerHTML = airlineLogoHtml(callsign) + esc(callsign || sighting?.registration || hex.toUpperCase());
+  $('#d-sub').textContent = [hex.toUpperCase(), sighting?.registration, sighting?.type, sighting?.airline].filter(Boolean).join(' · ');
+  const color = FLIGHT_COLORS[idx % FLIGHT_COLORS.length];
+  const badges = [`<span class="badge" style="border-color:${color};color:${color}">Recorded flight ${idx + 1}</span>`];
+  if (sighting?.category) badges.push(`<span class="badge">${esc(sighting.category)}</span>`);
+  $('#d-badges').innerHTML = badges.join('');
+  const sameDay = new Date(st.t0).toDateString() === new Date(st.t1).toDateString();
+  const cells = [
+    ['Start', esc(fmt.dateTime(st.t0))],
+    ['End', esc(sameDay ? fmt.time(st.t1) : fmt.dateTime(st.t1))],
+    ['Duration', fmt.dur((st.t1 - st.t0) / 1000)],
+    ['Distance tracked', `${st.km.toFixed(1)} km`],
+    ['Max altitude', fmt.alt(st.maxAlt)],
+    ['Min altitude', fmt.alt(st.minAlt)],
+    ['Max speed', fmt.spd(st.maxGs)],
+    ['Avg speed', fmt.spd(st.avgGs)],
+    ...(isAuthed() && sighting?.min_dist_km != null ? [['Closest', fmt.dist(Math.round(sighting.min_dist_km * 10) / 10)]] : []),
+    ['Positions', `${st.points.toLocaleString()}${st.gaps ? ` · ${st.gaps} gap${st.gaps > 1 ? 's' : ''}` : ''}`],
+    ['First position', `${st.start.lat.toFixed(3)}, ${st.start.lon.toFixed(3)}`],
+    ['Last position', `${st.end.lat.toFixed(3)}, ${st.end.lon.toFixed(3)}`]
+  ];
+  $('#d-grid').innerHTML = cells.map(([k, v]) => `<div class="d-cell"><div class="k">${k}</div><div class="v">${v}</div></div>`).join('');
+  try { renderAltChart({ trail: st.trail }, fmt.dur((st.t1 - st.t0) / 1000)); } catch { /* best-effort */ }
+  const o = sighting?.origin, d = sighting?.destination;
+  $('#d-route').innerHTML = (o || d)
+    ? `<div class="route-box"><div class="route-airport"><div class="code">${esc(o || '?')}</div></div>
+        <div class="route-arrow">→</div>
+        <div class="route-airport" style="text-align:right"><div class="code">${esc(d || '?')}</div></div></div>
+       <div class="route-eta muted">Route as looked up while the aircraft was tracked</div>`
+    : '<span class="muted">No route recorded for this flight</span>';
+  $('#d-zones-section').style.display = 'none';
+  refreshWatchButtons();
 }
 // Photo lightbox. Opened from History it can browse: ‹ › (or ←/→) step to the
 // previous/next aircraft in the list, turning the page at either end.
@@ -4581,7 +4665,6 @@ async function loadSettings() {
   const c = await (await fetch('/api/config')).json();
   state.config = c;
   applySafeModeUI();
-  applySeasonalDecor();
   applyMotionMode();
   loadWebcamCustom();
   loadExtraSources();
@@ -4606,11 +4689,7 @@ async function loadSettings() {
   $('#s-metrics-token').placeholder = c.metrics?.hasToken ? 'token configured ✓ (enter to replace)' : '(optional)';
   $('#s-ai-enabled').checked = c.ai?.enabled || false;
   $('#s-ai-model').value = c.ai?.model || '';
-  $('#s-ai-key').value = '';
-  $('#s-ai-key').placeholder = c.ai?.hasKey ? 'key configured ✓ (enter to replace)' : '(your Anthropic key)';
-  if ($('#s-ai-provider')) $('#s-ai-provider').value = c.ai?.provider || 'anthropic';
   if ($('#s-ai-baseurl')) $('#s-ai-baseurl').value = c.ai?.baseUrl || '';
-  applyAiProviderUI();
   $('#s-logos-enabled').checked = c.airlineLogos?.enabled || false;
   $('#s-dl-enabled').checked = !!c.datalink?.enabled;
   $('#s-dl-udp').value = c.datalink?.udpPorts || '';
@@ -4628,7 +4707,6 @@ async function loadSettings() {
   $('#s-units').value = c.ui?.units || 'aviation';
   if ($('#s-hourcycle')) $('#s-hourcycle').value = c.ui?.hourCycle || 'auto';
   if ($('#s-smooth')) $('#s-smooth').checked = c.ui?.smoothMotion !== false;
-  if ($('#s-seasonal')) $('#s-seasonal').checked = c.ui?.seasonal !== false;
   $('#s-po-enabled').checked = c.pushover.enabled;
   $('#s-po-token').value = c.pushover.token;
   $('#s-po-user').value = c.pushover.user;
@@ -4873,7 +4951,7 @@ $('#s-save').addEventListener('click', async () => {
       confirmSeconds: Math.max(0, Math.min(600, parseInt($('#s-det-confirm').value, 10) || 30))
     },
     militaryFeed: { enabled: $('#s-milfeed-enabled').checked },
-    ai: { enabled: $('#s-ai-enabled').checked, provider: $('#s-ai-provider')?.value === 'ollama' ? 'ollama' : 'anthropic', model: $('#s-ai-model').value.trim(), baseUrl: $('#s-ai-baseurl')?.value.trim() || 'http://localhost:11434' },
+    ai: { enabled: $('#s-ai-enabled').checked, provider: 'ollama', model: $('#s-ai-model').value.trim(), baseUrl: $('#s-ai-baseurl')?.value.trim() || 'http://localhost:11434' },
     airlineLogos: { enabled: $('#s-logos-enabled').checked },
     datalink: {
       enabled: $('#s-dl-enabled').checked,
@@ -4886,8 +4964,7 @@ $('#s-save').addEventListener('click', async () => {
     ui: {
       units: $('#s-units').value,
       hourCycle: $('#s-hourcycle')?.value || 'auto',
-      smoothMotion: $('#s-smooth') ? $('#s-smooth').checked : true,
-      seasonal: $('#s-seasonal') ? $('#s-seasonal').checked : true
+      smoothMotion: $('#s-smooth') ? $('#s-smooth').checked : true
     }
   };
   patch.skywatch = { bortle: parseInt($('#s-bortle').value, 10) || 4 };
@@ -4896,7 +4973,6 @@ $('#s-save').addEventListener('click', async () => {
   if ($('#s-windy').value.trim()) patch.webcams = { windyKey: $('#s-windy').value.trim() };
   if ($('#s-carto').value.trim()) patch.basemap = { cartoKey: $('#s-carto').value.trim() };
   if ($('#s-metrics-token').value.trim()) patch.metrics.token = $('#s-metrics-token').value.trim();
-  if ($('#s-ai-key').value.trim()) patch.ai.apiKey = $('#s-ai-key').value.trim();
   await fetch('/api/config', {
     method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(patch)
   });
@@ -4917,7 +4993,8 @@ $('#s-save').addEventListener('click', async () => {
 // Re-render everything that shows units when the unit system changes.
 function applyUnits() {
   renderAircraft();
-  if (state.selected) updateDetailLive(state.aircraft.get(state.selected));
+  if (state.flightDetail) renderFlightDetail(null);
+  else if (state.selected) updateDetailLive(state.aircraft.get(state.selected));
   if (typeof loadWeather === 'function') loadWeather(); // wind unit may change
   refreshTrackHud(); // altitude-legend labels are unit-dependent
 }
@@ -5504,14 +5581,6 @@ function updateAiFab() {
   if (fab) fab.classList.toggle('hidden', !on);
   if (!on) document.getElementById('ai-panel')?.classList.add('hidden');
 }
-// Show the API-key field for Anthropic, the URL field for Ollama, in Settings.
-function applyAiProviderUI() {
-  const p = $('#s-ai-provider')?.value || 'anthropic';
-  $$('.ai-anthropic').forEach((el) => el.classList.toggle('hidden', p !== 'anthropic'));
-  $$('.ai-ollama').forEach((el) => el.classList.toggle('hidden', p !== 'ollama'));
-  const m = $('#s-ai-model'); if (m) m.placeholder = p === 'ollama' ? 'llama3.1' : 'claude-3-5-haiku-latest';
-}
-$('#s-ai-provider')?.addEventListener('change', applyAiProviderUI);
 function aiAppend(role, text) {
   const log = document.getElementById('ai-log');
   const div = document.createElement('div');
@@ -5808,8 +5877,7 @@ document.getElementById('safe-exit')?.addEventListener('click', () => setSafeMod
     updateAiFab();
     applyDatalinkUI();
     applySafeModeUI();
-    applySeasonalDecor();
-    applyMotionMode();
+      applyMotionMode();
   } catch { /* server starting */ }
   // Safe mode: do not start the live map, SSE or any periodic data fetches.
   if (state.config?.safeMode) return;

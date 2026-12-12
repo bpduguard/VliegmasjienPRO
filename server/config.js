@@ -102,11 +102,9 @@ const DEFAULTS = {
   // Sky Watch: light-pollution level at the receiver on the Bortle scale (1 = pristine
   // dark sky … 9 = inner city). Used to estimate what's visible for stargazing.
   skywatch: { bortle: 4 },
-  // Optional AI assistant (opt-in, bring-your-own-key). The key is stored here,
-  // masked in publicConfig and never sent to the browser. Off by default.
-  // provider: 'anthropic' (bring-your-own key) or 'ollama' (local LLM, no key).
+  // Optional AI assistant (opt-in, off by default). Local LLM via Ollama only, no key.
   // baseUrl is the Ollama endpoint (e.g. http://localhost:11434 or a LAN host).
-  ai: { enabled: false, provider: 'anthropic', model: 'claude-3-5-haiku-latest', apiKey: '', baseUrl: 'http://localhost:11434' },
+  ai: { enabled: false, provider: 'ollama', model: 'llama3.1', baseUrl: 'http://localhost:11434' },
   // Airline logos on the map labels + detail panel. Keyed by the callsign's ICAO
   // prefix, from an open logo set (no API key). sourceUrl optionally overrides the
   // base URL (…/<ICAO>.png) if the default set ever moves. Off by default.
@@ -146,10 +144,9 @@ const DEFAULTS = {
   // pre-classified military endpoint (adsb.lol / adsb.fi). External source.
   militaryFeed: { enabled: true, url: process.env.MIL_FEED_URL || 'https://api.adsb.lol/v2/mil', refreshMin: 10 },
   // UI defaults
-  // seasonal: festive decorations (Christmas, New Year, May the 4th).
   // hourCycle: 'auto' (browser locale) | 'h23' (24-hour) | 'h12' (AM/PM).
   // smoothMotion: dead-reckon aircraft between updates so they glide instead of jump.
-  ui: { darkMode: true, units: 'metric', seasonal: true, hourCycle: 'auto', smoothMotion: true },
+  ui: { darkMode: true, units: 'metric', hourCycle: 'auto', smoothMotion: true },
   // Safe mode: when true the app stops all processing (no feed polling, no DB
   // writes, no notifications) and blocks every API except login / settings /
   // backup, so a struggling device can focus on a clean backup. Persisted, so it
@@ -201,7 +198,22 @@ export function loadConfig() {
   if (fileCfg.basemap?.cartoKey === undefined && process.env.CARTO_API_KEY) {
     config.basemap.cartoKey = process.env.CARTO_API_KEY;
   }
+  // The assistant is Ollama-only now: drop a cloud provider / API key saved by an
+  // older version (and persist that, so the old key does not linger on disk).
+  if (migrateAiConfig(config.ai)) {
+    try { fs.writeFileSync(CONFIG_FILE, JSON.stringify(config, null, 2)); } catch { /* read-only: in-memory only */ }
+  }
   return config;
+}
+
+// Force the AI config to the Ollama-only shape. Returns true when it changed anything.
+export function migrateAiConfig(ai) {
+  if (!ai || typeof ai !== 'object') return false;
+  let changed = false;
+  if ('apiKey' in ai) { delete ai.apiKey; changed = true; }
+  if (ai.provider !== 'ollama') { ai.provider = 'ollama'; changed = true; }
+  if (!ai.model || /^claude/i.test(ai.model)) { ai.model = 'llama3.1'; changed = true; }
+  return changed;
 }
 
 export function getConfig() {
@@ -211,6 +223,7 @@ export function getConfig() {
 
 export function saveConfig(patch) {
   config = deepMerge(getConfig(), patch);
+  migrateAiConfig(config.ai);
   fs.writeFileSync(CONFIG_FILE, JSON.stringify(config, null, 2));
   return config;
 }
@@ -231,7 +244,7 @@ export function publicConfig() {
     basemap: { hasKey: !!c.basemap?.cartoKey },
     webcams: { hasWindyKey: !!c.webcams?.windyKey },
     metrics: { enabled: !!c.metrics?.enabled, hasToken: !!c.metrics?.token },
-    ai: { enabled: !!c.ai?.enabled, provider: c.ai?.provider || 'anthropic', model: c.ai?.model || '', baseUrl: c.ai?.baseUrl || 'http://localhost:11434', apiKey: c.ai?.apiKey ? '••••' : '', hasKey: !!c.ai?.apiKey },
+    ai: { enabled: !!c.ai?.enabled, provider: 'ollama', model: c.ai?.model || '', baseUrl: c.ai?.baseUrl || 'http://localhost:11434' },
     // v = app version, used by the client as a logo-URL cache-buster so a deploy
     // forces a refetch (a previously cached 404 for an airline never sticks).
     airlineLogos: { enabled: !!c.airlineLogos?.enabled, v: VERSION },

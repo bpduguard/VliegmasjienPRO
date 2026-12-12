@@ -1,18 +1,28 @@
-// Optional AI assistant. Opt-in and OFF by default. The user supplies their own
-// API key (stored server-side, masked in /api/config, never sent to the browser).
-// The browser only ever calls our /api/ai/ask — the key and the upstream provider
-// are never exposed, and the strict CSP (connect-src 'self') is unchanged.
+// Optional AI assistant. Opt-in and OFF by default. It talks only to a local LLM via
+// Ollama (on the Pi or a LAN machine): no cloud provider, no API key. The browser
+// only ever calls our /api/ai/ask, so the strict CSP (connect-src 'self') is unchanged.
 //
-// Privacy: we send the provider a compact, DERIVED snapshot of the user's own
+// Privacy: we send the model a compact, DERIVED snapshot of the user's own
 // flight data (live aircraft summary, today's stats, recent catches/anomalies) so
 // it can answer questions about it. We deliberately DO NOT send the receiver's
 // coordinates, the user's account details, or any secrets.
 import { extFetch } from './enrich.js';
 import { getConfig } from './config.js';
 
-const ANTHROPIC_BASE = (process.env.ANTHROPIC_BASE || 'https://api.anthropic.com').replace(/\/$/, '');
 const MAX_Q = 1000;       // cap the question length
-const MAX_TOKENS = 1024;  // cap the answer size (and cost)
+const MAX_TOKENS = 1024;  // cap the answer size
+export const DEFAULT_OLLAMA_URL = 'http://localhost:11434';
+export const DEFAULT_OLLAMA_MODEL = 'llama3.1';
+
+// Validate the user-supplied Ollama URL (SSRF guard): http/https only, no
+// credentials, no query/fragment. Returns the normalised base URL or null.
+export function ollamaBase(raw) {
+  let u;
+  try { u = new URL(String(raw || DEFAULT_OLLAMA_URL).trim()); } catch { return null; }
+  if (u.protocol !== 'http:' && u.protocol !== 'https:') return null;
+  if (u.username || u.password || u.search || u.hash) return null;
+  return u.toString().replace(/\/+$/, '');
+}
 
 // Build a compact, location-free context object from the app's own data.
 export function buildContext({ live, status, statsToday, records, spotted, detections }) {
@@ -58,57 +68,31 @@ export async function askAssistant(question, context, lang = 'en') {
 
   const system = `${SYSTEM} Reply in ${lang === 'nl' ? 'Dutch' : 'English'}.`;
   const userContent = `Context (JSON):\n${JSON.stringify(context)}\n\nQUESTION: ${q}`;
-  const provider = cfg.provider === 'ollama' ? 'ollama' : 'anthropic';
-
-  // ── Local LLM via Ollama (no API key; runs on the Pi or a LAN machine) ──
-  if (provider === 'ollama') {
-    const base = (cfg.baseUrl || 'http://localhost:11434').replace(/\/$/, '');
-    let resp;
-    try {
-      resp = await extFetch(`${base}/api/chat`, {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({
-          model: cfg.model || 'llama3.1',
-          stream: false,
-          messages: [{ role: 'system', content: system }, { role: 'user', content: userContent }],
-          options: { num_predict: MAX_TOKENS }
-        }),
-        signal: AbortSignal.timeout(120000) // local models can be slow
-      });
-    } catch (err) {
-      const e = new Error(`cannot reach Ollama at ${base} (${err.name === 'TimeoutError' ? 'timed out' : (err.code || err.message)})`);
-      e.code = 'api'; throw e;
-    }
-    if (!resp.ok) {
-      let detail = `Ollama HTTP ${resp.status}`;
-      try { const j = await resp.json(); detail = j?.error || detail; } catch { /* keep status */ }
-      const e = new Error(detail); e.code = 'api'; e.status = resp.status; throw e;
-    }
-    const j = await resp.json();
-    return (j?.message?.content || '').trim() || '(geen antwoord)';
+  const base = ollamaBase(cfg.baseUrl);
+  if (!base) { const e = new Error('invalid Ollama URL (use http:// or https://)'); e.code = 'config'; throw e; }
+  let resp;
+  try {
+    resp = await extFetch(`${base}/api/chat`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        model: cfg.model || DEFAULT_OLLAMA_MODEL,
+        stream: false,
+        messages: [{ role: 'system', content: system }, { role: 'user', content: userContent }],
+        options: { num_predict: MAX_TOKENS }
+      }),
+      redirect: 'error',                   // never follow a redirect to another host
+      signal: AbortSignal.timeout(120000)  // local models can be slow
+    });
+  } catch (err) {
+    const e = new Error(`cannot reach Ollama at ${base} (${err.name === 'TimeoutError' ? 'timed out' : (err.code || err.cause?.code || err.message)})`);
+    e.code = 'api'; throw e;
   }
-
-  // ── Anthropic Messages API (bring-your-own key) ──
-  if (!cfg.apiKey) { const e = new Error('no API key configured'); e.code = 'no_key'; throw e; }
-  const body = {
-    model: cfg.model || 'claude-3-5-haiku-latest',
-    max_tokens: MAX_TOKENS,
-    system,
-    messages: [{ role: 'user', content: userContent }]
-  };
-  const resp = await extFetch(`${ANTHROPIC_BASE}/v1/messages`, {
-    method: 'POST',
-    headers: { 'content-type': 'application/json', 'x-api-key': cfg.apiKey, 'anthropic-version': '2023-06-01' },
-    body: JSON.stringify(body),
-    signal: AbortSignal.timeout(30000)
-  });
   if (!resp.ok) {
-    let detail = `HTTP ${resp.status}`;
-    try { const j = await resp.json(); detail = j?.error?.message || detail; } catch { /* keep status */ }
+    let detail = `Ollama HTTP ${resp.status}`;
+    try { const j = await resp.json(); detail = j?.error || detail; } catch { /* keep status */ }
     const e = new Error(detail); e.code = 'api'; e.status = resp.status; throw e;
   }
   const j = await resp.json();
-  const text = Array.isArray(j?.content) ? j.content.filter((b) => b.type === 'text').map((b) => b.text).join('\n').trim() : '';
-  return text || '(geen antwoord)';
+  return (j?.message?.content || '').trim() || '(no answer)';
 }

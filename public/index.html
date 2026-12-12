@@ -64,7 +64,6 @@
 
   <header id="topbar">
     <div class="brand" id="brand">✈ <strong>Vliegmasjien</strong>PRO</div>
-    <div id="season-fx" aria-hidden="true"></div>
     <nav id="tabs">
       <button data-tab="map" class="active" data-i18n="nav.map">Map</button>
       <button data-tab="arrivals" data-i18n="nav.arrivals">Arrivals</button>
@@ -932,7 +931,6 @@
             If you see AM/PM, your browser language is English (US) — pick <b>24-hour</b> to force it.</p>
           <div class="row wrap">
             <label class="toggle"><input type="checkbox" id="s-smooth" /> Smooth aircraft motion (predict position between updates)</label>
-            <label class="toggle"><input type="checkbox" id="s-seasonal" /> Seasonal greetings (Christmas, New Year, May the 4th)</label>
           </div>
         </div>
 
@@ -1265,26 +1263,17 @@
         <div class="settings-block">
           <h3>Assistant</h3>
           <p class="muted">Opt-in, off by default. Ask questions about your own flight data in plain language,
-            and get a daily recap. You supply your own API key (Anthropic/Claude) — it's stored on the server,
-            masked, and never sent to the browser. When you ask something, a compact summary of your own data
-            (live aircraft, the last 24 h, recent catches &amp; anomalies) is sent to your provider —
+            and get a daily recap. It runs on a <b>local LLM via Ollama</b> (on your Pi or a LAN machine): no cloud
+            service and no API key. When you ask something, a compact summary of your own data
+            (live aircraft, the last 24 h, recent catches &amp; anomalies) is sent to your Ollama server —
             <strong>never your receiver location, account details or any secret</strong>.</p>
           <div class="row wrap">
             <label class="toggle"><input type="checkbox" id="s-ai-enabled" /> Enable assistant</label>
-            <label>Provider
-              <select id="s-ai-provider">
-                <option value="anthropic">Anthropic (cloud, API key)</option>
-                <option value="ollama">Ollama (local LLM, no key)</option>
-              </select>
-            </label>
-            <label>Model <input id="s-ai-model" size="24" placeholder="claude-3-5-haiku-latest" /></label>
+            <label>Ollama URL <input id="s-ai-baseurl" size="26" placeholder="http://localhost:11434" /></label>
+            <label>Model <input id="s-ai-model" size="20" placeholder="llama3.1" /></label>
           </div>
-          <div class="row wrap">
-            <label class="ai-anthropic">API key <input id="s-ai-key" type="password" size="26" placeholder="(your Anthropic key)" /></label>
-            <label class="ai-ollama hidden">Ollama URL <input id="s-ai-baseurl" size="26" placeholder="http://localhost:11434" /></label>
-          </div>
-          <p class="muted" style="margin-top:10px"><b>Anthropic:</b> paste your API key (model e.g. <code>claude-3-5-haiku-latest</code>).
-            <b>Ollama:</b> no key — run Ollama on your Pi or a LAN machine, set its URL and a pulled model (e.g. <code>llama3.1</code>, <code>qwen2.5</code>).
+          <p class="muted" style="margin-top:10px">Run Ollama on your Pi or a LAN machine, set its URL and a model you have pulled
+            (e.g. <code>ollama pull llama3.1</code> or <code>qwen2.5</code>). From Docker, use the host's LAN IP rather than <code>localhost</code>.
             After <b>Save settings</b>, a <b>✨</b> button appears at the bottom-left of the map.</p>
           <div class="row wrap"><button type="button" id="ai-open" class="btnlink">✨ Open assistant</button></div>
         </div>

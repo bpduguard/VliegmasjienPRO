@@ -1034,75 +1034,6 @@ body.phone-mode .wx-acts { grid-template-columns: 1fr 1fr; }
 .tz-label b { display: block; color: #7dd3fc; font-size: 0.72rem; font-weight: 700; letter-spacing: 0.3px; }
 .tz-label span { display: block; color: #e5edff; font-size: 0.82rem; font-weight: 600; }
 
-/* ===================================================================== */
-/* seasonal logo decorations (festive easter eggs around the top-left logo) */
-#brand { position: relative; }
-#season-fx { position: absolute; left: 0; top: 0; width: 320px; max-width: 72vw; height: 46px;
-  overflow: hidden; pointer-events: none; z-index: 3; }
-
-/* ❄ Christmas: snow + a flying reindeer sleigh */
-.season-xmas .brand strong { text-shadow: 0 0 10px rgba(255,255,255,0.55); }
-.snowflake { position: absolute; top: -12px; color: #fff; line-height: 1;
-  animation: snowfall linear infinite; will-change: transform, opacity; }
-@keyframes snowfall {
-  0%   { transform: translateY(-12px) translateX(0); opacity: 0; }
-  10%  { opacity: 1; }
-  100% { transform: translateY(58px) translateX(8px); opacity: 0; }
-}
-.sleigh { position: absolute; top: 4px; left: 0; white-space: nowrap; font-size: 18px; line-height: 1;
-  filter: drop-shadow(0 2px 3px rgba(0,0,0,0.5));
-  animation: sleigh-fly 11s linear infinite; will-change: transform; }
-@keyframes sleigh-fly {
-  0%   { transform: translateX(340px) translateY(0) scale(0.9); }
-  50%  { transform: translateX(150px) translateY(-6px) scale(1); }
-  100% { transform: translateX(-120px) translateY(2px) scale(0.9); }
-}
-
-/* 🎆 New Year: a few rockets that launch and burst above the logo */
-.firework { position: absolute; bottom: 2px; width: 4px; height: 4px; }
-.fw-rocket { position: absolute; left: 0; bottom: 0; width: 2px; height: 10px; border-radius: 2px;
-  background: linear-gradient(to top, rgba(255,255,255,0), var(--c));
-  animation: fw-launch 2.8s ease-in infinite; animation-delay: var(--delay); opacity: 0; }
-@keyframes fw-launch {
-  0%   { transform: translateY(0); opacity: 1; }
-  28%  { transform: translateY(-28px); opacity: 1; }
-  30%, 100% { transform: translateY(-28px); opacity: 0; }
-}
-.fw-burst { position: absolute; left: 1px; top: -28px; width: 2px; height: 2px; }
-.fw-burst i { position: absolute; left: 0; top: 0; width: 3px; height: 3px; border-radius: 50%;
-  background: var(--c); box-shadow: 0 0 5px var(--c); opacity: 0;
-  transform: rotate(var(--a)) translateX(0);
-  animation: fw-spark 2.8s ease-out infinite; animation-delay: var(--delay); }
-@keyframes fw-spark {
-  0%, 30%  { transform: rotate(var(--a)) translateX(0); opacity: 0; }
-  34%      { opacity: 1; }
-  70%, 100%{ transform: rotate(var(--a)) translateX(16px); opacity: 0; }
-}
-
-/* ⚔ May the 4th: an igniting lightsaber beside the logo */
-.season-starwars .brand strong { text-shadow: 0 0 10px rgba(67,183,255,0.6); }
-.saber { display: inline-flex; align-items: center; margin-left: 8px; vertical-align: middle;
-  transform-origin: left center; animation: saber-swing 4s ease-in-out 1.2s infinite; }
-.saber-hilt { width: 14px; height: 7px; border-radius: 2px; flex: 0 0 auto;
-  background: linear-gradient(to right, #6b7280 0%, #cbd5e1 50%, #475569 100%);
-  box-shadow: inset 0 0 0 1px rgba(0,0,0,0.4); }
-.saber-blade { width: 40px; height: 5px; margin-left: 1px; border-radius: 3px; transform-origin: left center;
-  background: linear-gradient(to right, #ffffff, #8fd3ff 40%, #43b7ff);
-  box-shadow: 0 0 6px #43b7ff, 0 0 12px rgba(67,183,255,0.7);
-  animation: saber-ignite 0.5s ease-out 0.2s both, saber-hum 1.4s ease-in-out 0.7s infinite; }
-@keyframes saber-ignite { from { transform: scaleX(0); } to { transform: scaleX(1); } }
-@keyframes saber-hum {
-  0%, 100% { box-shadow: 0 0 6px #43b7ff, 0 0 12px rgba(67,183,255,0.7); opacity: 1; }
-  50%      { box-shadow: 0 0 8px #43b7ff, 0 0 16px rgba(67,183,255,0.9); opacity: 0.94; }
-}
-@keyframes saber-swing { 0%, 100% { transform: rotate(0deg); } 50% { transform: rotate(-7deg); } }
-
-@media (prefers-reduced-motion: reduce) {
-  .snowflake, .sleigh, .fw-rocket, .fw-burst i, .saber, .saber-blade { animation: none !important; }
-  .saber-blade { transform: scaleX(1); }
-  .fw-burst i, .fw-rocket { opacity: 0.9; }
-}
-
 /* System-health panel (Settings → Storage & backup) */
 .health-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 8px 16px; }
 .health-item { display: flex; flex-direction: column; gap: 1px; padding: 6px 0; border-bottom: 1px solid var(--border); }
@@ -1300,7 +1231,6 @@ body.kiosk #ac-list-panel,
 body.kiosk #detail,
 body.kiosk #filterbar,
 body.kiosk #legend,
-body.kiosk #season-fx,
 body.kiosk .leaflet-control-container { display: none !important; }
 
 #kiosk.kiosk { position: fixed; inset: 0; z-index: 2500; pointer-events: none;
@@ -1510,6 +1440,11 @@ body.safe-mode #topbar { margin-top: 44px; }
 .fl-when { color: var(--muted); font-variant-numeric: tabular-nums; }
 .fl-hint { padding: 2px 10px 8px; font-size: 0.72rem; }
 body.phone-mode #flight-legend { top: 96px; right: 8px; width: 200px; }
+/* a recorded flight's details pane is open: keep the flight list clear of it (desktop) */
+body.fl-detail #flight-legend { right: 384px; }
+@media (max-width: 760px) { body.fl-detail #flight-legend { right: 12px; } }
+body.phone-mode.fl-detail #flight-legend { right: 8px; }
+.flight-line:focus, .flight-hit:focus { outline: none; }
 
 /* ---------------------------------------------------------------- datalink (ACARS / CPDLC) */
 /* Hidden entirely until the feature is enabled + configured (body.dl-on, owner only). */
