@@ -2,6 +2,14 @@
 
 The app version is shown in **Settings** and reported by `GET /api/status`.
 
+## 1.97.0
+- **History: airline / operator column.** The History table now shows who flies each aircraft: the airline
+  from its callsign, or else the registered operator (from plane-alert-db or the aircraft database). When the
+  two differ, for example a wet-leased aircraft, the operator is shown under the airline. Click the column
+  header (or pick **Airline / operator** in Sort) to sort on it.
+- **History search finds operators.** Searching now also matches the operator, so "NetJets", "Air Force" or
+  "Police" finds aircraft that fly without an airline callsign.
+
 ## 1.96.1
 - **History flight details: easier to click.** A recorded flight now reacts to a click or tap up to
   about 8 px from its line, instead of only exactly on the thin line, so its details pane opens

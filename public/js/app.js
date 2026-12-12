@@ -3868,7 +3868,7 @@ $$('#spotted-table th[data-sort]').forEach((th) =>
 // (server-side). Click a photo to enlarge; "track" draws the recorded path on the map.
 // Default direction per sortable column (text A→Z, "max"/dates newest first, closest first).
 const HIST_DEFAULT_DIR = {
-  reg: 'asc', hex: 'asc', type: 'asc', callsign: 'asc', route: 'asc', zones: 'asc',
+  reg: 'asc', hex: 'asc', type: 'asc', callsign: 'asc', operator: 'asc', route: 'asc', zones: 'asc',
   maxAlt: 'desc', minAlt: 'asc', maxSpeed: 'desc', dist: 'asc', first: 'desc', last: 'desc', visits: 'desc', flags: 'desc'
 };
 const histState = { q: '', sort: 'last', dir: 'desc', pageSize: 50, page: 1, total: 0, rows: [], lastHex: null, scroll: 0 };
@@ -3913,7 +3913,7 @@ function renderHistory(rows) {
   syncHistSortUI();
   const tb = $('#hist-table tbody');
   if (!rows.length) {
-    tb.innerHTML = `<tr><td colspan="16" class="muted">${histState.q ? 'No matches.' : 'No aircraft logged yet.'}</td></tr>`;
+    tb.innerHTML = `<tr><td colspan="17" class="muted">${histState.q ? 'No matches.' : 'No aircraft logged yet.'}</td></tr>`;
     $('#hist-count').textContent = ''; $('#hist-pager').innerHTML = '';
     return;
   }
@@ -3927,12 +3927,19 @@ function renderHistory(rows) {
       r.watch ? `<button class="hist-unwatch" data-id="${esc(r.watch.id)}" title="On your watchlist — click to remove">⭐✕</button>` : ''
     ].filter(Boolean).join(' ') || '—';
     const zones = (r.zones && r.zones.length) ? esc(r.zones.join(', ')) : '—';
+    // Airline (from the callsign) first; the registered operator underneath when it differs
+    // (wet lease, private/military/state aircraft without an airline callsign).
+    const opDiff = r.operator && (!r.airline || r.operator.toLowerCase() !== r.airline.toLowerCase());
+    const operator = r.airline
+      ? esc(r.airline) + (opDiff ? `<br><span class="muted hist-op" title="Operator">${esc(r.operator)}</span>` : '')
+      : (r.operator ? esc(r.operator) : '—');
     return `<tr data-hex="${esc(r.hex)}" data-from="${r.firstSeen}" data-to="${r.lastSeen}"${r.hex === histState.lastHex ? ' class="hist-last"' : ''}>
       <td class="hist-photo"><img class="hist-thumb" src="/api/photo/${esc(r.hex)}" loading="lazy" alt="" data-fallback="1" data-label="${esc(label)}"></td>
       <td>${esc(r.registration) || '—'}</td>
       <td class="mono">${esc(r.hex.toUpperCase())}</td>
       <td>${esc(r.type) || '—'}</td>
       <td>${esc(r.callsign) || '—'}</td>
+      <td class="hist-operator">${operator}</td>
       <td>${route}</td>
       <td>${r.maxAlt != null ? fmt.alt(r.maxAlt) : '—'}</td>
       <td>${r.minAlt != null ? fmt.alt(r.minAlt) : '—'}</td>

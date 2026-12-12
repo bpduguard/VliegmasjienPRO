@@ -434,6 +434,8 @@ const HIST_SORT = {
   type: ["MAX(NULLIF(TRIM(type),''))", 'asc', true],
   callsign: ["MAX(NULLIF(TRIM(callsign),''))", 'asc', true],
   route: ["MAX(NULLIF(COALESCE(origin,'') || '>' || COALESCE(destination,''), '>'))", 'asc', true],
+  // Airline (from the callsign), else the operator cached in aircraft_db for this hex.
+  operator: ["COALESCE(MAX(NULLIF(TRIM(airline),'')), (SELECT NULLIF(TRIM(a.operator),'') FROM aircraft_db a WHERE a.hex = sightings.hex))", 'asc', true],
   maxAlt: ['MAX(max_alt)', 'desc'],
   minAlt: ['MIN(min_alt)', 'asc'],
   maxSpeed: ['MAX(max_speed)', 'desc'],
@@ -449,14 +451,19 @@ export function historySortDefaultDir(sort) {
   return (HIST_SORT[HIST_SORT_ALIAS[sort] || sort] || HIST_SORT.last)[1];
 }
 
-function historyWhere(q) {
+// Search matches hex, registration, type, callsign, airline, the operator cached in
+// aircraft_db, and `opHexes`: extra hexes whose operator matched elsewhere (the
+// in-memory plane-alert-db, which isn't in SQL). Exported for the tests.
+export function historyWhere(q, opHexes = []) {
   const term = String(q || '').trim().toLowerCase();
   if (!term) return { where: '', wargs: [] };
   const like = `%${term}%`;
+  const extra = opHexes.length ? ` OR hex IN (${opHexes.map(() => '?').join(',')})` : '';
   return {
     where: `(LOWER(hex) LIKE ? OR LOWER(COALESCE(registration,'')) LIKE ? OR LOWER(COALESCE(type,'')) LIKE ?
-         OR LOWER(COALESCE(callsign,'')) LIKE ? OR LOWER(COALESCE(airline,'')) LIKE ?)`,
-    wargs: [like, like, like, like, like]
+         OR LOWER(COALESCE(callsign,'')) LIKE ? OR LOWER(COALESCE(airline,'')) LIKE ?
+         OR hex IN (SELECT hex FROM aircraft_db WHERE LOWER(COALESCE(operator,'')) LIKE ?)${extra})`,
+    wargs: [like, like, like, like, like, like, ...opHexes]
   };
 }
 
@@ -464,8 +471,8 @@ function historyWhere(q) {
 // overall extremes across all its sightings, earliest/latest seen, visit count, and
 // the identity/route/zones from its most recent sighting. Returns { total, rows }.
 // With `hexes`, returns exactly those aircraft (unpaginated, caller orders them).
-export function historyRows({ q = '', limit = 50, offset = 0, sort = 'last', dir = '', hexes = null } = {}) {
-  const { where, wargs } = historyWhere(q);
+export function historyRows({ q = '', opHexes = [], limit = 50, offset = 0, sort = 'last', dir = '', hexes = null } = {}) {
+  const { where, wargs } = historyWhere(q, opHexes);
   const key = HIST_SORT[HIST_SORT_ALIAS[sort] || sort] ? (HIST_SORT_ALIAS[sort] || sort) : 'last';
   const [expr, defDir, isText] = HIST_SORT[key];
   const d = (dir === 'asc' || dir === 'desc' ? dir : defDir).toUpperCase();
@@ -485,7 +492,8 @@ export function historyRows({ q = '', limit = 50, offset = 0, sort = 'last', dir
   const pargs = hexes ? [] : [Math.max(1, Math.min(200, limit)), Math.max(0, offset)];
   const rows = prep(
     `SELECT g.hex, g.first_seen, g.last_seen, g.max_alt, g.min_alt, g.max_speed, g.min_dist_km, g.visits,
-            l.registration, l.type, l.callsign, l.airline, l.origin, l.destination, l.zones, l.category
+            l.registration, l.type, l.callsign, l.airline, l.origin, l.destination, l.zones, l.category,
+            (SELECT NULLIF(TRIM(a.operator),'') FROM aircraft_db a WHERE a.hex = g.hex) AS db_operator
      FROM (SELECT hex, MIN(first_seen) AS first_seen, MAX(last_seen) AS last_seen,
                   MAX(max_alt) AS max_alt, MIN(min_alt) AS min_alt, MAX(max_speed) AS max_speed,
                   MIN(min_dist_km) AS min_dist_km, COUNT(*) AS visits, ${expr} AS sk
@@ -500,8 +508,8 @@ export function historyRows({ q = '', limit = 50, offset = 0, sort = 'last', dir
 
 // Lightweight per-hex index for sorting on things that live outside SQL (History
 // "Flags": watchlist / Spotted / logbook). Returns [{ hex, last_seen, registration, callsign }].
-export function historyIndex({ q = '' } = {}) {
-  const { where, wargs } = historyWhere(q);
+export function historyIndex({ q = '', opHexes = [] } = {}) {
+  const { where, wargs } = historyWhere(q, opHexes);
   return prep(
     `SELECT hex, MAX(last_seen) AS last_seen, MAX(registration) AS registration, MAX(callsign) AS callsign
      FROM sightings ${where ? 'WHERE ' + where : ''} GROUP BY hex`

@@ -140,6 +140,21 @@ export function planeDbLookup(hex) {
   return planeDb.get((hex || '').toLowerCase()) || null;
 }
 
+// Hexes of plane-alert-db aircraft whose operator contains `q` (History search).
+// Capped so the SQL IN-list stays small; needs at least 2 characters.
+export function planeDbOperatorHexes(q, limit = 2000) {
+  q = (q || '').trim().toLowerCase();
+  if (q.length < 2) return [];
+  const out = [];
+  for (const entry of planeDb.values()) {
+    if (entry.operator && entry.operator.toLowerCase().includes(q)) {
+      out.push(entry.icao);
+      if (out.length >= limit) break;
+    }
+  }
+  return out;
+}
+
 export function planeDbSearch(q, limit = 30) {
   q = (q || '').trim().toLowerCase();
   if (q.length < 2) return [];
