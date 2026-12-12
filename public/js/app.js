@@ -4009,7 +4009,10 @@ async function showHistoryTrack(hex, from, to, label) {
     L.marker([f0.lat, f0.lon], { icon: L.divIcon({ className: 'flight-num', html: `<span style="background:${color}">${idx + 1}</span>`, iconSize: [22, 22], iconAnchor: [11, 11] }) })
       .bindTooltip(`Flight ${idx + 1} · ${fmt.dateTime(f0.ts)}`, { direction: 'top' }).addTo(layer);
     L.marker([f1.lat, f1.lon], { icon: L.divIcon({ className: 'flight-num flight-end', html: `<span style="border-color:${color}">${idx + 1}</span>`, iconSize: [18, 18], iconAnchor: [9, 9] }) }).addTo(layer);
-    layer.eachLayer((l) => { if (l.bindTooltip && !l.getTooltip?.()) l.bindTooltip(`Flight ${idx + 1} · click for details`, { sticky: true }); });
+    // A 3 px line is nearly impossible to hit with a mouse, let alone a finger: an
+    // invisible, wide copy of the whole flight takes the clicks (and the hover tooltip).
+    L.polyline(fp.map((p) => [p.lat, p.lon]), { color, weight: 18, opacity: 0, hit: true, bubblingMouseEvents: false, className: 'flight-hit' })
+      .bindTooltip(`Flight ${idx + 1} · click for details`, { sticky: true }).addTo(layer);
     layer.on('click', (e) => {
       flightClickAt = Date.now();
       if (e.originalEvent) L.DomEvent.stopPropagation(e.originalEvent);
@@ -4063,7 +4066,7 @@ function buildFlightLegend(title, flights) {
 function highlightFlight(idx) {
   flightLayers.forEach((layer, j) => {
     const on = idx == null || j === idx;
-    layer.eachLayer((l) => { if (l.setStyle) l.setStyle({ opacity: on ? (l.options.dashArray ? 0.45 : 0.9) : 0.15 }); });
+    layer.eachLayer((l) => { if (l.setStyle && !l.options.hit) l.setStyle({ opacity: on ? (l.options.dashArray ? 0.45 : 0.9) : 0.15 }); });
     if (on && idx != null) layer.eachLayer((l) => l.bringToFront?.());
   });
   document.querySelectorAll('#flight-legend .fl-row').forEach((r) => r.classList.toggle('active', idx != null && +r.dataset.i === idx));
@@ -4092,7 +4095,7 @@ async function showFlightDetail(idx) {
   $('#detail').classList.remove('hidden');
   document.body.classList.add('fl-detail');
   highlightFlight(idx);
-  try { map.fitBounds(L.latLngBounds(fp.map((p) => [p.lat, p.lon])).pad(0.15), { maxZoom: 11 }); } catch { /* */ }
+  fitFlight(fp);
   renderFlightDetail(null);
   renderAircraft();
   refreshWatchButtons();
@@ -4104,6 +4107,16 @@ async function showFlightDetail(idx) {
     if (state.flightDetail?.hex !== hex || state.flightDetail.idx !== idx) return;
     renderFlightDetail(matchSighting(history || [], fp[0].ts, fp[fp.length - 1].ts));
   } catch { /* the track-based details are already shown */ }
+}
+// Frame one flight in the part of the map the details pane leaves free (a side
+// panel on desktop, a bottom sheet on phones).
+function fitFlight(fp) {
+  try {
+    const box = $('#map').getBoundingClientRect(), d = $('#detail').getBoundingClientRect();
+    const sheet = d.top > box.top + box.height * 0.3;
+    const br = sheet ? [20, Math.max(20, box.bottom - d.top + 20)] : [Math.max(20, box.right - d.left + 20), 20];
+    map.fitBounds(L.latLngBounds(fp.map((p) => [p.lat, p.lon])), { paddingTopLeft: [20, 70], paddingBottomRight: br, maxZoom: 11 });
+  } catch { /* */ }
 }
 // Pick the sighting session that overlaps [t0, t1] the most (null when none does).
 function matchSighting(history, t0, t1) {

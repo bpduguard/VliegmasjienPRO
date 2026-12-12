@@ -2,6 +2,13 @@
 
 The app version is shown in **Settings** and reported by `GET /api/status`.
 
+## 1.96.1
+- **History flight details: easier to click.** A recorded flight now reacts to a click or tap up to
+  about 8 px from its line, instead of only exactly on the thin line, so its details pane opens
+  reliably with a mouse and on a phone.
+- The map now zooms to the chosen flight in the part of the map the details pane leaves free (beside
+  the panel on desktop, above the sheet on a phone).
+
 ## 1.96.0
 - **History: flight details.** After opening an aircraft's track from History, click a flight on the map
   (or in the flight list) to open its details pane: start and end time, duration, distance tracked, highest

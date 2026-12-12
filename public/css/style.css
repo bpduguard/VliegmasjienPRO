@@ -1444,7 +1444,7 @@ body.phone-mode #flight-legend { top: 96px; right: 8px; width: 200px; }
 body.fl-detail #flight-legend { right: 384px; }
 @media (max-width: 760px) { body.fl-detail #flight-legend { right: 12px; } }
 body.phone-mode.fl-detail #flight-legend { right: 8px; }
-.flight-line:focus { outline: none; }
+.flight-line:focus, .flight-hit:focus { outline: none; }
 
 /* ---------------------------------------------------------------- datalink (ACARS / CPDLC) */
 /* Hidden entirely until the feature is enabled + configured (body.dl-on, owner only). */
