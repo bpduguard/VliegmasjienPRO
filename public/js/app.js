@@ -4015,9 +4015,19 @@ async function showHistoryTrack(hex, from, to, label) {
     }
     flush();
     const f0 = fp[0], f1 = fp[fp.length - 1];
-    L.marker([f0.lat, f0.lon], { icon: L.divIcon({ className: 'flight-num', html: `<span style="background:${color}">${idx + 1}</span>`, iconSize: [22, 22], iconAnchor: [11, 11] }) })
-      .bindTooltip(`Flight ${idx + 1} · ${fmt.dateTime(f0.ts)}`, { direction: 'top' }).addTo(layer);
-    L.marker([f1.lat, f1.lon], { icon: L.divIcon({ className: 'flight-num flight-end', html: `<span style="border-color:${color}">${idx + 1}</span>`, iconSize: [18, 18], iconAnchor: [9, 9] }) }).addTo(layer);
+    // Direction arrows along the flight, so you can see which way it went.
+    for (const a of flightArrows(fp)) {
+      L.marker([a.lat, a.lon], { interactive: false, keyboard: false,
+        icon: L.divIcon({ className: 'flight-arrow', html: `<span style="color:${color};transform:rotate(${Math.round(a.brg)}deg)">▲</span>`, iconSize: [14, 14], iconAnchor: [7, 7] }) })
+        .addTo(layer);
+    }
+    // Start: the numbered badge with a green ring; end: a red square. Both carry a time
+    // label, shown permanently for a few flights or for the one that is highlighted.
+    const startM = L.marker([f0.lat, f0.lon], { zIndexOffset: 600, icon: L.divIcon({ className: 'flight-num flight-start', html: `<span style="background:${color}">${idx + 1}</span>`, iconSize: [26, 26], iconAnchor: [13, 13] }) })
+      .bindTooltip(`▶ Start ${fmt.hm(f0.ts)}`, { direction: 'top', offset: [0, -12], className: 'flight-tip flight-tip-start' }).addTo(layer);
+    const endM = L.marker([f1.lat, f1.lon], { zIndexOffset: 500, icon: L.divIcon({ className: 'flight-num flight-end', html: `<span style="border-color:${color}">■</span>`, iconSize: [20, 20], iconAnchor: [10, 10] }) })
+      .bindTooltip(`■ End ${fmt.hm(f1.ts)}`, { direction: 'bottom', offset: [0, 10], className: 'flight-tip flight-tip-end' }).addTo(layer);
+    startM.options.flightLabel = true; endM.options.flightLabel = true;
     // A 3 px line is nearly impossible to hit with a mouse, let alone a finger: an
     // invisible, wide copy of the whole flight takes the clicks (and the hover tooltip).
     L.polyline(fp.map((p) => [p.lat, p.lon]), { color, weight: 18, opacity: 0, hit: true, bubblingMouseEvents: false, className: 'flight-hit' })
@@ -4030,9 +4040,50 @@ async function showHistoryTrack(hex, from, to, label) {
     layer.addTo(map); flightLayers.push(layer);
   });
   flightData = { hex, label: label || hex.toUpperCase(), flights };
+  setFlightLabels(null);
   buildFlightLegend(label || hex.toUpperCase(), flights);
   state.follow = false; $('#d-follow')?.classList.remove('active');
   if (bounds.length) { try { map.fitBounds(L.latLngBounds(bounds).pad(0.15), { maxZoom: 11 }); } catch { /* */ } }
+}
+// Evenly spaced points (with the local heading) along a flight for direction arrows:
+// about one per 8 km, at least 1 and at most 8, never right on the start or end.
+function flightArrows(fp) {
+  const cum = [0];
+  for (let i = 1; i < fp.length; i++) cum.push(cum[i - 1] + kmBetween(fp[i - 1], fp[i]));
+  const total = cum[cum.length - 1];
+  if (!(total > 0.5)) return [];
+  const n = Math.max(1, Math.min(8, Math.round(total / 8)));
+  const out = []; let j = 1;
+  for (let k = 1; k <= n; k++) {
+    const d = total * k / (n + 1);
+    while (j < fp.length - 1 && cum[j] < d) j++;
+    const a = fp[j - 1], b = fp[j], seg = cum[j] - cum[j - 1];
+    if (!(seg > 0)) continue;
+    const f = (d - cum[j - 1]) / seg;
+    out.push({ lat: a.lat + (b.lat - a.lat) * f, lon: a.lon + (b.lon - a.lon) * f, brg: bearingDeg(a, b) });
+  }
+  return out;
+}
+function bearingDeg(a, b) {
+  const r = Math.PI / 180, dl = (b.lon - a.lon) * r;
+  const y = Math.sin(dl) * Math.cos(b.lat * r);
+  const x = Math.cos(a.lat * r) * Math.sin(b.lat * r) - Math.sin(a.lat * r) * Math.cos(b.lat * r) * Math.cos(dl);
+  return (Math.atan2(y, x) / r + 360) % 360;
+}
+// Start/end time labels: always on when there are only a few flights, otherwise
+// only for the highlighted flight (hover still shows them for the others).
+function setFlightLabels(idx) {
+  const few = flightLayers.length <= 3;
+  flightLayers.forEach((layer, j) => {
+    const show = idx != null ? j === idx : few;
+    layer.eachLayer((l) => {
+      if (!l.options.flightLabel) return;
+      const t = l.getTooltip(); if (!t) return;
+      l.unbindTooltip();
+      l.bindTooltip(t.getContent(), { ...t.options, permanent: show });
+      if (show) l.openTooltip();
+    });
+  });
 }
 // Return from a History "track" to the History page, where you left it (same page,
 // search, sort and scroll position), with the aircraft you just viewed highlighted.
@@ -4075,10 +4126,14 @@ function buildFlightLegend(title, flights) {
 function highlightFlight(idx) {
   flightLayers.forEach((layer, j) => {
     const on = idx == null || j === idx;
-    layer.eachLayer((l) => { if (l.setStyle && !l.options.hit) l.setStyle({ opacity: on ? (l.options.dashArray ? 0.45 : 0.9) : 0.15 }); });
+    layer.eachLayer((l) => {
+      if (l.setStyle && !l.options.hit) l.setStyle({ opacity: on ? (l.options.dashArray ? 0.45 : 0.9) : 0.15 });
+      else if (l.setOpacity) l.setOpacity(on ? 1 : 0.3); // start/end markers and direction arrows
+    });
     if (on && idx != null) layer.eachLayer((l) => l.bringToFront?.());
   });
   document.querySelectorAll('#flight-legend .fl-row').forEach((r) => r.classList.toggle('active', idx != null && +r.dataset.i === idx));
+  setFlightLabels(idx);
 }
 function closeFlightDetail() {
   state.flightDetail = null;

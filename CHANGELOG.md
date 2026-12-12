@@ -2,6 +2,14 @@
 
 The app version is shown in **Settings** and reported by `GET /api/status`.
 
+## 1.98.0
+- **History tracks: clear start and end.** A recorded flight now starts at its numbered badge with a green
+  ring and a green **▶ Start** time label, and ends at a red square with a red **■ End** time label. Small
+  arrows along the line show which way the aircraft flew.
+- With up to three flights on the map the start and end times are always shown; with more, they appear for
+  the flight you pick (and on hover for the others). Arrows and markers of the other flights now dim along
+  with their lines.
+
 ## 1.97.1
 - **Aircraft details: one watchlist button.** The panel now shows only **Add to watchlist** when the
   aircraft isn't on your watchlist, and only **Remove from watchlist** when it is, instead of both.
