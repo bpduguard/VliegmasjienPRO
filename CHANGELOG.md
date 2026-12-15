@@ -2,6 +2,12 @@
 
 The app version is shown in **Settings** and reported by `GET /api/status`.
 
+## 1.97.2
+- **Map: new planes just appear.** A plane that comes into view is now placed straight at its position,
+  instead of flying in across the map at high speed. The same goes for planes after you return to the Map
+  tab or the browser tab, after the live connection reconnects, and after a large position correction:
+  they jump to where they are and then move smoothly again.
+
 ## 1.97.1
 - **Aircraft details: one watchlist button.** The panel now shows only **Add to watchlist** when the
   aircraft isn't on your watchlist, and only **Remove from watchlist** when it is, instead of both.

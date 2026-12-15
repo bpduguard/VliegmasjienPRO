@@ -2230,7 +2230,9 @@ function mapVisible() {
 const GLIDE_MS = 1000;    // tick and transition length while smoothing
 const MAX_DR_MS = 30000;  // never extrapolate further than this past the last real fix
 const SNAP_KM = 15;       // a correction bigger than this snaps (long gap / bad data)
+const STALE_MS = 10000;   // no update for this long (map hidden, tab in background): start over
 const motion = new Map(); // hex -> motion state (see motionUpdate)
+let motionResync = false; // set on a full snapshot (stream (re)connect): place every plane afresh
 const smoothOn = () => state.config?.ui?.smoothMotion !== false;
 
 // Predicted position at time t: anchor + velocity·dt (capped at MAX_DR_MS after the
@@ -2251,16 +2253,20 @@ function motionPredict(m, t, withOffset = true) {
   }
   return [lat, lon];
 }
+// Returns { m, snap }: snap = true when the marker must be put in place directly,
+// without gliding there (new plane, start-over after a gap, or a too-large correction).
 function motionUpdate(ac, now) {
   const fixTs = now - (Number.isFinite(ac.posAge) ? ac.posAge : 0);
   const dr = !ac.onGround && Number.isFinite(ac.gs) && ac.gs >= 40 && Number.isFinite(ac.track);
   let m = motion.get(ac.hex);
-  if (!m) {
+  if (!m || motionResync || now - m.updTs > STALE_MS) {
     m = { rawLat: ac.lat, rawLon: ac.lon, rawTs: fixTs, aLat: ac.lat, aLon: ac.lon, aTs: fixTs,
-      gs: ac.gs || 0, trk: ac.track || 0, dr, offLat: 0, offLon: 0, offTs: 0, blendMs: 2000 };
+      gs: ac.gs || 0, trk: ac.track || 0, dr, offLat: 0, offLon: 0, offTs: 0, blendMs: 2000, updTs: now };
     motion.set(ac.hex, m);
-    return m;
+    return { m, snap: true };
   }
+  m.updTs = now;
+  let snap = false;
   if (ac.lat !== m.rawLat || ac.lon !== m.rawLon) {
     // New real position: re-anchor on it, and carry the difference to where the
     // marker is shown right now as an offset that fades out (no jump).
@@ -2270,7 +2276,7 @@ function motionUpdate(ac, now) {
     const [nl, nn] = motionPredict(m, now, false);
     const offLat = pl - nl, offLon = pn - nn;
     const offKm = Math.hypot(offLat * 111.32, offLon * 111.32 * Math.cos((nl * Math.PI) / 180));
-    if (offKm > SNAP_KM) { m.offTs = 0; m.offLat = 0; m.offLon = 0; }
+    if (offKm > SNAP_KM) { m.offTs = 0; m.offLat = 0; m.offLon = 0; snap = true; }
     else {
       m.offLat = offLat; m.offLon = offLon; m.offTs = now;
       m.blendMs = Math.min(10000, Math.max(2000, offKm * 4000)); // ≤ ~250 m/s visual correction
@@ -2283,7 +2289,7 @@ function motionUpdate(ac, now) {
   } else {
     m.dr = dr;
   }
-  return m;
+  return { m, snap };
 }
 function motionTick() {
   if (!smoothOn() || !mapVisible() || state.replay?.active) return;
@@ -2298,11 +2304,21 @@ setInterval(motionTick, GLIDE_MS);
 function applyMotionMode() {
   try { map.getContainer().style.setProperty('--glide', smoothOn() ? `${GLIDE_MS / 1000}s` : '0.5s'); } catch { /* */ }
 }
-// Give a freshly bound plane label the glide transition one frame later, so it doesn't
-// animate in from the corner of the map on creation.
-function glideLabel(entry) {
-  const el = entry.marker.getTooltip()?.getElement();
-  if (el) requestAnimationFrame(() => el.classList.add('glide'));
+// The glide (CSS transition on `transform`) only applies with the .glide class. It is
+// added after the marker (and its label) has been drawn in place, so a new plane — or
+// one that is snapped to a new spot — just appears there instead of flying in across
+// the map from wherever its element was before.
+function glideOn(entry) {
+  const els = () => [entry.marker.getElement(), entry.marker.getTooltip()?.getElement()].filter(Boolean);
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    if (markers.get(entry.hex) === entry) for (const el of els()) el.classList.add('glide');
+  }));
+}
+// Put a marker at a position directly, without gliding there.
+function snapMarker(entry, latlng) {
+  for (const el of [entry.marker.getElement(), entry.marker.getTooltip()?.getElement()]) el?.classList.remove('glide');
+  entry.marker.setLatLng(latlng);
+  glideOn(entry);
 }
 
 function renderAircraft() {
@@ -2322,16 +2338,18 @@ function renderAircraft() {
     let entry = markers.get(ac.hex);
     const labelText = airlineLogoHtml(ac.flight) + esc(ac.flight || ac.registration || ac.hex.toUpperCase());
     const smooth = smoothOn();
-    if (smooth) motionUpdate(ac, Date.now()); else motion.delete(ac.hex);
+    const mu = smooth ? motionUpdate(ac, Date.now()) : (motion.delete(ac.hex), null);
     if (!entry) {
       const icon = L.divIcon({ className: 'plane-icon', html, iconSize: [26, 26], iconAnchor: [13, 13] });
-      const start = smooth ? motionPredict(motion.get(ac.hex), Date.now()) : [ac.lat, ac.lon];
+      const start = smooth ? motionPredict(mu.m, Date.now()) : [ac.lat, ac.lon];
       const marker = L.marker(start, { icon }).addTo(map);
       marker.on('click', () => selectAircraft(ac.hex));
-      entry = { marker, trail: null, lastHtml: html, labeled: false };
+      entry = { hex: ac.hex, marker, trail: null, lastHtml: html, labeled: false };
       markers.set(ac.hex, entry);
+      glideOn(entry);
     } else {
-      if (!smooth) entry.marker.setLatLng([ac.lat, ac.lon]); // smooth mode: motionTick moves it
+      if (mu?.snap) snapMarker(entry, motionPredict(mu.m, Date.now()));
+      else if (!smooth) entry.marker.setLatLng([ac.lat, ac.lon]); // smooth mode: motionTick moves it
       if (entry.lastHtml !== html) {
         entry.marker.setIcon(L.divIcon({ className: 'plane-icon', html, iconSize: [26, 26], iconAnchor: [13, 13] }));
         entry.lastHtml = html;
@@ -2343,7 +2361,7 @@ function renderAircraft() {
         permanent: true, direction: 'right', offset: [14, 0], className: 'plane-label'
       });
       entry.labeled = true;
-      glideLabel(entry); // label glides with its plane (same transition) — no lag/jitter
+      glideOn(entry); // label glides with its plane (same transition) — no lag/jitter
     } else if (!state.showLabels && entry.labeled) {
       entry.marker.unbindTooltip();
       entry.labeled = false;
@@ -2361,6 +2379,7 @@ function renderAircraft() {
       updateDetailLive(ac);
     }
   }
+  motionResync = false;
   // remove stale markers
   for (const [hex, entry] of markers) {
     if (!live.has(hex)) {
@@ -3086,6 +3105,7 @@ function connectStream(mode = 'live') {
     }
     state.receiver = snap.receiver;
     state.aircraft = new Map(snap.aircraft.map((a) => [a.hex, a]));
+    if (!snap.delta) motionResync = true; // full snapshot after (re)connect: place planes afresh
     $('#conn-status').classList.toggle('ok', !snap.status.lastPollError);
     $('#conn-status').title = snap.status.lastPollError
       ? `dump1090 unreachable: ${snap.status.lastPollError}`
