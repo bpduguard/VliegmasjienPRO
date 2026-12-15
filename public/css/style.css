@@ -609,17 +609,17 @@ body.phone-mode #ticker { top: 96px; width: calc(100vw - 20px); }
 .hist-clickable.active .hist-track-hint::before { content: '● '; }
 
 /* plane markers */
-.plane-icon { transition: transform var(--glide, 0.5s) linear; }
+.plane-icon.glide { transition: transform var(--glide, 0.5s) linear; }
 /* Plane labels glide with exactly the same transition as their icon, so they stay
-   glued to the plane (the .glide class is added one frame after binding, so a new
-   label doesn't animate in from the map corner). */
+   glued to the plane. The .glide class is added only after a new (or snapped) plane
+   has been drawn in place, so it never flies in across the map. */
 .leaflet-tooltip.plane-label.glide { transition: transform var(--glide, 0.5s) linear, opacity 0.2s linear; }
 /* Leaflet places markers with `transform` too, so while zooming (wheel, pinch,
    flyTo) the glide above would make planes lag behind the map and float back
    afterwards. Switch it off for the duration of a zoom — except during Leaflet's
    own animated zoom step (wheel, +/-, the settle after a pinch), where the
    markers must keep Leaflet's transition to move in step with the tiles. */
-.map-zooming .plane-icon, .map-zooming .leaflet-tooltip.plane-label.glide { transition: none; }
+.map-zooming .plane-icon.glide, .map-zooming .leaflet-tooltip.plane-label.glide { transition: none; }
 .map-zooming .leaflet-zoom-anim .plane-icon.leaflet-zoom-animated,
 .map-zooming .leaflet-zoom-anim .leaflet-tooltip.plane-label.glide.leaflet-zoom-animated { transition: transform 0.25s cubic-bezier(0,0,0.25,1); }
 .map-dot svg { display: block; overflow: visible; }
