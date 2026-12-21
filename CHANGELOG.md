@@ -2,6 +2,12 @@
 
 The app version is shown in **Settings** and reported by `GET /api/status`.
 
+## 1.100.3
+- **Disruption lines follow the railway.** A Belgian stretch with a reported disruption or delay is no longer
+  drawn as a straight line when the Infrabel track geometry is not (yet) available or has no route between
+  the two stations: it then runs through the intermediate stations of a train that serves the stretch, each
+  hop along the track where it is known. A straight line is only left when no train in the timetable runs it.
+
 ## 1.100.2
 - **The clock is now in VliegmasjienPRO too.** The top-bar clock from the train mode now also shows in the
   flight mode (in its blue; NS yellow in the train mode), so you can compare it with arrival times and ETAs.

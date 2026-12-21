@@ -31,7 +31,7 @@ import { mergeStations } from './stations.js';
 import { createTimetable, localDate } from './gtfs.js';
 import { fetchTripUpdates, delaysByTrain } from './gtfsrt.js';
 import { estimateTrains } from './estimate.js';
-import { createRailGeo, railPath, normName } from './railgeo.js';
+import { createRailGeo, railPath, stretchLine, normName } from './railgeo.js';
 import { createPhotoLookup } from './photos.js';
 import { openSpoorDb, watchMatches } from './db.js';
 
@@ -370,15 +370,20 @@ export function mountSpoor(app, { getConfig, saveConfig, requireAuth, DATA_DIR, 
     }
   });
 
+  let stretchFor = {}; // disruption stretches drawn for this timetable + track graph
   app.get('/api/spoor/disruptions', requireEnabled, async (req, res) => {
     const key = cfg().nsKey;
     const [nl, be] = await Promise.allSettled([
       key ? cache.get('ns:disruptions', DISRUPTIONS_TTL_MS, () => fetchNsDisruptions(key)) : Promise.resolve({ value: [] }),
       cache.get('be:disruptions', DISRUPTIONS_TTL_MS, () => fetchIrailDisturbances('nl'))
     ]);
-    // Belgian items name their stretch: draw it along the track
+    // Belgian items name their stretch: draw it along the track (through the
+    // intermediate stations while the track geometry is not there)
     const index = timetable?.get(Date.now());
     const graph = index ? railGeo.get(index.stations) : null;
+    if (index && (stretchFor.index !== index || stretchFor.graph !== graph)) {
+      stretchFor = { index, graph, at: new Map(index.stations.map((x, i) => [x[0], i])), lines: new Map() };
+    }
     const beItems = (be.status === 'fulfilled' ? be.value.value : []).map((d) => {
       if (d.resolved || !index) return { ...d, lines: [] };
       const lines = [], done = new Set();
@@ -386,10 +391,14 @@ export function mountSpoor(app, { getConfig, saveConfig, requireAuth, DATA_DIR, 
         const a = uicByName(na, index), b = uicByName(nb, index);
         if (!a || !b || a === b || done.has(`${a}|${b}`)) continue;
         done.add(`${a}|${b}`);
-        const A = index.stations.find((x) => x[0] === a), B = index.stations.find((x) => x[0] === b);
-        if (!A || !B) continue;
-        const p = graph ? railPath(graph, a, b, [[A[2], A[3]], [B[2], B[3]]]) : null;
-        lines.push((p ? p.pts : [[A[2], A[3]], [B[2], B[3]]]).map((q) => [+q[0].toFixed(5), +q[1].toFixed(5)]));
+        const ia = stretchFor.at.get(a), ib = stretchFor.at.get(b);
+        if (ia == null || ib == null) continue;
+        const key = `${a}|${b}`;
+        if (!stretchFor.lines.has(key)) {
+          const s = stretchLine(index, graph, ia, ib);
+          stretchFor.lines.set(key, s.pts.map((q) => [+q[0].toFixed(5), +q[1].toFixed(5)]));
+        }
+        lines.push(stretchFor.lines.get(key));
       }
       return { ...d, lines };
     });

@@ -8,6 +8,7 @@ import { normalizeIrailConnections, localClock, commuteActive, commuteAlerts } f
 import { normalizeWorks, aggregatePunctuality, punctualitySummary } from '../server/spoor/infrabel.js';
 import { sectionNamePairs, normalizeIrailDisturbances } from '../server/spoor/irail.js';
 import { openSpoorDb, watchMatches } from '../server/spoor/db.js';
+import { stopChain, stretchLine } from '../server/spoor/railgeo.js';
 
 // Antwerpen-Centraal → Berchem → Hasselt, as in spoor-be.test.js
 const STATIONS = [['8821006', 'Anvers-Central', 51.2172, 4.4211], ['8821121', 'Anvers-Berchem', 51.1992, 4.4322], ['8831005', 'Hasselt', 50.9308, 5.3276]];
@@ -167,6 +168,22 @@ test('sectionNamePairs: the stretch from the title and from the text', () => {
   const [d] = normalizeIrailDisturbances({ disturbance: [{ title: 'Gent - Brugge: treinverkeer hersteld', description: 'x', type: 'disturbance', timestamp: '1797865200' }] });
   assert.equal(d.resolved, true);
   assert.deepEqual(d.sections, [['Gent', 'Brugge']]);
+});
+
+test('stopChain: intermediate stops of the shortest run serving both, in order', () => {
+  const express = { ...RUN, stops: [[0, T0, T0], [2, T0 + 3600, T0 + 3600]] };
+  assert.deepEqual(stopChain([RUN], 0, 2), [0, 1, 2]);
+  assert.deepEqual(stopChain([RUN], 2, 0), [2, 1, 0]);
+  assert.deepEqual(stopChain([RUN, express], 0, 2), [0, 2]);
+  assert.deepEqual(stopChain([BUS], 0, 2), []);
+});
+
+test('stretchLine: without track geometry, through the intermediate stations', () => {
+  const idx = { stations: STATIONS, runs: [RUN] };
+  const l = stretchLine(idx, null, 0, 2);
+  assert.equal(l.onTrack, false);
+  assert.deepEqual(l.pts, [[51.2172, 4.4211], [51.1992, 4.4322], [50.9308, 5.3276]]);
+  assert.deepEqual(stretchLine({ stations: STATIONS, runs: [] }, null, 0, 2).pts, [[51.2172, 4.4211], [50.9308, 5.3276]]);
 });
 
 // ---------------------------------------------------------------- database

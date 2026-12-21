@@ -151,6 +151,52 @@ export function railPath(graph, from, to, ends = null) {
   return out;
 }
 
+// The stops a timetabled train calls at from station index ia to ib (both included,
+// in that order): the run with the fewest stops between them. [] when no run serves
+// both. Lets a stretch be drawn through its intermediate stations.
+export function stopChain(runs, ia, ib) {
+  let best = null;
+  for (const r of runs || []) {
+    const s = r.stops;
+    let pa = -1, pb = -1;
+    for (let i = 0; i < s.length; i++) {
+      if (s[i][0] === ia && pa < 0) pa = i;
+      else if (s[i][0] === ib && pb < 0) pb = i;
+    }
+    if (pa < 0 || pb < 0) continue;
+    const n = Math.abs(pb - pa);
+    if (!best || n < best.n) best = { s, pa, pb, n };
+    if (n === 1) break;
+  }
+  if (!best) return [];
+  const { s, pa, pb } = best;
+  const out = [];
+  for (let i = pa; ; i += pa < pb ? 1 : -1) { out.push(s[i][0]); if (i === pb) break; }
+  return out;
+}
+
+// A stretch between two timetable stations (indices into stations) for the map:
+// along the track where the graph knows it, else through the intermediate stations
+// of a train that runs it (each hop on the track where possible), and only as a
+// last resort a straight line.
+export function stretchLine({ stations, runs }, graph, ia, ib) {
+  const A = stations[ia], B = stations[ib];
+  const ends = (P, Q) => [[P[2], P[3]], [Q[2], Q[3]]];
+  const direct = graph ? railPath(graph, A[0], B[0], ends(A, B)) : null;
+  if (direct) return { pts: direct.pts, onTrack: true };
+  const chain = stopChain(runs, ia, ib);
+  if (chain.length < 2) return { pts: ends(A, B), onTrack: false };
+  const pts = [[A[2], A[3]]];
+  let onTrack = !!graph;
+  for (let i = 1; i < chain.length; i++) {
+    const P = stations[chain[i - 1]], Q = stations[chain[i]];
+    const p = graph ? railPath(graph, P[0], Q[0], ends(P, Q)) : null;
+    if (!p) onTrack = false;
+    for (const q of p ? p.pts.slice(1) : [[Q[2], Q[3]]]) pts.push(q);
+  }
+  return { pts, onTrack };
+}
+
 function withCum(pts) {
   const cum = [0];
   for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + distKm(pts[i - 1], pts[i]));
