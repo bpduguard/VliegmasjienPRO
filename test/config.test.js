@@ -44,3 +44,11 @@ test('saveConfig/deepMerge: arrays are replaced wholesale, not merged', () => {
   saveConfig({ zones: [{ id: 'c' }] });
   assert.deepEqual(getConfig().zones, [{ id: 'c' }]);
 });
+
+test('publicConfig: the NS API key of the train mode is never exposed', () => {
+  saveConfig({ spoor: { enabled: true, nsKey: 'NS-SECRET-KEY' } });
+  const pub = publicConfig();
+  assert.equal(pub.spoor.enabled, true);
+  assert.equal(pub.spoor.hasNsKey, true);
+  assert.ok(!JSON.stringify(pub).includes('NS-SECRET-KEY'));
+});

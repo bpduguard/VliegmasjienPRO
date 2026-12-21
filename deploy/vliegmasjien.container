@@ -29,6 +29,7 @@ Volume=vliegmasjien-data:/data
 Environment=DUMP1090_URL=http://192.168.1.50:8080/data/aircraft.json
 # Optional extras:
 # Environment=OWM_API_KEY=
+# Environment=NS_API_KEY=
 # Environment=TRUST_PROXY=1
 
 # Resource guardrails (same intent as docker-compose.yml). NOTE: on Raspberry Pi

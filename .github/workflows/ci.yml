@@ -23,7 +23,7 @@ jobs:
       - name: Syntax-check all JavaScript
         run: |
           set -e
-          for f in server/*.js public/js/*.js test/*.js; do
+          for f in server/*.js server/*/*.js public/js/*.js public/js/*/*.js test/*.js; do
             node --check "$f"
           done
 

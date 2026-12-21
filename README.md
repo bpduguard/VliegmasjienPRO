@@ -133,6 +133,14 @@ container.
 - 📻 **Communication-frequencies layer**: a toggleable map overlay showing airport radio frequencies
   (tower, ground, approach, ATIS…) for airports near your view, from the public-domain
   [OurAirports](https://ourairports.com/data/) dataset — downloaded once, then served locally and offline
+- 🚆 **SpoormasjienPRO train mode** (optional, off by default): a second, separate mode next to the flight
+  tracker, switched with the logo at the top left. A railway map (OpenRailwayMap) with the stations of the
+  Netherlands and Belgium; live Dutch trains from the NS API (GPS position, speed, heading); Belgian trains
+  estimated from the NMBS timetable (optionally corrected by the NMBS realtime feed); a filterable list;
+  per train its origin, destination, stops, times, delays, platforms, rolling stock and a type photo.
+  Also a departures board per station (with a full-screen kiosk view), current disruptions, and — when
+  logged in — a train watchlist with notifications and daily train statistics. Dutch trains need a free
+  NS API key (Settings → SpoormasjienPRO); Belgium needs no key
 - 🚨 Optional alerts for **any military** aircraft and **emergency squawks** (7500/7600/7700)
 
 ## Quick start (Raspberry Pi 5 / Docker)
@@ -273,6 +281,7 @@ later start, so the app never "forgets" a URL you set in the UI:
 | `SBS_HOST` / `SBS_PORT` | Beasthost address + SBS port (default 30003) when `SOURCE_MODE=sbs` |
 | `OWM_API_KEY` | Optional OpenWeatherMap key for the cloud layer (rain radar needs no key) |
 | `OPENAIP_API_KEY` | Optional OpenAIP key for the controlled-airspace layer |
+| `NS_API_KEY` | Optional NS API Portal key (product *Ns-App*) for the Dutch trains in SpoormasjienPRO |
 | `CARTO_API_KEY` | Optional [CARTO Basemaps](https://carto.com/basemaps/apikey/) key for the dark map tiles (kept server-side; tiles are proxied) |
 | `PORT` | HTTP port (default 8390) |
 | `DATA_DIR` | Data directory (default `/data` in Docker) |
@@ -350,6 +359,12 @@ TRUST_PROXY=1
 | [Nominatim](https://nominatim.openstreetmap.org) | reverse geocode aircraft location in notifications | no |
 | [OpenAIP](https://www.openaip.net) | controlled-airspace tile overlay (Airspace layer) | free key |
 | [aviationweather.gov](https://aviationweather.gov) | METARs for the aviation-weather layer | no |
+| [NS API Portal](https://apiportal.ns.nl) | Dutch trains: live positions, stations, journeys (SpoormasjienPRO) | free key |
+| [iRail](https://docs.irail.be) | Belgian stations, journeys, rolling stock, departure boards and disruptions (SpoormasjienPRO) | no |
+| NMBS/SNCB GTFS (public data) | Belgian timetable for estimated train positions (SpoormasjienPRO); by default from the mirror iRail uses, `gtfs.flatturtle.cloud`; the address can be changed in Settings | no |
+| NMBS GTFS-Realtime | optional live delays for all Belgian trains (SpoormasjienPRO) | access on request |
+| [Wikipedia](https://nl.wikipedia.org) | photos of train types (SpoormasjienPRO) | no |
+| [OpenRailwayMap](https://www.openrailwaymap.org) | railway map tiles (SpoormasjienPRO) | no |
 
 Notes on route/ETA data: adsbdb provides the airports for a callsign, not the airline's schedule. The
 **ETA at destination** is computed live from position, ground speed and remaining great-circle

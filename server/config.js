@@ -99,6 +99,20 @@ const DEFAULTS = {
   // known airport feeds — { icao, name, lat, lon, feeds:[{ title, embed }] } — that
   // works with no key; `embed` is an iframe URL (e.g. a YouTube live embed).
   webcams: { windyKey: process.env.WINDY_WEBCAMS_KEY || '', custom: [] },
+  // SpoormasjienPRO: the train mode (server/spoor/). Off by default. nsKey is the
+  // subscription key of the NS API Portal ("Ns-App" product: Virtual Train API +
+  // Reisinformatie API); Belgian data comes from iRail and needs no key.
+  // Belgian trains: positions estimated from the NMBS timetable (GTFS, beGtfsUrl;
+  // the default is the open mirror iRail itself uses), corrected with live delays
+  // from the official NMBS GTFS-Realtime feed when the owner has access (beRtUrl +
+  // beRtKey). track: keep collecting in the background for statistics and
+  // watchlist notifications, every trackSec, keeping keepDays of history.
+  spoor: {
+    enabled: false, nsKey: process.env.NS_API_KEY || '', pollSec: 15,
+    beEnabled: true, beGtfsUrl: 'https://gtfs.flatturtle.cloud/sncb-nmbs/_latest/sncb-nmbs-gtfs.zip',
+    beRtUrl: '', beRtKey: '',
+    track: false, trackSec: 60, keepDays: 90
+  },
   // Sky Watch: light-pollution level at the receiver on the Bortle scale (1 = pristine
   // dark sky … 9 = inner city). Used to estimate what's visible for stargazing.
   skywatch: { bortle: 4 },
@@ -195,6 +209,9 @@ export function loadConfig() {
   if (fileCfg.webcams?.windyKey === undefined && process.env.WINDY_WEBCAMS_KEY) {
     config.webcams.windyKey = process.env.WINDY_WEBCAMS_KEY;
   }
+  if (fileCfg.spoor?.nsKey === undefined && process.env.NS_API_KEY) {
+    config.spoor.nsKey = process.env.NS_API_KEY;
+  }
   if (fileCfg.basemap?.cartoKey === undefined && process.env.CARTO_API_KEY) {
     config.basemap.cartoKey = process.env.CARTO_API_KEY;
   }
@@ -243,6 +260,7 @@ export function publicConfig() {
     openAip: { hasKey: !!c.openAip?.apiKey },
     basemap: { hasKey: !!c.basemap?.cartoKey },
     webcams: { hasWindyKey: !!c.webcams?.windyKey },
+    spoor: { enabled: !!c.spoor?.enabled, hasNsKey: !!c.spoor?.nsKey },
     metrics: { enabled: !!c.metrics?.enabled, hasToken: !!c.metrics?.token },
     ai: { enabled: !!c.ai?.enabled, provider: 'ollama', model: c.ai?.model || '', baseUrl: c.ai?.baseUrl || 'http://localhost:11434' },
     // v = app version, used by the client as a logo-URL cache-buster so a deploy

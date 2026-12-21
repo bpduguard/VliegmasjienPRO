@@ -2,6 +2,44 @@
 
 The app version is shown in **Settings** and reported by `GET /api/status`.
 
+## 1.99.0
+- **SpoormasjienPRO: Belgian trains on the map.** Belgium has no public GPS feed for trains, so their
+  position is estimated from the official NMBS timetable (downloaded once a day, about 8 MB) and drawn
+  as a hollow label. When you open a Belgian train, its live delays from iRail are used to correct its
+  position for the next ten minutes. If you have access to the NMBS realtime feed, add its address and
+  key in Settings: every Belgian train is then corrected by its live delay. Dutch trains (NS GPS)
+  always win over an estimate of the same train, so trains that cross the border keep one label.
+- **Belgian train details.** Click a Belgian train for its stops, times, delays and platforms (iRail), and
+  its rolling stock with the number of seats. Trains of both countries can show a Wikipedia photo of
+  their train type.
+- **List filters.** Filter the train list on 🇳🇱 / 🇧🇪, and search also matches the origin and destination.
+- **Departures board.** A new 🚉 Departures tab shows the departure board of any Dutch or Belgian station,
+  with delays and platform changes, refreshed every 30 seconds. Click a station on the map to open its
+  board, or use full screen for a station-style kiosk display.
+- **Disruptions.** A new ⚠️ Disruptions tab lists current disruptions and engineering works in the
+  Netherlands (NS key needed) and Belgium.
+- **Watchlist and notifications (logged in).** Watch a train number, a category (such as EC or ICE) or a
+  text in the route (such as Amsterdam), and get a notification through your normal notification
+  channels when such a train runs, and optionally when it is more than a set number of minutes late.
+  This needs **Settings → SpoormasjienPRO → Keep train statistics** switched on: the app then fetches
+  the trains in the background every minute, also when nobody has the train map open.
+- **Statistics (logged in).** With the same setting on, a new 📊 Statistics tab shows trains per day and
+  country, punctuality, the categories seen, and today's largest delays. Kept for 90 days by default.
+
+## 1.98.0
+- **New: SpoormasjienPRO, a train mode (first version).** Next to the flight tracker the app now has a
+  separate train mode. Switch it on in **Settings → SpoormasjienPRO**; from then on the logo at the top
+  left is a switch between ✈ VliegmasjienPRO and 🚆 SpoormasjienPRO. The train mode has its own focused
+  screen: a railway map (OpenRailwayMap), stations in the Netherlands and Belgium, and a list on the
+  left with every train in view. Click a train for where it comes from and goes to, every stop with
+  times, delays, platform changes and cancellations, the rolling stock, and its route on the map.
+- **Dutch trains need a free NS key.** The live positions come from the NS API Portal (product
+  *Ns-App*). Paste the key in Settings. Belgian stations come from iRail and need no key; live Belgian
+  trains follow in a later version.
+- **Flight tracking keeps running.** While you look at trains, the receiver keeps recording and alerts
+  keep coming. The train data is only fetched while someone has the train map open, so the mode costs
+  nothing when you don't use it.
+
 ## 1.97.2
 - **Map: new planes just appear.** A plane that comes into view is now placed straight at its position,
   instead of flying in across the map at high speed. The same goes for planes after you return to the Map

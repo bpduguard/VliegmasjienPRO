@@ -27,6 +27,7 @@ import { startResourceMonitor, loopLagMs } from './resmon.js';
 import { icaoToCountry } from './country.js';
 import { rangeOutline, clearRange } from './range.js';
 import { getTles, startPassNotifier } from './space.js';
+import { mountSpoor } from './spoor/index.js';
 import { getForecast, weatherWarnings, activityForecast, startWeatherNotifier, getWorldWeather } from './weather.js';
 import { skyAssessment, tonightSky } from './skywatch.js';
 import { askAssistant, buildContext } from './ai.js';
@@ -403,6 +404,9 @@ app.get('/api/airports/lookup', requireAuth, (req, res) => {
   if (!a) return res.status(404).json({ error: 'Airport not found (is the frequency database loaded?)' });
   res.json(a);
 });
+
+// SpoormasjienPRO (train mode): all its routes live in server/spoor/, under /api/spoor/*.
+mountSpoor(app, { getConfig, saveConfig, requireAuth, DATA_DIR, notify });
 
 // Airport webcams within the given map bounds (built-in list + Windy Webcams API).
 app.get('/api/webcams', async (req, res) => {

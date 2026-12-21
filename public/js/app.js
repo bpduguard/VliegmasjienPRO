@@ -214,7 +214,7 @@ const I18N = {
     'h2.history': 'Historie <span class="muted">(elk toestel dat je ontvanger heeft gezien)</span>',
     'nav.datalink': 'Datalink',
     'h2.datalink': 'Datalink <span class="muted">(ontvangen ACARS- &amp; CPDLC-berichten)</span>',
-    'nav.weather': 'Weer', 'nav.skywatch': 'Sterrenkijken', 'nav.settings': 'Instellingen',
+    'nav.weather': 'Weer', 'nav.skywatch': 'Sterrenkijken', 'nav.settings': 'Instellingen', 'nav.spoorMap': '🚆 Treinkaart', 'nav.spoorBoard': '🚉 Vertrekken', 'nav.spoorDisruptions': '⚠️ Storingen', 'nav.spoorWatch': '⭐ Watchlist', 'nav.spoorStats': '📊 Statistieken',
     'tb.all': 'Alle', 'tb.searchPh': 'Maatschappij / callsign…', 'tb.source': '📡 Bron ▾',
     'tb.replay': '⏮ Herhaling', 'tb.autofollow': '🎯 Auto-volgen', 'tb.layers': '⧉ Lagen ▾', 'tb.legend': '❔ Legenda',
     'layer.weather': '🌦 Weerradar', 'layer.freq': '📻 Frequenties', 'layer.rings': '⊚ Afstandsringen',
@@ -3158,19 +3158,23 @@ function connectStream(mode = 'live') {
 // so planes and trails are complete again at once.
 const HIDDEN_PAUSE_MS = 15000;
 let hiddenTimer = null;
+// Another app mode (SpoormasjienPRO…) on screen counts as "not looking at planes".
+const flightModeOn = () => !window.vmpModes || window.vmpModes.isFlight();
 function onStreamVisibility() {
   clearTimeout(hiddenTimer);
-  if (!document.hidden) {
+  const watching = !document.hidden && flightModeOn();
+  if (watching) {
     if (streamMode !== 'live') connectStream('live');
     return;
   }
   hiddenTimer = setTimeout(() => {
-    if (!document.hidden || streamMode !== 'live') return;
+    if ((!document.hidden && flightModeOn()) || streamMode !== 'live') return;
     if (isAuthed()) connectStream('alerts');
     else { if (stream) { stream.onerror = null; stream.close(); } stream = null; streamMode = null; }
   }, HIDDEN_PAUSE_MS);
 }
 document.addEventListener('visibilitychange', onStreamVisibility);
+document.addEventListener('vmp:modechange', onStreamVisibility);
 
 // ----------------------------------------------------------------- news ticker
 // Optional rolling feed just below the toolbar: recent events (new catches, watchlist
