@@ -19,7 +19,7 @@ const REFERENCE_FILES = [
 // Live DB files are never added raw — the consistent snapshot goes in as DB_ENTRY.
 const SKIP = new Set(['vliegmasjien.db', 'vliegmasjien.db-wal', 'vliegmasjien.db-shm']);
 // Train-mode caches that are downloaded or rebuilt on demand (the timetable zip alone is ~8 MB).
-const SKIP_CACHE = /^spoor-(be-gtfs\.zip|be-index\.json|be-gtfs\.json|be-rail\.json|stations\.json|photos\.json)$|^spoor\.db-(wal|shm|journal)$/;
+const SKIP_CACHE = /^spoor-(be-gtfs\.zip|be-index\.json|be-gtfs\.json|be-rail\.json|nl-rail\.json|stations\.json|photos\.json)$|^spoor\.db-(wal|shm|journal)$/;
 
 export function createBackup() {
   const zip = new AdmZip();

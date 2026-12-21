@@ -2,6 +2,31 @@
 
 The app version is shown in **Settings** and reported by `GET /api/status`.
 
+## 1.101.0
+- **More from your NS API key.** If your key is also subscribed to the Spoorkaart, Places and Virtual Train
+  APIs (NS API Portal), SpoormasjienPRO now uses them:
+  - **Dutch disruptions and works follow the track** on the map (NS draws them on the Spoorkaart), and the
+    route of a Dutch train runs along the track too. The Dutch network is downloaded once a month; its state
+    is under **Settings → sources** ("NS track map").
+  - **Composition and crowding of Dutch trains**: tap a train to see its trainsets (e.g. 2× ICNG 5), the
+    number of cars and length, seats in 1st and 2nd class, bicycle spaces, facilities (Wi-Fi, toilet, quiet
+    zone, power sockets, step-free) and, per stop, the crowding NS expects (quiet / busy / very busy).
+  - **Arrivals board** for Dutch stations (button next to the station), plus the disruptions at that station
+    and the number of **OV-fiets** bikes available at each rental point.
+  - **NS calamities** (strikes, nationwide changes) appear as a red bar on the map; tap it for the details on
+    the Disruptions page.
+  - **My journeys** between two Dutch stations show the single fare (2nd and 1st class).
+  - The **rolling-stock watch** now also matches Dutch trains (VIRM, ICNG, SNG, SLT, Flirt…).
+- **Fixed:** Belgian stations that NS also lists (Antwerpen-Centraal, Brussel-Zuid and about 50 more) were
+  missing from the station list and the board picker.
+- **Fixed:** Dutch boards and train details showed "NS INTER" / "NS SPRIN" instead of IC / SPR.
+
+## 1.100.3
+- **Disruption lines follow the railway.** A Belgian stretch with a reported disruption or delay is no longer
+  drawn as a straight line when the Infrabel track geometry is not (yet) available or has no route between
+  the two stations: it then runs through the intermediate stations of a train that serves the stretch, each
+  hop along the track where it is known. A straight line is only left when no train in the timetable runs it.
+
 ## 1.100.2
 - **The clock is now in VliegmasjienPRO too.** The top-bar clock from the train mode now also shows in the
   flight mode (in its blue; NS yellow in the train mode), so you can compare it with arrival times and ETAs.

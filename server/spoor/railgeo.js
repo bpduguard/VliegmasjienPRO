@@ -151,15 +151,89 @@ export function railPath(graph, from, to, ends = null) {
   return out;
 }
 
+// The stops a timetabled train calls at from station index ia to ib (both included,
+// in that order): the run with the fewest stops between them. [] when no run serves
+// both. Lets a stretch be drawn through its intermediate stations.
+export function stopChain(runs, ia, ib) {
+  let best = null;
+  for (const r of runs || []) {
+    const s = r.stops;
+    let pa = -1, pb = -1;
+    for (let i = 0; i < s.length; i++) {
+      if (s[i][0] === ia && pa < 0) pa = i;
+      else if (s[i][0] === ib && pb < 0) pb = i;
+    }
+    if (pa < 0 || pb < 0) continue;
+    const n = Math.abs(pb - pa);
+    if (!best || n < best.n) best = { s, pa, pb, n };
+    if (n === 1) break;
+  }
+  if (!best) return [];
+  const { s, pa, pb } = best;
+  const out = [];
+  for (let i = pa; ; i += pa < pb ? 1 : -1) { out.push(s[i][0]); if (i === pb) break; }
+  return out;
+}
+
+// A stretch between two timetable stations (indices into stations) for the map:
+// along the track where the graph knows it, else through the intermediate stations
+// of a train that runs it (each hop on the track where possible), and only as a
+// last resort a straight line.
+export function stretchLine({ stations, runs }, graph, ia, ib) {
+  const A = stations[ia], B = stations[ib];
+  const ends = (P, Q) => [[P[2], P[3]], [Q[2], Q[3]]];
+  const direct = graph ? railPath(graph, A[0], B[0], ends(A, B)) : null;
+  if (direct) return { pts: direct.pts, onTrack: true };
+  const chain = stopChain(runs, ia, ib);
+  if (chain.length < 2) return { pts: ends(A, B), onTrack: false };
+  const pts = [[A[2], A[3]]];
+  let onTrack = !!graph;
+  for (let i = 1; i < chain.length; i++) {
+    const P = stations[chain[i - 1]], Q = stations[chain[i]];
+    const p = graph ? railPath(graph, P[0], Q[0], ends(P, Q)) : null;
+    if (!p) onTrack = false;
+    for (const q of p ? p.pts.slice(1) : [[Q[2], Q[3]]]) pts.push(q);
+  }
+  return { pts, onTrack };
+}
+
 function withCum(pts) {
   const cum = [0];
   for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + distKm(pts[i - 1], pts[i]));
   return { pts, cum, km: cum[cum.length - 1] };
 }
 
+// The Dutch network from the NS Spoorkaart API: sections between NS station codes
+// (lowercase), linked to UIC codes through the merged station list ({ uic, code }).
+export function buildNsRailGraph(rail, stations) {
+  const pos = new Map();
+  const uicToNode = new Map();
+  for (const s of stations || []) {
+    const code = String(s.code || '').toLowerCase();
+    if (!code || !s.uic) continue;
+    pos.set(code, [s.lat, s.lon]);
+    uicToNode.set(String(s.uic), code);
+  }
+  const adj = new Map(), edges = [];
+  for (const [a, b, pts] of rail.sections) {
+    const pa = pos.get(a), first = pts[0], last = pts[pts.length - 1];
+    const fwd = !pa || distKm(pa, first) <= distKm(pa, last);
+    const p = fwd ? pts : pts.slice().reverse();
+    let km = 0; for (let i = 1; i < p.length; i++) km += distKm(p[i - 1], p[i]);
+    const e = edges.push({ a, b, pts: p, km }) - 1;
+    if (!adj.has(a)) adj.set(a, []);
+    if (!adj.has(b)) adj.set(b, []);
+    adj.get(a).push(e); adj.get(b).push(e);
+  }
+  for (const [uic, code] of uicToNode) if (!adj.has(code)) uicToNode.delete(uic);
+  return { adj, edges, uicToNode, paths: new Map() };
+}
+
 // ------------------------------------------------------------------ download + cache
-export function createRailGeo({ dataDir, log = console, fetchImpl = fetch, now = () => Date.now() }) {
-  const file = path.join(dataDir, FILE);
+// Infrabel by default; `load` (returning { sections, points }), `build` and `file`
+// let the same cache serve another network (the Dutch one, from NS).
+export function createRailGeo({ dataDir, log = console, fetchImpl = fetch, now = () => Date.now(), load = null, build = buildRailGraph, file: fileName = FILE, label = 'Infrabel', firstRetryMs = 60000 }) {
+  const file = path.join(dataDir, fileName);
   let rail = null, fetchedAt = 0, lastError = null, lastTry = 0, loading = null;
   let graph = null, graphFor = null;
   try {
@@ -178,13 +252,12 @@ export function createRailGeo({ dataDir, log = console, fetchImpl = fetch, now =
   async function refresh() {
     lastTry = now();
     try {
-      const [s, p] = await Promise.all([getGeo(RAIL_URLS.sections), getGeo(RAIL_URLS.points)]);
-      const c = compactRail(s, p);
+      const c = load ? await load() : compactRail(...await Promise.all([getGeo(RAIL_URLS.sections), getGeo(RAIL_URLS.points)]));
       if (c.sections.length < 100) throw new Error(`only ${c.sections.length} track sections`);
       rail = { ...c, fetchedAt: now() }; fetchedAt = rail.fetchedAt; lastError = null;
       graph = null; graphFor = null;
       try { fs.writeFileSync(file, JSON.stringify(rail)); } catch { /* read-only: memory only */ }
-      log.log?.(`[spoor] Infrabel track geometry loaded (${c.sections.length} sections)`);
+      log.log?.(`[spoor] ${label} track geometry loaded (${c.sections.length} sections)`);
     } catch (e) {
       lastError = `track geometry: ${e.message}`;
       log.warn?.(`[spoor] ${lastError}`);
@@ -193,9 +266,9 @@ export function createRailGeo({ dataDir, log = console, fetchImpl = fetch, now =
   // Non-blocking: the graph for this station list, or null while it loads.
   function get(stations) {
     const stale = !rail || now() - fetchedAt > REFRESH_MS;
-    if (stale && !loading && now() - lastTry > (rail ? RETRY_MS : 60000)) loading = refresh().finally(() => { loading = null; });
+    if (stale && !loading && now() - lastTry > (rail ? RETRY_MS : firstRetryMs)) loading = refresh().finally(() => { loading = null; });
     if (!rail || !stations) return null;
-    if (graphFor !== stations) { graph = buildRailGraph(rail, stations); graphFor = stations; }
+    if (graphFor !== stations) { graph = build(rail, stations); graphFor = stations; }
     return graph;
   }
   const status = () => ({ ready: !!rail, sections: rail?.sections.length || 0, linked: graph?.uicToNode.size || 0, fetchedAt, lastError });

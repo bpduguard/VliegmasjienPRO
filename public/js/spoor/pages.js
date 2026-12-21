@@ -12,6 +12,7 @@ const hm = (iso) => {
   return Number.isNaN(d.getTime()) ? '' : d.toLocaleTimeString(nl() ? 'nl-NL' : undefined, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
 };
 const BOARD_KEY = 'vmp-spoor-board';
+const euro = (cents) => new Intl.NumberFormat(nl() ? 'nl-NL' : 'en-GB', { style: 'currency', currency: 'EUR' }).format(cents / 100);
 
 let current = null;
 let timer = null;
@@ -47,11 +48,13 @@ async function board() {
   try { uic = localStorage.getItem(BOARD_KEY) || ''; } catch { /* */ }
   if (!list.some((s) => s.uic === uic)) uic = list.find((s) => /^Utrecht Centraal|^Antwerpen-Centraal/.test(s.name))?.uic || list[0]?.uic || '';
   const nameOf = (u) => list.find((s) => s.uic === u)?.name || '';
+  let arr = false; // arrivals instead of departures (Dutch stations)
   root.innerHTML = `
     <div class="page sp-page">
       <div class="sp-board-tools">
         <input id="spb-station" list="spb-stations" value="${esc(nameOf(uic))}" placeholder="${esc(L('Station…', 'Station…'))}" autocomplete="off" />
         <datalist id="spb-stations">${list.map((s) => `<option value="${esc(s.name)}">${esc(s.country)}</option>`).join('')}</datalist>
+ <button type="button" id="spb-arr" hidden>${esc(L('Arrivals', 'Aankomsten'))}</button>
         <button type="button" id="spb-full" title="${esc(L('Full screen (kiosk)', 'Volledig scherm (kiosk)'))}">⛶ ${esc(L('Full screen', 'Volledig scherm'))}</button>
       </div>
       <div id="spb-board" class="sp-board"></div>
@@ -64,6 +67,7 @@ async function board() {
     load();
   };
   $('#spb-station').addEventListener('change', pick);
+  $('#spb-arr').addEventListener('click', () => { arr = !arr; load(); });
   $('#spb-full').addEventListener('click', () => {
     const el = $('#spb-board');
     if (document.fullscreenElement) document.exitFullscreen(); else el.requestFullscreen?.().catch(() => {});
@@ -72,22 +76,29 @@ async function board() {
     if (!uic || current !== 'spoor-board') return;
     const el = $('#spb-board');
     let d;
-    try { d = await (await fetch(`/api/spoor/board/${encodeURIComponent(uic)}`, { cache: 'no-store' })).json(); } catch (e) { d = { error: e.message }; }
+    try { d = await (await fetch(`/api/spoor/board/${encodeURIComponent(uic)}${arr ? '?arr=1' : ''}`, { cache: 'no-store' })).json(); } catch (e) { d = { error: e.message }; }
     if (current !== 'spoor-board') return;
     const rows = d.departures || [];
+    const btn = $('#spb-arr');
+    btn.hidden = !d.canArrivals;
+    btn.textContent = d.arrivals ? L('Departures', 'Vertrekken') : L('Arrivals', 'Aankomsten');
+    const fiets = (d.ovfiets || []).filter((f) => f.bikes != null);
     el.innerHTML = `
       <div class="spb-head"><span class="spb-title">🚉 ${esc(d.name || nameOf(uic))}</span><span class="spb-clock" id="spb-clock">${esc(hm(new Date().toISOString()))}</span></div>
       ${d.error ? `<div class="sp-banner-inline">${esc(d.error)}</div>` : ''}
       <table class="spb-table">
-        <thead><tr><th>${esc(L('Time', 'Tijd'))}</th><th>${esc(L('Destination', 'Bestemming'))}</th><th>${esc(L('Train', 'Trein'))}</th><th>${esc(L('Track', 'Spoor'))}</th></tr></thead>
+        <thead><tr><th>${esc(L('Time', 'Tijd'))}</th><th>${esc(d.arrivals ? L('From', 'Van') : L('Destination', 'Bestemming'))}</th><th>${esc(L('Train', 'Trein'))}</th><th>${esc(L('Track', 'Spoor'))}</th></tr></thead>
         <tbody>${rows.length ? rows.slice(0, 20).map((r) => `
           <tr class="${r.cancelled ? 'cancelled' : ''}">
             <td class="spb-time">${esc(hm(r.time))}${r.delayMin > 0 ? ` <span class="sp-late">+${esc(r.delayMin)}</span>` : ''}</td>
             <td><b>${esc(r.destination)}</b>${r.cancelled ? ` <span class="sp-late">${esc(L('cancelled', 'vervallen'))}</span>` : ''}${r.via ? `<div class="muted">via ${esc(r.via)}</div>` : ''}</td>
             <td><span class="sp-badge" style="--c:${/^(SPR|S\d*|L)$/.test(r.category) ? '#38bdf8' : '#ffc917'}">${esc(r.category || '?')}</span> ${esc(r.nr)}</td>
             <td class="spb-track${r.trackChanged ? ' changed' : ''}">${esc(r.track || '')}</td>
-          </tr>`).join('') : `<tr><td colspan="4" class="muted">${esc(L('No departures.', 'Geen vertrekken.'))}</td></tr>`}</tbody>
+          </tr>`).join('') : `<tr><td colspan="4" class="muted">${esc(d.arrivals ? L('No arrivals.', 'Geen aankomsten.') : L('No departures.', 'Geen vertrekken.'))}</td></tr>`}</tbody>
       </table>
+      ${(d.disruptions || []).length ? `<div class="spb-extra">${d.disruptions.map((x) => `
+        <details class="sp-card spb-disr${x.planned ? ' planned' : ''}"><summary>${x.planned ? '🛠' : '⚠️'} <b>${esc(x.title)}</b></summary>${x.text ? `<div class="sp-card-t">${esc(x.text).replace(/\n/g, '<br>')}</div>` : ''}</details>`).join('')}</div>` : ''}
+      ${fiets.length ? `<div class="spb-extra spb-fiets">🚲 <b>OV-fiets</b> ${fiets.map((f) => `<span class="spb-fiets-loc${f.open === false ? ' closed' : ''}">${esc(f.name)}: <b>${esc(f.bikes)}</b></span>`).join('')}</div>` : ''}
       <div class="muted spb-src">${esc(L('Source', 'Bron'))}: ${d.source === 'ns' ? 'NS' : 'iRail / NMBS'}</div>`;
   }
   load();
@@ -116,7 +127,9 @@ async function disruptions() {
           </div>`).join('') : err ? '' : `<p class="muted">${esc(L('Nothing reported.', 'Niets gemeld.'))}</p>`}`;
     };
     $('#spd-list').classList.remove('muted');
-    $('#spd-list').innerHTML = section('NL', 'nl') + section('BE', 'be');
+    const cal = (d.calamities || []).map((x) => `
+      <details class="sp-card sp-calamity"><summary>📢 <b>${esc(x.title)}</b></summary>${x.text ? `<div class="sp-card-t">${esc(x.text)}</div>` : ''}</details>`).join('');
+    $('#spd-list').innerHTML = cal + section('NL', 'nl') + section('BE', 'be');
   }
   load();
   every(5 * 60000, load);
@@ -136,7 +149,7 @@ async function watchlist() {
         <option value="nr">${esc(L('Train number', 'Treinnummer'))}</option>
         <option value="category">${esc(L('Category', 'Categorie'))}</option>
         <option value="route">${esc(L('Route contains', 'Route bevat'))}</option>
-        <option value="stock">${esc(L('Rolling stock type (BE)', 'Materieeltype (BE)'))}</option>
+        <option value="stock">${esc(L('Rolling stock type (VIRM, ICNG, AM08…)', 'Materieeltype (VIRM, ICNG, AM08…)'))}</option>
       </select>
       <input id="spw-value" required maxlength="60" placeholder="3456 / EUR / Amsterdam" />
       <input id="spw-label" maxlength="80" placeholder="${esc(L('Label (optional)', 'Label (optioneel)'))}" />
@@ -146,8 +159,8 @@ async function watchlist() {
     </form>
     <p class="row wrap"><button type="button" id="spw-special">✨ ${esc(L('Add special trains', 'Bijzondere treinen toevoegen'))}</button>
       <span class="muted">${esc(L(
-        'Watches the categories EC (EuroCity), NJ (Nightjet), OTC and ICE/EUR. Rolling stock (e.g. AM08, HLE18, M7, Desiro) is matched on the composition of Belgian trains.',
-        'Volgt de categorieën EC (EuroCity), NJ (Nightjet), OTC en ICE/EUR. Materieel (bv. AM08, HLE18, M7, Desiro) wordt vergeleken met de samenstelling van Belgische treinen.'))}</span></p>
+        'Watches the categories EC (EuroCity), NJ (Nightjet), OTC and ICE/EUR. Rolling stock (e.g. AM08, HLE18, M7, VIRM, ICNG, SNG) is matched on the composition of Belgian trains (iRail) and Dutch trains (NS).',
+        'Volgt de categorieën EC (EuroCity), NJ (Nightjet), OTC en ICE/EUR. Materieel (bv. AM08, HLE18, M7, VIRM, ICNG, SNG) wordt vergeleken met de samenstelling van Belgische treinen (iRail) en Nederlandse treinen (NS).'))}</span></p>
     <div id="spw-list"></div></div>`;
   async function load() {
     let d;
@@ -316,7 +329,7 @@ async function commute() {
           <button type="button" data-delc="${esc(c.id)}" title="${esc(L('Remove', 'Verwijderen'))}">✕</button></div>
         ${n.error ? `<div class="sp-banner-inline">${esc(n.error)}</div>` : ''}
         ${conns.length ? `<table class="spb-table spc-table"><tbody>${conns.map(connRow).join('')}</tbody></table>` : n.error ? '' : `<p class="muted">${esc(L('No connections found.', 'Geen verbindingen gevonden.'))}</p>`}
-        <div class="muted spb-src">${esc(L('Source', 'Bron'))}: ${n.source === 'ns' ? 'NS' : 'iRail / NMBS'}</div></div>`;
+        <div class="muted spb-src">${n.price ? `💶 ${esc(L('Single fare', 'Enkele reis'))}: ${esc(euro(n.price.cents2))} (${esc(L('2nd', '2e'))})${n.price.cents1 ? ` · ${esc(euro(n.price.cents1))} (${esc(L('1st', '1e'))})` : ''} · ` : ''}${esc(L('Source', 'Bron'))}: ${n.source === 'ns' ? 'NS' : 'iRail / NMBS'}</div></div>`;
     }).join('');
   }
   $('#spc-form').addEventListener('submit', async (e) => {
