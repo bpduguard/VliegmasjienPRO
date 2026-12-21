@@ -9,7 +9,7 @@
 const CACHE = 'vmp-shell-v1';
 const SHELL = [
   './', 'index.html', 'css/style.css', 'css/spoor.css', 'js/modes.js', 'js/app.js', 'js/invaders.js',
-  'js/spoor/spoor.js', 'js/spoor/pages.js', 'js/spoor/settings.js',
+  'js/spoor/spoor.js', 'js/spoor/pages.js', 'js/spoor/settings.js', 'js/shared/maptools.js',
   'vendor/leaflet/leaflet.css', 'vendor/leaflet/leaflet.js',
   'vendor/flag-icons/css/flag-icons.min.css',
   'vendor/leaflet-heat/leaflet-heat.js', 'vendor/satellite/satellite.min.js',

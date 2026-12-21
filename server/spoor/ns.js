@@ -374,10 +374,11 @@ export async function fetchNsStationDisruptions(key, code) {
 }
 
 // ---------------------------------------------------------------- Places API
-// OV-fiets rental points at a station, with the number of bikes available.
-export async function fetchNsOvFiets(key, code) {
-  const url = `${NS_BASE}/places-api/v2/ovfiets?station_code=${encodeURIComponent(code)}`;
-  return normalizeNsOvFiets(await getJson(url, { headers: nsHeaders(key) }));
+// OV-fiets rental points at a station (or, without a code, all of them), with the
+// number of bikes available.
+export async function fetchNsOvFiets(key, code = null) {
+  const url = `${NS_BASE}/places-api/v2/ovfiets${code ? `?station_code=${encodeURIComponent(code)}` : ''}`;
+  return normalizeNsOvFiets(await getJson(url, { headers: nsHeaders(key), timeoutMs: code ? 10000 : 20000 }));
 }
 
 export function normalizeNsOvFiets(json) {

@@ -792,17 +792,262 @@
       </div>
 
       <nav class="settings-nav" id="s-nav">
-        <a href="#cat-connection" data-i18n="navcat.connection">📡 Receiver &amp; sources</a>
+        <span class="nav-grp" data-i18n="navgrp.general">General</span>
         <a href="#cat-display" data-i18n="navcat.display">🖥️ Display</a>
         <a href="#cat-notify" data-i18n="navcat.notify">🔔 Notifications</a>
+        <a href="#cat-storage" data-i18n="navcat.storage">💾 Storage &amp; backup</a>
+        <a href="#cat-ai" data-i18n="navcat.ai">✨ AI assistant</a>
+        <a href="#cat-system" data-i18n="navcat.system">🩺 System</a>
+        <span class="nav-grp">✈️ VliegmasjienPRO</span>
+        <a href="#cat-connection" data-i18n="navcat.connection">📡 Receiver &amp; sources</a>
+        <a href="#cat-flightdisplay" data-i18n="navcat.flightdisplay">🖥️ Flight display</a>
         <a href="#cat-detect" data-i18n="navcat.detect">🛰️ Detections</a>
         <a href="#cat-layers" data-i18n="navcat.layers">🗺️ Map layers</a>
         <a href="#cat-aircraft" data-i18n="navcat.aircraft">✈️ Aircraft data</a>
-        <a href="#cat-storage" data-i18n="navcat.storage">💾 Storage &amp; backup</a>
-        <a href="#cat-ai" data-i18n="navcat.ai">✨ AI assistant</a>
-        <a href="#cat-spoor" class="auth-only">🚆 SpoormasjienPRO</a>
-        <a href="#cat-system" data-i18n="navcat.system">🩺 System</a>
+        <span class="nav-grp auth-only">🚆 SpoormasjienPRO</span>
+        <a href="#cat-spoor" class="auth-only" data-i18n="navcat.spoor">🚆 Trains</a>
       </nav>
+
+      <h2 class="settings-group" id="grp-general" data-i18n-html="grp.general"><span class="cat-ico">⚙️</span> General</h2>
+
+      <section class="settings-cat" id="cat-display">
+        <h3 class="cat-h" data-i18n-html="cat.display"><span class="cat-ico">🖥️</span> Display</h3>
+
+        <div class="settings-block">
+          <h3>📰 News ticker</h3>
+          <p class="muted">The rolling event feed below the toolbar (turn it on in the map's <b>Layers</b> menu).
+            An item disappears automatically once its aircraft leaves the map; you can also cap how many show
+            at once and have items fade after a set time.</p>
+          <div class="row wrap">
+            <label>Max items at once
+              <select id="s-ticker-max">
+                <option value="3">3</option><option value="5">5</option><option value="7">7</option><option value="10">10</option>
+              </select>
+            </label>
+            <label>Auto-hide after
+              <select id="s-ticker-autohide">
+                <option value="0">Off (keep until aircraft leaves)</option>
+                <option value="5">5 seconds</option>
+                <option value="10">10 seconds</option>
+                <option value="30">30 seconds</option>
+                <option value="60">1 minute</option>
+                <option value="120">2 minutes</option>
+                <option value="300">5 minutes</option>
+              </select>
+            </label>
+          </div>
+        </div>
+
+        <div class="settings-block">
+          <h3>Units</h3>
+          <div class="row wrap">
+            <label>Units
+              <select id="s-units">
+                <option value="metric">Metric — altitude in m, speed in km/h, distance in km</option>
+                <option value="aviation">Aviation — altitude in ft, speed in kt, distance in km</option>
+              </select>
+            </label>
+            <label><span data-i18n="lbl.language">Language</span>
+              <select id="s-lang">
+                <option value="en">English</option>
+                <option value="nl">Nederlands</option>
+              </select>
+            </label>
+            <label>Time format
+              <select id="s-hourcycle">
+                <option value="auto">Automatic (browser)</option>
+                <option value="h23">24-hour</option>
+                <option value="h12">12-hour (AM/PM)</option>
+              </select>
+            </label>
+          </div>
+          <p class="muted" style="margin:8px 0 4px">Dates and times follow your browser's language and time zone.
+            If you see AM/PM, your browser language is English (US) — pick <b>24-hour</b> to force it.</p>
+          <div class="row wrap">
+            <label class="toggle"><input type="checkbox" id="s-smooth" /> Smooth aircraft motion (predict position between updates)</label>
+          </div>
+        </div>
+      </section>
+
+      <section class="settings-cat" id="cat-notify">
+        <h3 class="cat-h" data-i18n-html="cat.notify"><span class="cat-ico">🔔</span> Notifications</h3>
+
+        <div class="settings-block">
+          <h3>Channels &amp; alerts</h3>
+          <div class="row wrap">
+            <label class="toggle"><input type="checkbox" id="s-po-enabled" /> Pushover</label>
+            <label>Token <input id="s-po-token" size="22" /></label>
+            <label>User key <input id="s-po-user" size="22" /></label>
+          </div>
+          <div class="row wrap">
+            <label class="toggle"><input type="checkbox" id="s-dc-enabled" /> Discord webhook</label>
+            <label>Webhook URL <input id="s-dc-url" size="50" /></label>
+          </div>
+          <div class="row wrap">
+            <label class="toggle"><input type="checkbox" id="s-tg-enabled" /> Telegram</label>
+            <label>Bot token <input id="s-tg-token" size="30" /></label>
+            <label>Chat ID <input id="s-tg-chat" size="14" /></label>
+          </div>
+          <div class="row wrap">
+            <label class="toggle"><input type="checkbox" id="s-wh-enabled" /> Webhook (JSON POST)</label>
+            <label>URL <input id="s-wh-url" size="44" placeholder="e.g. Home Assistant webhook" /></label>
+            <span class="muted">POSTs a JSON payload per alert — works with Home Assistant, n8n, Node-RED…</span>
+          </div>
+          <div class="row wrap">
+            <label class="toggle"><input type="checkbox" id="s-mqtt-enabled" /> MQTT</label>
+            <label>Broker <input id="s-mqtt-url" size="26" placeholder="mqtt://192.168.x.x:1883" /></label>
+            <label>Topic <input id="s-mqtt-topic" size="20" placeholder="vliegmasjienpro/alerts" /></label>
+            <label class="toggle"><input type="checkbox" id="s-mqtt-retain" /> Retain</label>
+            <label class="toggle"><input type="checkbox" id="s-mqtt-ha" /> Home Assistant auto-discovery</label>
+          </div>
+          <div class="row wrap">
+            <label>MQTT user <input id="s-mqtt-user" size="14" /></label>
+            <label>MQTT password <input id="s-mqtt-pass" type="password" size="14" /></label>
+            <span class="muted">Publishes each alert's JSON to the topic — e.g. a Home Assistant MQTT sensor. <code>mqtts://</code> for TLS.</span>
+          </div>
+          <div class="row wrap">
+            <label class="toggle"><input type="checkbox" id="s-browser-enabled" /> Browser notifications</label>
+            <button id="s-browser-perm">Allow in this browser</button>
+            <label>Cooldown (min) <input id="s-cooldown" type="number" min="1" size="5" /></label>
+          </div>
+          <div class="row wrap">
+            <label class="toggle"><input type="checkbox" id="s-speak" /> 🔊 Speak alerts aloud (text-to-speech in this browser)</label>
+          </div>
+          <div class="row wrap">
+            <label class="toggle"><input type="checkbox" id="s-qh-enabled" /> Quiet hours</label>
+            <label>from <input id="s-qh-start" type="time" /></label>
+            <label>to <input id="s-qh-end" type="time" /></label>
+            <span class="muted">Alerts are still logged &amp; shown in-app, but no loud notifications in this window.</span>
+          </div>
+          <div class="row wrap">
+            <label class="toggle"><input type="checkbox" id="s-notify-mil" /> Notify on any military</label>
+            <label class="toggle"><input type="checkbox" id="s-notify-emerg" /> Notify on emergency squawks</label>
+            <button id="s-test-notify">Send test notification</button>
+          </div>
+          <div class="row wrap">
+            <label class="toggle"><input type="checkbox" id="s-notify-passes" /> Notify ~1h before a visible <b>ISS / Hubble</b> pass (only when the sky is dark)</label>
+          </div>
+          <div class="row wrap">
+            <label class="toggle"><input type="checkbox" id="s-notify-weather" /> Notify about <b>extreme weather</b> forecast for today/tomorrow (heat, wind, heavy rain, storms…)</label>
+          </div>
+          <div class="row wrap">
+            <label class="toggle"><input type="checkbox" id="s-feed-down" /> Notify when the <b>receiver feed goes offline</b> (and when it recovers)</label>
+            <label>after <input id="s-feed-min" type="number" min="1" size="5" /> min</label>
+          </div>
+        </div>
+      </section>
+
+      <section class="settings-cat" id="cat-storage">
+        <h3 class="cat-h" data-i18n-html="cat.storage"><span class="cat-ico">💾</span> Storage &amp; backup</h3>
+
+        <div class="settings-block">
+          <h3>Data retention</h3>
+          <div class="row wrap">
+            <label title="How long the Spotted list, Statistics and alert log are kept.">History retention (days) <input id="s-retention" type="number" min="1" size="6" /></label>
+            <label title="How far back the map Replay and the per-session historical tracks go. Higher = more SD-card use.">Replay/track retention (days) <input id="s-replay-retention" type="number" min="1" size="6" /></label>
+          </div>
+          <div class="row wrap">
+            <span id="s-storage-meta" class="muted">—</span>
+            <button id="s-storage-purge" class="danger">Purge log now</button>
+          </div>
+        </div>
+
+        <div class="settings-block">
+          <h3>Backup &amp; restore</h3>
+          <p class="muted">Download a ZIP with the whole database (history, statistics, replay, reference data)
+            and your settings. <b>Keep it safe</b> — it also contains your password hash and any API keys.
+            Restoring lets you choose exactly what to bring back and <b>overwrites</b> those parts.</p>
+          <div class="row wrap">
+            <a id="s-backup-dl" class="btnlink" href="/api/backup">⬇ Download backup</a>
+          </div>
+          <div class="row wrap">
+            <label>Restore from a backup <input type="file" id="s-restore-file" accept=".zip,application/zip" /></label>
+            <span id="s-restore-info" class="muted"></span>
+          </div>
+          <div class="row wrap hidden" id="s-restore-opts">
+            <label class="toggle"><input type="checkbox" id="s-rest-settings" checked /> Settings</label>
+            <label class="toggle"><input type="checkbox" id="s-rest-history" checked /> History &amp; statistics</label>
+            <label class="toggle"><input type="checkbox" id="s-rest-tracks" checked /> Replay tracks</label>
+            <label class="toggle"><input type="checkbox" id="s-rest-reference" checked /> Reference data</label>
+            <button id="s-restore-btn" class="danger">Restore selected</button>
+          </div>
+          <div id="s-restore-msg" class="muted"></div>
+        </div>
+
+        <div class="settings-block">
+          <h3>Automatic backups</h3>
+          <p class="muted">Write a timestamped backup ZIP on a schedule. <b>Point the folder at external storage</b>
+            (a mounted USB stick or NAS) — not the SD card — so backups survive card failure and don't add to SD wear.
+            The newest few are kept; older ones are pruned. Off by default.</p>
+          <div class="row wrap">
+            <label class="toggle"><input type="checkbox" id="s-ab-enabled" /> Enable scheduled backups</label>
+            <label>Every <input id="s-ab-interval" type="number" min="1" size="5" /> hours</label>
+            <label>Keep <input id="s-ab-keep" type="number" min="1" size="5" /> copies</label>
+          </div>
+          <div class="row wrap">
+            <label>Backup folder <input id="s-ab-dir" size="40" placeholder="/mnt/usb/vliegmasjien-backups" /></label>
+          </div>
+          <div id="s-ab-status" class="muted">—</div>
+        </div>
+
+      </section>
+
+      <section class="settings-cat" id="cat-ai">
+        <h3 class="cat-h" data-i18n-html="cat.ai"><span class="cat-ico">✨</span> AI assistant</h3>
+        <div class="settings-block">
+          <h3>Assistant</h3>
+          <p class="muted">Opt-in, off by default. Ask questions about your own flight data in plain language,
+            and get a daily recap. It runs on a <b>local LLM via Ollama</b> (on your Pi or a LAN machine): no cloud
+            service and no API key. When you ask something, a compact summary of your own data
+            (live aircraft, the last 24 h, recent catches &amp; anomalies) is sent to your Ollama server —
+            <strong>never your receiver location, account details or any secret</strong>.</p>
+          <div class="row wrap">
+            <label class="toggle"><input type="checkbox" id="s-ai-enabled" /> Enable assistant</label>
+            <label>Ollama URL <input id="s-ai-baseurl" size="26" placeholder="http://localhost:11434" /></label>
+            <label>Model <input id="s-ai-model" size="20" placeholder="llama3.1" /></label>
+          </div>
+          <p class="muted" style="margin-top:10px">Run Ollama on your Pi or a LAN machine, set its URL and a model you have pulled
+            (e.g. <code>ollama pull llama3.1</code> or <code>qwen2.5</code>). From Docker, use the host's LAN IP rather than <code>localhost</code>.
+            After <b>Save settings</b>, a <b>✨</b> button appears at the bottom-left of the map.</p>
+          <div class="row wrap"><button type="button" id="ai-open" class="btnlink">✨ Open assistant</button></div>
+        </div>
+      </section>
+
+      <section class="settings-cat" id="cat-system">
+        <h3 class="cat-h" data-i18n-html="cat.system"><span class="cat-ico">🩺</span> System &amp; monitoring</h3>
+
+        <div class="settings-block">
+          <h3>🛟 Safe mode</h3>
+          <p class="muted">Pause <b>all</b> processing — no feed polling, no map, no database writes, no
+            background tasks — so a struggling device (e.g. a failing SD card) does nothing but let you grab a
+            clean backup. Only login, settings and the backup download stay available. It persists across
+            restarts; turn it off here to resume normal operation.</p>
+          <div class="row wrap">
+            <button type="button" id="s-safe-toggle" class="danger">Enter safe mode</button>
+            <a id="s-safe-backup" class="btnlink" href="/api/backup">⬇ Download backup</a>
+            <span id="s-safe-state" class="muted"></span>
+          </div>
+        </div>
+
+        <div class="settings-block">
+          <h3>System health</h3>
+          <div id="s-health" class="muted">Loading…</div>
+        </div>
+
+        <div class="settings-block">
+          <h3>Prometheus metrics <span class="muted">(monitoring)</span></h3>
+          <p class="muted">Expose operational metrics at <code>/metrics</code> for Prometheus/Grafana
+            (aircraft count, feed up/down, messages, DB size, memory, MQTT…). Off by default. If you set a
+            token it must be passed as <code>?token=…</code> or an <code>Authorization: Bearer</code> header.
+            No location data is exposed.</p>
+          <div class="row wrap">
+            <label class="toggle"><input type="checkbox" id="s-metrics-enabled" /> Enable <code>/metrics</code></label>
+            <label>Token <input id="s-metrics-token" size="26" placeholder="(optional)" /></label>
+          </div>
+        </div>
+      </section>
+
+      <h2 class="settings-group" id="grp-vlieg" data-i18n-html="grp.vlieg"><span class="cat-ico">✈️</span> VliegmasjienPRO</h2>
 
       <section class="settings-cat" id="cat-connection">
         <h3 class="cat-h" data-i18n-html="cat.connection"><span class="cat-ico">📡</span> Receiver &amp; sources</h3>
@@ -882,8 +1127,8 @@
         </div>
       </section>
 
-      <section class="settings-cat" id="cat-display">
-        <h3 class="cat-h" data-i18n-html="cat.display"><span class="cat-ico">🖥️</span> Display</h3>
+      <section class="settings-cat" id="cat-flightdisplay">
+        <h3 class="cat-h" data-i18n-html="cat.flightdisplay"><span class="cat-ico">🖥️</span> Flight display</h3>
 
         <div class="settings-block">
           <h3>🏷 Airline logos</h3>
@@ -896,61 +1141,6 @@
           </div>
           <p class="muted" style="margin-top:10px">Tick <b>Enable</b> and press <b>Save settings</b>.
             Airline logos are trademarks of their airlines, shown here only to identify flights.</p>
-        </div>
-
-        <div class="settings-block">
-          <h3>📰 News ticker</h3>
-          <p class="muted">The rolling event feed below the toolbar (turn it on in the map's <b>Layers</b> menu).
-            An item disappears automatically once its aircraft leaves the map; you can also cap how many show
-            at once and have items fade after a set time.</p>
-          <div class="row wrap">
-            <label>Max items at once
-              <select id="s-ticker-max">
-                <option value="3">3</option><option value="5">5</option><option value="7">7</option><option value="10">10</option>
-              </select>
-            </label>
-            <label>Auto-hide after
-              <select id="s-ticker-autohide">
-                <option value="0">Off (keep until aircraft leaves)</option>
-                <option value="5">5 seconds</option>
-                <option value="10">10 seconds</option>
-                <option value="30">30 seconds</option>
-                <option value="60">1 minute</option>
-                <option value="120">2 minutes</option>
-                <option value="300">5 minutes</option>
-              </select>
-            </label>
-          </div>
-        </div>
-
-        <div class="settings-block">
-          <h3>Units</h3>
-          <div class="row wrap">
-            <label>Units
-              <select id="s-units">
-                <option value="metric">Metric — altitude in m, speed in km/h, distance in km</option>
-                <option value="aviation">Aviation — altitude in ft, speed in kt, distance in km</option>
-              </select>
-            </label>
-            <label><span data-i18n="lbl.language">Language</span>
-              <select id="s-lang">
-                <option value="en">English</option>
-                <option value="nl">Nederlands</option>
-              </select>
-            </label>
-            <label>Time format
-              <select id="s-hourcycle">
-                <option value="auto">Automatic (browser)</option>
-                <option value="h23">24-hour</option>
-                <option value="h12">12-hour (AM/PM)</option>
-              </select>
-            </label>
-          </div>
-          <p class="muted" style="margin:8px 0 4px">Dates and times follow your browser's language and time zone.
-            If you see AM/PM, your browser language is English (US) — pick <b>24-hour</b> to force it.</p>
-          <div class="row wrap">
-            <label class="toggle"><input type="checkbox" id="s-smooth" /> Smooth aircraft motion (predict position between updates)</label>
-          </div>
         </div>
 
         <div class="settings-block">
@@ -1000,74 +1190,6 @@
             <label class="toggle"><input type="checkbox" data-scene="today" /> 📊 Last 24 hours</label>
             <label class="toggle"><input type="checkbox" data-scene="catches" /> 📸 Recent catches</label>
             <label class="toggle"><input type="checkbox" data-scene="news" /> 📰 News ticker</label>
-          </div>
-        </div>
-      </section>
-
-      <section class="settings-cat" id="cat-notify">
-        <h3 class="cat-h" data-i18n-html="cat.notify"><span class="cat-ico">🔔</span> Notifications</h3>
-
-        <div class="settings-block">
-          <h3>Channels &amp; alerts</h3>
-          <div class="row wrap">
-            <label class="toggle"><input type="checkbox" id="s-po-enabled" /> Pushover</label>
-            <label>Token <input id="s-po-token" size="22" /></label>
-            <label>User key <input id="s-po-user" size="22" /></label>
-          </div>
-          <div class="row wrap">
-            <label class="toggle"><input type="checkbox" id="s-dc-enabled" /> Discord webhook</label>
-            <label>Webhook URL <input id="s-dc-url" size="50" /></label>
-          </div>
-          <div class="row wrap">
-            <label class="toggle"><input type="checkbox" id="s-tg-enabled" /> Telegram</label>
-            <label>Bot token <input id="s-tg-token" size="30" /></label>
-            <label>Chat ID <input id="s-tg-chat" size="14" /></label>
-          </div>
-          <div class="row wrap">
-            <label class="toggle"><input type="checkbox" id="s-wh-enabled" /> Webhook (JSON POST)</label>
-            <label>URL <input id="s-wh-url" size="44" placeholder="e.g. Home Assistant webhook" /></label>
-            <span class="muted">POSTs a JSON payload per alert — works with Home Assistant, n8n, Node-RED…</span>
-          </div>
-          <div class="row wrap">
-            <label class="toggle"><input type="checkbox" id="s-mqtt-enabled" /> MQTT</label>
-            <label>Broker <input id="s-mqtt-url" size="26" placeholder="mqtt://192.168.x.x:1883" /></label>
-            <label>Topic <input id="s-mqtt-topic" size="20" placeholder="vliegmasjienpro/alerts" /></label>
-            <label class="toggle"><input type="checkbox" id="s-mqtt-retain" /> Retain</label>
-            <label class="toggle"><input type="checkbox" id="s-mqtt-ha" /> Home Assistant auto-discovery</label>
-          </div>
-          <div class="row wrap">
-            <label>MQTT user <input id="s-mqtt-user" size="14" /></label>
-            <label>MQTT password <input id="s-mqtt-pass" type="password" size="14" /></label>
-            <span class="muted">Publishes each alert's JSON to the topic — e.g. a Home Assistant MQTT sensor. <code>mqtts://</code> for TLS.</span>
-          </div>
-          <div class="row wrap">
-            <label class="toggle"><input type="checkbox" id="s-browser-enabled" /> Browser notifications</label>
-            <button id="s-browser-perm">Allow in this browser</button>
-            <label>Cooldown (min) <input id="s-cooldown" type="number" min="1" size="5" /></label>
-          </div>
-          <div class="row wrap">
-            <label class="toggle"><input type="checkbox" id="s-speak" /> 🔊 Speak alerts aloud (text-to-speech in this browser)</label>
-          </div>
-          <div class="row wrap">
-            <label class="toggle"><input type="checkbox" id="s-qh-enabled" /> Quiet hours</label>
-            <label>from <input id="s-qh-start" type="time" /></label>
-            <label>to <input id="s-qh-end" type="time" /></label>
-            <span class="muted">Alerts are still logged &amp; shown in-app, but no loud notifications in this window.</span>
-          </div>
-          <div class="row wrap">
-            <label class="toggle"><input type="checkbox" id="s-notify-mil" /> Notify on any military</label>
-            <label class="toggle"><input type="checkbox" id="s-notify-emerg" /> Notify on emergency squawks</label>
-            <button id="s-test-notify">Send test notification</button>
-          </div>
-          <div class="row wrap">
-            <label class="toggle"><input type="checkbox" id="s-notify-passes" /> Notify ~1h before a visible <b>ISS / Hubble</b> pass (only when the sky is dark)</label>
-          </div>
-          <div class="row wrap">
-            <label class="toggle"><input type="checkbox" id="s-notify-weather" /> Notify about <b>extreme weather</b> forecast for today/tomorrow (heat, wind, heavy rain, storms…)</label>
-          </div>
-          <div class="row wrap">
-            <label class="toggle"><input type="checkbox" id="s-feed-down" /> Notify when the <b>receiver feed goes offline</b> (and when it recovers)</label>
-            <label>after <input id="s-feed-min" type="number" min="1" size="5" /> min</label>
           </div>
         </div>
       </section>
@@ -1222,125 +1344,19 @@
         </div>
       </section>
 
-      <section class="settings-cat" id="cat-storage">
-        <h3 class="cat-h" data-i18n-html="cat.storage"><span class="cat-ico">💾</span> Storage &amp; backup</h3>
-
-        <div class="settings-block">
-          <h3>Data retention</h3>
-          <div class="row wrap">
-            <label title="How long the Spotted list, Statistics and alert log are kept.">History retention (days) <input id="s-retention" type="number" min="1" size="6" /></label>
-            <label title="How far back the map Replay and the per-session historical tracks go. Higher = more SD-card use.">Replay/track retention (days) <input id="s-replay-retention" type="number" min="1" size="6" /></label>
-          </div>
-          <div class="row wrap">
-            <span id="s-storage-meta" class="muted">—</span>
-            <button id="s-storage-purge" class="danger">Purge log now</button>
-          </div>
-        </div>
-
-        <div class="settings-block">
-          <h3>Backup &amp; restore</h3>
-          <p class="muted">Download a ZIP with the whole database (history, statistics, replay, reference data)
-            and your settings. <b>Keep it safe</b> — it also contains your password hash and any API keys.
-            Restoring lets you choose exactly what to bring back and <b>overwrites</b> those parts.</p>
-          <div class="row wrap">
-            <a id="s-backup-dl" class="btnlink" href="/api/backup">⬇ Download backup</a>
-          </div>
-          <div class="row wrap">
-            <label>Restore from a backup <input type="file" id="s-restore-file" accept=".zip,application/zip" /></label>
-            <span id="s-restore-info" class="muted"></span>
-          </div>
-          <div class="row wrap hidden" id="s-restore-opts">
-            <label class="toggle"><input type="checkbox" id="s-rest-settings" checked /> Settings</label>
-            <label class="toggle"><input type="checkbox" id="s-rest-history" checked /> History &amp; statistics</label>
-            <label class="toggle"><input type="checkbox" id="s-rest-tracks" checked /> Replay tracks</label>
-            <label class="toggle"><input type="checkbox" id="s-rest-reference" checked /> Reference data</label>
-            <button id="s-restore-btn" class="danger">Restore selected</button>
-          </div>
-          <div id="s-restore-msg" class="muted"></div>
-        </div>
-
-        <div class="settings-block">
-          <h3>Automatic backups</h3>
-          <p class="muted">Write a timestamped backup ZIP on a schedule. <b>Point the folder at external storage</b>
-            (a mounted USB stick or NAS) — not the SD card — so backups survive card failure and don't add to SD wear.
-            The newest few are kept; older ones are pruned. Off by default.</p>
-          <div class="row wrap">
-            <label class="toggle"><input type="checkbox" id="s-ab-enabled" /> Enable scheduled backups</label>
-            <label>Every <input id="s-ab-interval" type="number" min="1" size="5" /> hours</label>
-            <label>Keep <input id="s-ab-keep" type="number" min="1" size="5" /> copies</label>
-          </div>
-          <div class="row wrap">
-            <label>Backup folder <input id="s-ab-dir" size="40" placeholder="/mnt/usb/vliegmasjien-backups" /></label>
-          </div>
-          <div id="s-ab-status" class="muted">—</div>
-        </div>
-
-      </section>
-
-      <section class="settings-cat" id="cat-ai">
-        <h3 class="cat-h" data-i18n-html="cat.ai"><span class="cat-ico">✨</span> AI assistant</h3>
-        <div class="settings-block">
-          <h3>Assistant</h3>
-          <p class="muted">Opt-in, off by default. Ask questions about your own flight data in plain language,
-            and get a daily recap. It runs on a <b>local LLM via Ollama</b> (on your Pi or a LAN machine): no cloud
-            service and no API key. When you ask something, a compact summary of your own data
-            (live aircraft, the last 24 h, recent catches &amp; anomalies) is sent to your Ollama server —
-            <strong>never your receiver location, account details or any secret</strong>.</p>
-          <div class="row wrap">
-            <label class="toggle"><input type="checkbox" id="s-ai-enabled" /> Enable assistant</label>
-            <label>Ollama URL <input id="s-ai-baseurl" size="26" placeholder="http://localhost:11434" /></label>
-            <label>Model <input id="s-ai-model" size="20" placeholder="llama3.1" /></label>
-          </div>
-          <p class="muted" style="margin-top:10px">Run Ollama on your Pi or a LAN machine, set its URL and a model you have pulled
-            (e.g. <code>ollama pull llama3.1</code> or <code>qwen2.5</code>). From Docker, use the host's LAN IP rather than <code>localhost</code>.
-            After <b>Save settings</b>, a <b>✨</b> button appears at the bottom-left of the map.</p>
-          <div class="row wrap"><button type="button" id="ai-open" class="btnlink">✨ Open assistant</button></div>
-        </div>
-      </section>
-
-      <section class="settings-cat auth-only" id="cat-spoor">
-        <h3 class="cat-h"><span class="cat-ico">🚆</span> SpoormasjienPRO</h3>
-        <div id="spoor-settings"><p class="muted">…</p></div>
-      </section>
-
-      <section class="settings-cat" id="cat-system">
-        <h3 class="cat-h" data-i18n-html="cat.system"><span class="cat-ico">🩺</span> System &amp; monitoring</h3>
-
-        <div class="settings-block">
-          <h3>🛟 Safe mode</h3>
-          <p class="muted">Pause <b>all</b> processing — no feed polling, no map, no database writes, no
-            background tasks — so a struggling device (e.g. a failing SD card) does nothing but let you grab a
-            clean backup. Only login, settings and the backup download stay available. It persists across
-            restarts; turn it off here to resume normal operation.</p>
-          <div class="row wrap">
-            <button type="button" id="s-safe-toggle" class="danger">Enter safe mode</button>
-            <a id="s-safe-backup" class="btnlink" href="/api/backup">⬇ Download backup</a>
-            <span id="s-safe-state" class="muted"></span>
-          </div>
-        </div>
-
-        <div class="settings-block">
-          <h3>System health</h3>
-          <div id="s-health" class="muted">Loading…</div>
-        </div>
-
-        <div class="settings-block">
-          <h3>Prometheus metrics <span class="muted">(monitoring)</span></h3>
-          <p class="muted">Expose operational metrics at <code>/metrics</code> for Prometheus/Grafana
-            (aircraft count, feed up/down, messages, DB size, memory, MQTT…). Off by default. If you set a
-            token it must be passed as <code>?token=…</code> or an <code>Authorization: Bearer</code> header.
-            No location data is exposed.</p>
-          <div class="row wrap">
-            <label class="toggle"><input type="checkbox" id="s-metrics-enabled" /> Enable <code>/metrics</code></label>
-            <label>Token <input id="s-metrics-token" size="26" placeholder="(optional)" /></label>
-          </div>
-        </div>
-      </section>
 
       <div class="row settings-save">
         <button id="s-save" class="primary big" data-i18n="btn.save">💾 Save settings</button>
         <span id="s-saved" class="muted"></span>
       </div>
+
+      <h2 id="grp-spoor" class="settings-group auth-only" data-i18n-html="grp.spoor"><span class="cat-ico">🚆</span> SpoormasjienPRO</h2>
+
+      <section class="settings-cat auth-only" id="cat-spoor">
+        <h3 class="cat-h" data-i18n-html="cat.spoor"><span class="cat-ico">🚆</span> Train mode</h3>
+        <p class="muted" data-i18n="set.spoor.ownsave">These settings have their own Save button below; “Save settings” above is for the general and VliegmasjienPRO settings.</p>
+        <div id="spoor-settings"><p class="muted">…</p></div>
+      </section>
 
       <footer class="settings-footer muted">
         ✈ <strong>VliegmasjienPRO</strong> <span id="s-footer-version">v—</span> ·

@@ -109,7 +109,14 @@ export function railPath(graph, from, to, ends = null) {
   if (!graph) return null;
   const key = `${from}|${to}`;
   if (graph.paths.has(key)) return graph.paths.get(key);
-  const a = graph.uicToNode.get(String(from)), b = graph.uicToNode.get(String(to));
+  const out = nodePath(graph, graph.uicToNode.get(String(from)), graph.uicToNode.get(String(to)), ends);
+  graph.paths.set(key, out);
+  return out;
+}
+
+// The same between two graph nodes (e.g. NS station codes), uncached.
+export function nodePath(graph, a, b, ends = null) {
+  if (!graph) return null;
   let out = null;
   if (a && b && a !== b) {
     const dist = new Map([[a, 0]]), prev = new Map(), done = new Set();
@@ -147,7 +154,6 @@ export function railPath(graph, from, to, ends = null) {
     if (!same(pts[pts.length - 1], ends[1])) pts.push(ends[1]);
     out = withCum(pts);
   }
-  graph.paths.set(key, out);
   return out;
 }
 
