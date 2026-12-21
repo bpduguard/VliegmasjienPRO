@@ -25,6 +25,7 @@ import { mergeStations } from './stations.js';
 import { createTimetable, localDate } from './gtfs.js';
 import { fetchTripUpdates, delaysByTrain } from './gtfsrt.js';
 import { estimateTrains } from './estimate.js';
+import { createRailGeo, railPath } from './railgeo.js';
 import { createPhotoLookup } from './photos.js';
 import { openSpoorDb, watchMatches } from './db.js';
 
@@ -96,6 +97,12 @@ export function mountSpoor(app, { getConfig, saveConfig, requireAuth, DATA_DIR, 
     return timetable;
   };
   const photoFor = createPhotoLookup({ dataDir: DATA_DIR });
+  const railGeo = createRailGeo({ dataDir: DATA_DIR, log });
+  // Track between two timetable stations (by index into index.stations), or null.
+  const trackBetween = (graph, stations) => (a, b) => {
+    const A = stations[a], B = stations[b];
+    return railPath(graph, A[0], B[0], [[A[2], A[3]], [B[2], B[3]]]);
+  };
   let sdb = null;
   const spoorDb = () => (sdb ||= openSpoorDb(DATA_DIR));
   const clicked = new Map(); // nr → { at, rt } delays seen when someone opened a Belgian train
@@ -168,7 +175,8 @@ export function mountSpoor(app, { getConfig, saveConfig, requireAuth, DATA_DIR, 
         // Dutch station names (the NMBS timetable is in French): from disk, else load once
         if (!stationNames.size && !stationsFromDisk()) loadStations().catch(() => {});
         const rt = await beRealtime(index);
-        est = estimateTrains(index, now, { rtByNr: rt, nameOf: (uic, fb) => stationNames.get(uic) || fb });
+        const graph = railGeo.get(index.stations);
+        est = estimateTrains(index, now, { rtByNr: rt, nameOf: (uic, fb) => stationNames.get(uic) || fb, pathFor: graph ? trackBetween(graph, index.stations) : null });
         if (s.lastError) errors.be = s.lastError;
         ok('be', est.length);
       }
@@ -184,6 +192,7 @@ export function mountSpoor(app, { getConfig, saveConfig, requireAuth, DATA_DIR, 
     hasBeRt: !!cfg().beRtUrl,
     basemapProxied: !!getConfig().basemap?.cartoKey,
     timetable: timetable ? timetable.status() : null,
+    track: railGeo.status(),
     sources: sourceState
   });
 
@@ -225,6 +234,23 @@ export function mountSpoor(app, { getConfig, saveConfig, requireAuth, DATA_DIR, 
     }
   });
 
+  // The route of a Belgian journey along the track, for the map: consecutive stops
+  // joined by their track where known, by a straight line where not.
+  function journeyShape(j) {
+    const stops = (j.stops || []).filter((x) => x.lat != null && x.lon != null);
+    if (stops.length < 2) return null;
+    const index = timetable?.get(Date.now());
+    const graph = index ? railGeo.get(index.stations) : null;
+    if (!graph) return null;
+    const out = [[stops[0].lat, stops[0].lon]];
+    for (let i = 1; i < stops.length; i++) {
+      const a = stops[i - 1], b = stops[i];
+      const p = railPath(graph, a.uic, b.uic, [[a.lat, a.lon], [b.lat, b.lon]]);
+      for (const q of p ? p.pts.slice(1) : [[b.lat, b.lon]]) out.push([+q[0].toFixed(5), +q[1].toFixed(5)]);
+    }
+    return out;
+  }
+
   // One train: origin, destination, stops (times, delays, tracks) and rolling stock.
   app.get('/api/spoor/train/:country/:nr', requireEnabled, async (req, res) => {
     const { country, nr } = req.params;
@@ -248,7 +274,7 @@ export function mountSpoor(app, { getConfig, saveConfig, requireAuth, DATA_DIR, 
         clicked.set(nr, { at: Date.now(), rt: clickDelays(j) });
         const stock = cr.status === 'fulfilled' ? cr.value.value : null;
         const photo = stock?.type ? await photoFor(stock.type).catch(() => null) : null;
-        return res.json({ ...j, stock, photo, stale: vr.value.stale });
+        return res.json({ ...j, stock, photo, shape: journeyShape(j), stale: vr.value.stale });
       }
       return res.status(404).json({ error: 'unknown country' });
     } catch (e) {

@@ -370,7 +370,9 @@ function renderDetail() {
 
 function drawRoute(j) {
   st.routeLayer.clearLayers();
-  const pts = (j?.stops || []).filter((s) => s.lat != null).map((s) => [s.lat, s.lon]);
+  // Belgian trains: the route along the track (Infrabel), else straight between stops
+  const pts = Array.isArray(j?.shape) && j.shape.length > 1 ? j.shape
+    : (j?.stops || []).filter((s) => s.lat != null).map((s) => [s.lat, s.lon]);
   if (pts.length < 2) return;
   L.polyline(pts, { color: '#f59e0b', weight: 3, opacity: 0.8, dashArray: '6 6', interactive: false }).addTo(st.routeLayer);
   for (const s of j.stops) {

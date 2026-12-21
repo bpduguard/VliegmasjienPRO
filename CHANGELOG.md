@@ -2,6 +2,14 @@
 
 The app version is shown in **Settings** and reported by `GET /api/status`.
 
+## 1.99.2
+- **SpoormasjienPRO: Belgian trains follow the track.** Estimated Belgian trains used to move in a
+  straight line from stop to stop, cutting across the map. They now run along the real track, using the
+  track geometry from Infrabel open data (downloaded once a month, about 0.5 MB on disk). Their heading
+  and speed follow the track as well, and the route of a train you open is drawn along the track. A few
+  stretches the Infrabel data doesn't cover (some border sections and stations abroad) still use the
+  straight line.
+
 ## 1.99.1
 - **History tracks: clear start and end.** A recorded flight now starts at its numbered badge with a green
   ring and a green **▶ Start** time label, and ends at a red square with a red **■ End** time label. Small

@@ -136,7 +136,7 @@ container.
 - 🚆 **SpoormasjienPRO train mode** (optional, off by default): a second, separate mode next to the flight
   tracker, switched with the logo at the top left. A railway map (OpenRailwayMap) with the stations of the
   Netherlands and Belgium; live Dutch trains from the NS API (GPS position, speed, heading); Belgian trains
-  estimated from the NMBS timetable (optionally corrected by the NMBS realtime feed); a filterable list;
+  estimated from the NMBS timetable and drawn along the track (Infrabel open data; optionally corrected by the NMBS realtime feed); a filterable list;
   per train its origin, destination, stops, times, delays, platforms, rolling stock and a type photo.
   Also a departures board per station (with a full-screen kiosk view), current disruptions, and — when
   logged in — a train watchlist with notifications and daily train statistics. Dutch trains need a free
@@ -362,6 +362,7 @@ TRUST_PROXY=1
 | [NS API Portal](https://apiportal.ns.nl) | Dutch trains: live positions, stations, journeys (SpoormasjienPRO) | free key |
 | [iRail](https://docs.irail.be) | Belgian stations, journeys, rolling stock, departure boards and disruptions (SpoormasjienPRO) | no |
 | NMBS/SNCB GTFS (public data) | Belgian timetable for estimated train positions (SpoormasjienPRO); by default from the mirror iRail uses, `gtfs.flatturtle.cloud`; the address can be changed in Settings | no |
+| [Infrabel open data](https://opendata.infrabel.be) | Belgian track geometry, so estimated trains follow the track (SpoormasjienPRO); CC0 | no |
 | NMBS GTFS-Realtime | optional live delays for all Belgian trains (SpoormasjienPRO) | access on request |
 | [Wikipedia](https://nl.wikipedia.org) | photos of train types (SpoormasjienPRO) | no |
 | [OpenRailwayMap](https://www.openrailwaymap.org) | railway map tiles (SpoormasjienPRO) | no |
