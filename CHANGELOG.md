@@ -2,6 +2,11 @@
 
 The app version is shown in **Settings** and reported by `GET /api/status`.
 
+## 1.100.1
+- **SpoormasjienPRO: a clock in the top bar.** In the train mode a clock with seconds now sits at the top
+  right, so you can compare it straight away with departure, arrival and passing times. The clock on the
+  departures board (also full screen) now ticks along with seconds as well.
+
 ## 1.100.0
 - **SpoormasjienPRO: where is my train on its journey?** The train panel now shows where the train is: the
   stops it has passed are ticked off, the station it is at or the stretch it is on is named, with the next
