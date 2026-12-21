@@ -2,6 +2,14 @@
 
 The app version is shown in **Settings** and reported by `GET /api/status`.
 
+## 1.99.1
+- **History tracks: clear start and end.** A recorded flight now starts at its numbered badge with a green
+  ring and a green **▶ Start** time label, and ends at a red square with a red **■ End** time label. Small
+  arrows along the line show which way the aircraft flew.
+- With up to three flights on the map the start and end times are always shown; with more, they appear for
+  the flight you pick (and on hover for the others). Arrows and markers of the other flights now dim along
+  with their lines.
+
 ## 1.99.0
 - **SpoormasjienPRO: Belgian trains on the map.** Belgium has no public GPS feed for trains, so their
   position is estimated from the official NMBS timetable (downloaded once a day, about 8 MB) and drawn
