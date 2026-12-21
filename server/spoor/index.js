@@ -21,7 +21,10 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { createCache } from './http.js';
-import { fetchNsVehicles, fetchNsStations, fetchNsJourney, fetchNsDepartures, fetchNsDisruptions } from './ns.js';
+import {
+  fetchNsVehicles, fetchNsStations, fetchNsJourney, fetchNsDepartures, fetchNsDisruptions, nsCalamities, fetchNsSpoorkaart,
+  fetchNsStoringenGeo, fetchNsComposition, fetchNsCompositions, compositionTypes, fetchNsCrowding, fetchNsArrivals, fetchNsStationDisruptions, fetchNsOvFiets, fetchNsPrice
+} from './ns.js';
 import { fetchIrailStations, fetchIrailVehicle, fetchIrailComposition, fetchIrailLiveboard, fetchIrailDisturbances } from './irail.js';
 import { busiestStations, createDelayStore } from './harvest.js';
 import { spotSections, upcomingPassages } from './passing.js';
@@ -31,7 +34,7 @@ import { mergeStations } from './stations.js';
 import { createTimetable, localDate } from './gtfs.js';
 import { fetchTripUpdates, delaysByTrain } from './gtfsrt.js';
 import { estimateTrains } from './estimate.js';
-import { createRailGeo, railPath, stretchLine, normName } from './railgeo.js';
+import { createRailGeo, railPath, stretchLine, normName, buildNsRailGraph, simplify } from './railgeo.js';
 import { createPhotoLookup } from './photos.js';
 import { openSpoorDb, watchMatches } from './db.js';
 
@@ -45,6 +48,10 @@ const HARVEST_BOARD_TTL_MS = 4 * 60 * 1000; // …each board reused for 4 min
 const WORKS_TTL_MS = 6 * 3600 * 1000;
 const CONNECTIONS_TTL_MS = 60 * 1000;
 const PUNCTUALITY_RETRY_MS = 6 * 3600 * 1000;
+const COMPOSITION_TTL_MS = 10 * 60 * 1000;
+const CROWDING_TTL_MS = 60 * 60 * 1000;
+const OVFIETS_TTL_MS = 2 * 60 * 1000;
+const PRICE_TTL_MS = 24 * 3600 * 1000;
 
 // Clamp the poll interval: the NS API allows a limited number of calls, and train
 // positions don't change much faster than this anyway.
@@ -109,6 +116,30 @@ export function mountSpoor(app, { getConfig, saveConfig, requireAuth, DATA_DIR, 
   };
   const photoFor = createPhotoLookup({ dataDir: DATA_DIR });
   const railGeo = createRailGeo({ dataDir: DATA_DIR, log });
+  // The Dutch network (NS Spoorkaart API): only with an NS key subscribed to it.
+  const nsRailGeo = createRailGeo({
+    dataDir: DATA_DIR, log, file: 'spoor-nl-rail.json', label: 'NS', build: buildNsRailGraph, firstRetryMs: 3600 * 1000, // a key without the Spoorkaart product: retry hourly
+    load: async () => ({ ...await fetchNsSpoorkaart(cfg().nsKey, (p) => simplify(p, 0.005)), points: [] })
+  });
+  // The Dutch track graph, or null (no key, not loaded yet, or no station list).
+  function nsGraph() {
+    if (!cfg().nsKey) return null;
+    if (!stationList) stationsFromDisk();
+    return nsRailGeo.get(stationList);
+  }
+  // A line through stops ({ uic, lat, lon }) along the track where a graph knows it.
+  function lineAlong(stops, graphs) {
+    const pts = stops.filter((x) => x.lat != null && x.lon != null);
+    if (pts.length < 2) return null;
+    const out = [[pts[0].lat, pts[0].lon]];
+    for (let i = 1; i < pts.length; i++) {
+      const a = pts[i - 1], b = pts[i];
+      let p = null;
+      for (const g of graphs) if (g && !p) p = railPath(g, a.uic, b.uic, [[a.lat, a.lon], [b.lat, b.lon]]);
+      for (const q of p ? p.pts.slice(1) : [[b.lat, b.lon]]) out.push([+q[0].toFixed(5), +q[1].toFixed(5)]);
+    }
+    return out;
+  }
   // Track between two timetable stations (by index into index.stations), or null.
   const trackBetween = (graph, stations) => (a, b) => {
     const A = stations[a], B = stations[b];
@@ -118,7 +149,7 @@ export function mountSpoor(app, { getConfig, saveConfig, requireAuth, DATA_DIR, 
   const spoorDb = () => (sdb ||= openSpoorDb(DATA_DIR));
   const clicked = new Map(); // nr → { at, rt } delays seen when someone opened a Belgian train
   const delays = createDelayStore(); // delays read from departure boards
-  const stockSeen = new Map(); // nr → { type, day }: rolling stock of Belgian trains, when known
+  const stockSeen = new Map(); // nr → { type, day }: rolling stock of a train, when known
   let harvestList = null, harvestFor = null, harvestCursor = 0, lastHarvest = 0;
   // Read the next departure board in the rotation (non-blocking, at most every 30 s).
   function harvest(index, now = Date.now()) {
@@ -134,6 +165,7 @@ export function mountSpoor(app, { getConfig, saveConfig, requireAuth, DATA_DIR, 
 
   // ------------------------------------------------------------- stations
   let stationNames = new Map(); // uic → display name (Dutch where we have it)
+  let stationList = null; // the merged list (same array until it is reloaded)
   async function loadStations() {
     const key = cfg().nsKey;
     const r = await cache.get(`stations:${key ? 'ns' : 'nokey'}`, STATIONS_TTL_MS, async () => {
@@ -150,10 +182,11 @@ export function mountSpoor(app, { getConfig, saveConfig, requireAuth, DATA_DIR, 
       return merged;
     });
     stationNames = new Map(r.value.map((s) => [s.uic, s.name]));
+    stationList = r.value;
     return r;
   }
   function stationsFromDisk() {
-    try { const list = JSON.parse(fs.readFileSync(stationsFile, 'utf8')); stationNames = new Map(list.map((s) => [s.uic, s.name])); return list; } catch { return null; }
+    try { const list = JSON.parse(fs.readFileSync(stationsFile, 'utf8')); stationNames = new Map(list.map((s) => [s.uic, s.name])); stationList = list; return list; } catch { return null; }
   }
 
   // Station name (Dutch or French, as in a disruption text) → UIC. Tries the full
@@ -263,6 +296,7 @@ export function mountSpoor(app, { getConfig, saveConfig, requireAuth, DATA_DIR, 
     basemapProxied: !!getConfig().basemap?.cartoKey,
     timetable: timetable ? timetable.status() : null,
     track: railGeo.status(),
+    trackNl: cfg().nsKey ? nsRailGeo.status() : null,
     sources: sourceState
   });
 
@@ -280,6 +314,7 @@ export function mountSpoor(app, { getConfig, saveConfig, requireAuth, DATA_DIR, 
     const patch = settingsPatch(req.body || {});
     if (Object.keys(patch).length) saveConfig({ spoor: patch });
     if ('nsKey' in patch || 'beRtUrl' in patch || 'beRtKey' in patch) { cache.clear(); sourceState.ns = fresh(); sourceState.beRt = fresh(); }
+    if (patch.nsKey && !nsRailGeo.status().ready) nsRailGeo.refresh(); // a new key: try the Dutch track now
     res.json(status());
   });
 
@@ -304,21 +339,13 @@ export function mountSpoor(app, { getConfig, saveConfig, requireAuth, DATA_DIR, 
     }
   });
 
-  // The route of a Belgian journey along the track, for the map: consecutive stops
-  // joined by their track where known, by a straight line where not.
+  // The route of a journey along the track, for the map: consecutive stops joined by
+  // their track where known (NS Spoorkaart for the Netherlands, Infrabel for
+  // Belgium), by a straight line where not.
   function journeyShape(j) {
-    const stops = (j.stops || []).filter((x) => x.lat != null && x.lon != null);
-    if (stops.length < 2) return null;
     const index = timetable?.get(Date.now());
-    const graph = index ? railGeo.get(index.stations) : null;
-    if (!graph) return null;
-    const out = [[stops[0].lat, stops[0].lon]];
-    for (let i = 1; i < stops.length; i++) {
-      const a = stops[i - 1], b = stops[i];
-      const p = railPath(graph, a.uic, b.uic, [[a.lat, a.lon], [b.lat, b.lon]]);
-      for (const q of p ? p.pts.slice(1) : [[b.lat, b.lon]]) out.push([+q[0].toFixed(5), +q[1].toFixed(5)]);
-    }
-    return out;
+    const graphs = [nsGraph(), index ? railGeo.get(index.stations) : null].filter(Boolean);
+    return graphs.length ? lineAlong(j.stops || [], graphs) : null;
   }
 
   // One train: origin, destination, stops (times, delays, tracks) and rolling stock.
@@ -328,11 +355,23 @@ export function mountSpoor(app, { getConfig, saveConfig, requireAuth, DATA_DIR, 
     try {
       if (country === 'nl') {
         if (!cfg().nsKey) return res.status(503).json({ error: 'no NS API key' });
-        const r = await cache.get(`ns:journey:${nr}`, JOURNEY_TTL_MS, () => fetchNsJourney(cfg().nsKey, nr));
-        const j = r.value;
+        const key = cfg().nsKey;
+        const [jr, cr, dr] = await Promise.allSettled([
+          cache.get(`ns:journey:${nr}`, JOURNEY_TTL_MS, () => fetchNsJourney(key, nr)),
+          cache.get(`ns:comp:${nr}`, COMPOSITION_TTL_MS, () => fetchNsComposition(key, nr)),
+          cache.get(`ns:crowd:${nr}:${localDate(Date.now())}`, CROWDING_TTL_MS, () => fetchNsCrowding(key, nr))
+        ]);
+        if (jr.status === 'rejected') throw jr.reason;
+        const j = jr.value.value;
+        // Virtual Train: trainsets with facilities and seats (where the API knows the train)
+        const composition = cr.status === 'fulfilled' ? cr.value.value : null;
+        const crowding = dr.status === 'fulfilled' ? dr.value.value : {};
+        const stops = j.stops.map((s) => (crowding[s.uic] ? { ...s, crowding: crowding[s.uic] } : s));
+        const type = j.stock?.type || composition?.type;
+        if (type) stockSeen.set(nr, { type: compositionTypes(composition) || type, day: localDate(Date.now()) });
         // NS sends its own drawings per trainset; a Wikipedia photo of the type as well
-        const photo = j.stock?.type ? await photoFor(j.stock.type).catch(() => null) : null;
-        return res.json({ ...j, photo, stale: r.stale });
+        const photo = type ? await photoFor(type).catch(() => null) : null;
+        return res.json({ ...j, stops, composition, photo, shape: journeyShape(j), stale: jr.value.stale });
       }
       if (country === 'be') {
         const [vr, cr] = await Promise.allSettled([
@@ -359,12 +398,25 @@ export function mountSpoor(app, { getConfig, saveConfig, requireAuth, DATA_DIR, 
   app.get('/api/spoor/board/:uic', requireEnabled, async (req, res) => {
     const uic = req.params.uic.replace(/^0+/, '');
     if (!/^\d{7}$/.test(uic)) return res.status(400).json({ error: 'bad station code' });
-    const useNs = uic.startsWith('84') && cfg().nsKey;
+    const key = cfg().nsKey;
+    const useNs = uic.startsWith('84') && key;
+    const arrivals = !!useNs && req.query.arr === '1'; // arrivals: NS stations only
     try {
-      const r = await cache.get(`board:${uic}`, BOARD_TTL_MS, () => (useNs ? fetchNsDepartures(cfg().nsKey, uic) : fetchIrailLiveboard(uic)));
+      const r = await cache.get(`board:${uic}:${arrivals ? 'arr' : 'dep'}`, BOARD_TTL_MS,
+        () => (arrivals ? fetchNsArrivals(key, uic) : useNs ? fetchNsDepartures(key, uic) : fetchIrailLiveboard(uic)));
       if (!stationNames.size && !stationsFromDisk()) await loadStations().catch(() => {});
+      // Dutch stations: disruptions there and OV-fiets (by NS station code)
+      const code = useNs ? stationList?.find((x) => x.uic === uic)?.code : null;
+      const [dr, fr] = code ? await Promise.allSettled([
+        cache.get(`ns:disr-st:${code}`, DISRUPTIONS_TTL_MS, () => fetchNsStationDisruptions(key, code)),
+        cache.get(`ns:ovfiets:${code}`, OVFIETS_TTL_MS, () => fetchNsOvFiets(key, code))
+      ]) : [];
       res.set('cache-control', 'no-store');
-      res.json({ uic, name: stationNames.get(uic) || '', source: useNs ? 'ns' : 'irail', departures: r.value, stale: r.stale });
+      res.json({
+        uic, name: stationNames.get(uic) || '', source: useNs ? 'ns' : 'irail', canArrivals: !!useNs, arrivals, departures: r.value, stale: r.stale,
+        disruptions: dr?.status === 'fulfilled' ? dr.value.value : [],
+        ovfiets: fr?.status === 'fulfilled' ? fr.value.value : null
+      });
     } catch (e) {
       res.status(502).json({ error: e.message, departures: [] });
     }
@@ -374,9 +426,17 @@ export function mountSpoor(app, { getConfig, saveConfig, requireAuth, DATA_DIR, 
   app.get('/api/spoor/disruptions', requireEnabled, async (req, res) => {
     const key = cfg().nsKey;
     const [nl, be] = await Promise.allSettled([
-      key ? cache.get('ns:disruptions', DISRUPTIONS_TTL_MS, () => fetchNsDisruptions(key)) : Promise.resolve({ value: [] }),
+      key ? cache.get('ns:disruptions', DISRUPTIONS_TTL_MS, () => fetchNsDisruptions(key)) : Promise.resolve({ value: { items: [], calamities: [] } }),
       cache.get('be:disruptions', DISRUPTIONS_TTL_MS, () => fetchIrailDisturbances('nl'))
     ]);
+    // Dutch items: the track geometry NS draws for them (Spoorkaart API), else their
+    // stations joined along the Dutch track graph
+    const geo = key ? await cache.get('ns:storingen-geo', DISRUPTIONS_TTL_MS, () => fetchNsStoringenGeo(key)).then((r) => r.value, () => null) : null;
+    const nsG = nsGraph();
+    const nlItems = (nl.status === 'fulfilled' ? nl.value.value.items : []).map(({ sections, ...d }) => ({
+      ...d,
+      lines: geo?.get(d.id) || (sections || []).map((stops) => lineAlong(stops, nsG ? [nsG] : [])).filter(Boolean)
+    }));
     // Belgian items name their stretch: draw it along the track (through the
     // intermediate stations while the track geometry is not there)
     const index = timetable?.get(Date.now());
@@ -403,7 +463,8 @@ export function mountSpoor(app, { getConfig, saveConfig, requireAuth, DATA_DIR, 
       return { ...d, lines };
     });
     res.json({
-      items: [...(nl.status === 'fulfilled' ? nl.value.value : []), ...beItems],
+      items: [...nlItems, ...beItems],
+      calamities: nl.status === 'fulfilled' ? nl.value.value.calamities : [],
       errors: { ...(nl.status === 'rejected' ? { ns: nl.reason?.message } : key ? {} : { ns: 'no NS API key' }), ...(be.status === 'rejected' ? { irail: be.reason?.message } : {}) }
     });
   });
@@ -447,7 +508,15 @@ export function mountSpoor(app, { getConfig, saveConfig, requireAuth, DATA_DIR, 
     const useNs = key && c.from_uic.startsWith('84') && c.to_uic.startsWith('84');
     const r = await cache.get(`conn:${c.from_uic}:${c.to_uic}:${useNs ? 'ns' : 'ir'}`, CONNECTIONS_TTL_MS,
       () => (useNs ? fetchNsTrips(key, c.from_uic, c.to_uic) : fetchIrailConnections(c.from_uic, c.to_uic)));
-    return { source: useNs ? 'ns' : 'irail', connections: r.value, stale: r.stale };
+    // the NS single fare (2nd/1st class) between two Dutch stations
+    let price = null;
+    if (useNs) {
+      if (!stationList) stationsFromDisk();
+      const code = (u) => stationList?.find((x) => x.uic === u)?.code;
+      const a = code(c.from_uic), b = code(c.to_uic);
+      if (a && b) price = await cache.get(`ns:price:${a}:${b}`, PRICE_TTL_MS, () => fetchNsPrice(key, a, b)).then((x) => x.value, () => null);
+    }
+    return { source: useNs ? 'ns' : 'irail', connections: r.value, price, stale: r.stale };
   }
   const withNames = (c) => ({ ...c, from_name: stationNames.get(c.from_uic) || c.from_uic, to_name: stationNames.get(c.to_uic) || c.to_uic });
   app.get('/api/spoor/commutes', requireAuth, async (req, res) => {
@@ -524,13 +593,22 @@ export function mountSpoor(app, { getConfig, saveConfig, requireAuth, DATA_DIR, 
   // All opt-in, all respecting safeMode:
   //   - tracking (Settings: keep train statistics): every trackSec, record which
   //     trains ran and send watchlist notifications; with a 'stock' watch it also
-  //     looks up the rolling stock of a few Belgian trains per round
+  //     looks up the rolling stock of a few Belgian trains per round, and of up to
+  //     60 Dutch trains in one Virtual Train call
   //   - journeys with notifications: only inside their time window, every 2 min
   //   - passing points with notifications: every minute
   // They share the caches above, so with the map open they cost few extra calls.
   let busy = false, lastRun = 0, lastCommutes = 0, lastSpots = 0, lastPruneDay = '';
   const STOCK_LOOKUPS_PER_ROUND = 4;
   async function lookUpStock(trains, day) {
+    const key = cfg().nsKey;
+    const nl = key ? trains.filter((t) => t.country === 'NL' && stockSeen.get(t.nr)?.day !== day).map((t) => t.nr).slice(0, 60) : [];
+    if (nl.length) {
+      try {
+        const found = await fetchNsCompositions(key, nl);
+        for (const nr of nl) stockSeen.set(nr, { type: compositionTypes(found.get(nr)), day });
+      } catch { /* next round */ }
+    }
     let n = 0;
     for (const t of trains) {
       if (t.country !== 'BE' || n >= STOCK_LOOKUPS_PER_ROUND) continue;

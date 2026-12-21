@@ -51,8 +51,12 @@ body[data-mode="spoor"] .brand strong { color: #ffc917; }
   padding: 1px 5px; border-radius: 5px; background: var(--c); color: #0b1220;
 }
 
-.sp-banner {
+.sp-banners {
   position: absolute; top: 12px; left: 50%; transform: translateX(-50%); z-index: 1001; max-width: min(640px, calc(100vw - 40px));
+  display: flex; flex-direction: column; align-items: center; gap: 6px; pointer-events: none;
+}
+.sp-banners > * { pointer-events: auto; }
+.sp-banner {
   background: rgba(245, 158, 11, 0.15); border: 1px solid var(--accent2); color: var(--text);
   padding: 7px 14px; border-radius: 10px; font-size: 0.88rem; backdrop-filter: blur(6px);
 }
@@ -201,3 +205,19 @@ details.sp-card { border-left-color: var(--border); }
 
 /* the shared top-bar clock in NS yellow while in the train mode */
 body[data-mode="spoor"] .top-clock { color: #ffc917; }
+/* station board extras (NS): disruptions at the station, OV-fiets */
+.spb-extra { margin-top: 10px; }
+details.sp-card.spb-disr { border-left-color: var(--danger); }
+details.sp-card.spb-disr.planned { border-left-color: var(--accent2); }
+.spb-fiets { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; font-size: 0.95rem; }
+.spb-fiets-loc.closed { opacity: 0.5; }
+/* NS composition and crowding */
+.sp-comp { margin: 6px 0; font-size: 0.9rem; }
+.sp-comp ul { list-style: none; margin: 4px 0 0; padding: 0; }
+.sp-comp li { padding: 2px 0; }
+.sp-fac { margin-left: 4px; cursor: help; }
+.sp-crowd { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: var(--c); margin-right: 6px; vertical-align: middle; }
+.sp-crowd-legend { font-size: 0.75rem; font-weight: 400; margin-left: 6px; }
+/* NS calamity bar on the map, and on the disruptions page */
+.sp-calamity { cursor: pointer; font: inherit; text-align: left; background: rgba(239, 68, 68, 0.16); border-color: var(--danger); }
+details.sp-card.sp-calamity { border-left-color: var(--danger); background: rgba(239, 68, 68, 0.08); }

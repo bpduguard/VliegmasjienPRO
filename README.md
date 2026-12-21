@@ -140,10 +140,13 @@ container.
   (Infrabel open data; corrected by live delays read from the departure boards, or by the NMBS realtime
   feed); a filterable list, coloured by train type or by delay;
   per train its origin, destination, stops, times, delays, platforms, rolling stock, a type photo, where it
-  is on its journey (stops passed, next stop and when) and, for Belgian trains, its punctuality over the
-  last days (Infrabel). Disruptions and Infrabel track works on the map. Also a departures board per station
-  (with a full-screen kiosk view), current disruptions, and — when logged in — **My journeys** (your regular
-  trips with the next connections, and notifications for cancellations, delays and platform changes),
+  is on its journey (stops passed, next stop and when); for Dutch trains also the trainsets with their
+  facilities, seats per class and the expected crowding per stop (NS Virtual Train), for Belgian trains
+  their punctuality over the last days (Infrabel). Its route, disruptions and track works follow the track
+  on the map (NS Spoorkaart, Infrabel), with a bar for NS calamities. Also a departures and arrivals board
+  per station (with a full-screen kiosk view, and for Dutch stations the disruptions there and the OV-fiets
+  bikes available), current disruptions, and — when logged in — **My journeys** (your regular trips with
+  the next connections, the NS fare, and notifications for cancellations, delays and platform changes),
   **passing points** (which Belgian trains pass a spot and when, with an optional alarm), a train watchlist
   (numbers, categories, routes, rolling stock, or a one-click "special trains" preset) with notifications,
   and daily train statistics. Dutch trains need a free NS API key (Settings → SpoormasjienPRO); Belgium
@@ -288,7 +291,7 @@ later start, so the app never "forgets" a URL you set in the UI:
 | `SBS_HOST` / `SBS_PORT` | Beasthost address + SBS port (default 30003) when `SOURCE_MODE=sbs` |
 | `OWM_API_KEY` | Optional OpenWeatherMap key for the cloud layer (rain radar needs no key) |
 | `OPENAIP_API_KEY` | Optional OpenAIP key for the controlled-airspace layer |
-| `NS_API_KEY` | Optional NS API Portal key (product *Ns-App*) for the Dutch trains in SpoormasjienPRO |
+| `NS_API_KEY` | Optional NS API Portal key (product *Ns-App*) for the Dutch trains in SpoormasjienPRO; subscribe it to the Spoorkaart, Places and Virtual Train APIs as well for the track, OV-fiets and composition/crowding |
 | `CARTO_API_KEY` | Optional [CARTO Basemaps](https://carto.com/basemaps/apikey/) key for the dark map tiles (kept server-side; tiles are proxied) |
 | `PORT` | HTTP port (default 8390) |
 | `DATA_DIR` | Data directory (default `/data` in Docker) |
@@ -366,7 +369,7 @@ TRUST_PROXY=1
 | [Nominatim](https://nominatim.openstreetmap.org) | reverse geocode aircraft location in notifications | no |
 | [OpenAIP](https://www.openaip.net) | controlled-airspace tile overlay (Airspace layer) | free key |
 | [aviationweather.gov](https://aviationweather.gov) | METARs for the aviation-weather layer | no |
-| [NS API Portal](https://apiportal.ns.nl) | Dutch trains: live positions, stations, journeys (SpoormasjienPRO) | free key |
+| [NS API Portal](https://apiportal.ns.nl) | Dutch trains: live positions, stations, journeys, boards, disruptions, fares, composition and crowding, track geometry, OV-fiets (SpoormasjienPRO) | free key |
 | [iRail](https://docs.irail.be) | Belgian stations, journeys, rolling stock, departure boards (also read in turn for live delays), route planner for My journeys, and disruptions (SpoormasjienPRO) | no |
 | NMBS/SNCB GTFS (public data) | Belgian timetable for estimated train positions (SpoormasjienPRO); by default from the mirror iRail uses, `gtfs.flatturtle.cloud`; the address can be changed in Settings | no |
 | [Infrabel open data](https://opendata.infrabel.be) | Belgian track geometry, so estimated trains follow the track; planned track works; yesterday's punctuality per train (SpoormasjienPRO); CC0 | no |

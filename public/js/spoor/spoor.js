@@ -27,7 +27,10 @@ const STR = {
     progress: 'Progress', stopOf: 'stop {k} of {n}', nextStop: 'Next', inMin: 'in {m} min', now: 'now', atStation: 'At', between: 'Between {a} and {b}',
     notDeparted: 'Not departed yet', departsIn: 'departs in {m} min', arrived: 'Arrived at the terminus', passed: 'passed',
     history: 'Punctuality (Infrabel, last {n} days)', onTimeShare: '{p}% on time (< 6 min)', avg: 'avg', worst: 'worst', historyNote: 'Delay at the last stop, per day',
-    worksWhen: 'Works', allDay: 'all day', impact: 'Impact'
+    worksWhen: 'Works', allDay: 'all day', impact: 'Impact',
+    composition: 'Composition', cars: '{n} cars', first: '1st', second: '2nd', bikes: 'bikes', shortened: 'shortened',
+    crowd: 'Expected crowding (NS)', LOW: 'quiet', MEDIUM: 'busy', HIGH: 'very busy',
+    fac: { WIFI: 'Wi-Fi', TOILET: 'toilet', STILTE: 'quiet zone', FIETS: 'bicycles', STROOM: 'power sockets', TOEGANKELIJK: 'step-free', BISTRO: 'bistro' }
   },
   nl: {
     trains: 'treinen', search: 'Treinnummer, type…', all: 'Alle', noKey: 'Nog geen NS API-key: vul er een in bij Settings → SpoormasjienPRO om de Nederlandse treinen te zien.',
@@ -43,7 +46,10 @@ const STR = {
     progress: 'Voortgang', stopOf: 'halte {k} van {n}', nextStop: 'Volgende', inMin: 'over {m} min', now: 'nu', atStation: 'Staat in', between: 'Tussen {a} en {b}',
     notDeparted: 'Nog niet vertrokken', departsIn: 'vertrekt over {m} min', arrived: 'Aangekomen op de eindbestemming', passed: 'gehad',
     history: 'Stiptheid (Infrabel, laatste {n} dagen)', onTimeShare: '{p}% op tijd (< 6 min)', avg: 'gem.', worst: 'ergste', historyNote: 'Vertraging bij de laatste halte, per dag',
-    worksWhen: 'Werken', allDay: 'hele dag', impact: 'Impact'
+    worksWhen: 'Werken', allDay: 'hele dag', impact: 'Impact',
+    composition: 'Samenstelling', cars: '{n} bakken', first: '1e', second: '2e', bikes: 'fietsplekken', shortened: 'ingekort',
+    crowd: 'Verwachte drukte (NS)', LOW: 'rustig', MEDIUM: 'druk', HIGH: 'erg druk',
+    fac: { WIFI: 'wifi', TOILET: 'toilet', STILTE: 'stiltecoupé', FIETS: 'fietsen', STROOM: 'stopcontacten', TOEGANKELIJK: 'gelijkvloers instappen', BISTRO: 'bistro' }
   }
 };
 const lang = () => { try { return localStorage.getItem('vmp-lang') === 'nl' ? 'nl' : 'en'; } catch { return 'en'; } };
@@ -82,7 +88,10 @@ function build() {
   const root = $('#tab-spoor');
   root.innerHTML = `
     <div id="sp-map"></div>
-    <div id="sp-banner" class="sp-banner hidden" role="status"></div>
+    <div class="sp-banners">
+      <div id="sp-banner" class="sp-banner hidden" role="status"></div>
+      <button type="button" id="sp-calamity" class="sp-banner sp-calamity hidden"></button>
+    </div>
     <div id="sp-list-panel" class="sp-panel">
       <div class="panel-head"><span id="sp-count">— ${t('trains')}</span></div>
       <div class="sp-tools">
@@ -144,6 +153,7 @@ function build() {
   map.on('dragstart', () => { st.follow = false; renderFollow(); });
 
   $('#sp-search').addEventListener('input', (e) => { st.query = e.target.value.trim().toLowerCase(); renderAll(); });
+  $('#sp-calamity').addEventListener('click', () => document.querySelector('#tabs button[data-tab="spoor-disruptions"]')?.click());
   $('#sp-filter').addEventListener('click', (e) => {
     const b = e.target.closest('[data-f]'); if (!b) return;
     st.filter = b.dataset.f;
@@ -450,6 +460,21 @@ function historyBlock(h) {
     <div class="muted">${esc(t('historyNote'))}</div></div>`;
 }
 
+// NS Virtual Train: the trainsets with their facilities, seats per class and bikes.
+const FAC_ICON = { WIFI: '📶', TOILET: '🚻', STILTE: '🤫', FIETS: '🚲', STROOM: '🔌', TOEGANKELIJK: '♿', BISTRO: '☕' };
+function compositionBlock(c) {
+  if (!c?.parts?.length) return '';
+  const fac = (k) => STR[lang()].fac?.[k] || STR.en.fac[k] || k;
+  const seats = c.seats1 != null || c.seats2 != null
+    ? ` · ${esc(t('first'))} ${esc(c.seats1 ?? 0)} / ${esc(t('second'))} ${esc(c.seats2 ?? 0)} ${esc(t('seats'))}${c.bikes ? ` · ${esc(c.bikes)} ${esc(t('bikes'))}` : ''}` : '';
+  return `<div class="sp-comp">
+    <div><span class="muted">${esc(t('composition'))}</span> ${c.cars ? esc(t('cars', { n: c.cars })) : ''}${c.lengthM ? ` · ${esc(c.lengthM)} m` : ''}${seats}${c.shortened ? ` · <span class="sp-late">${esc(t('shortened'))}</span>` : ''}</div>
+    <ul>${c.parts.map((p) => `<li><b>${esc(p.type || '?')}</b>${p.id ? ` <span class="muted">${esc(p.id)}</span>` : ''}
+      ${p.facilities.map((f) => `<span class="sp-fac" title="${esc(fac(f))}">${FAC_ICON[f] || ''}</span>`).join('')}</li>`).join('')}</ul></div>`;
+}
+const CROWD_C = { LOW: '#22c55e', MEDIUM: '#eab308', HIGH: '#ef4444' };
+const crowdDot = (c) => (CROWD_C[c] ? `<span class="sp-crowd" style="--c:${CROWD_C[c]}" title="${esc(`${t('crowd')}: ${t(c)}`)}"></span>` : '');
+
 function timeCell(p) {
   if (!p) return '';
   const late = p.delayMin > 0 ? ` <span class="sp-late">+${p.delayMin}</span>` : '';
@@ -476,24 +501,25 @@ function renderDetail() {
   else if (j.error || !j.stops?.length) body = `<div class="muted">${esc(t('noDetail'))}</div>`;
   else {
     const stops = j.stops.filter((s) => st.showPassing || !s.passing);
-    const photos = (j.stock?.parts || []).filter((p) => p.image);
+    const photos = (j.stock?.parts?.length ? j.stock.parts : j.composition?.parts || []).filter((p) => p.image);
     const wp = j.photo?.image ? `<figure class="sp-wp"><img src="${esc(j.photo.image)}" alt="${esc(j.stock?.type || '')}" loading="lazy" referrerpolicy="no-referrer" />
       <figcaption class="muted">${esc(t('photoBy'))}: ${j.photo.page ? `<a href="${esc(j.photo.page)}" target="_blank" rel="noopener">Wikipedia – ${esc(j.photo.title)}</a>` : 'Wikipedia'}</figcaption></figure>` : '';
     body = `
       <div class="sp-od"><div><span class="muted">${esc(t('from'))}</span><b>${esc(j.origin)}</b></div><div><span class="muted">${esc(t('to'))}</span><b>${esc(j.destination)}</b></div></div>
       ${wp}
-      ${photos.length ? `<div class="sp-photos">${photos.map((p) => `<img src="${esc(p.image)}" alt="${esc(j.stock.type)} ${esc(p.id)}" loading="lazy" referrerpolicy="no-referrer" />`).join('')}</div>` : ''}
+      ${photos.length ? `<div class="sp-photos">${photos.map((p) => `<img src="${esc(p.image)}" alt="${esc(j.stock?.type || p.type || '')} ${esc(p.id)}" loading="lazy" referrerpolicy="no-referrer" />`).join('')}</div>` : ''}
       ${j.stock?.type ? `<div class="sp-stock"><span class="muted">${esc(t('stock'))}</span> ${esc(j.stock.type)}${(() => { const ids = (j.stock.parts || []).map((p) => p.id).filter(Boolean); return ids.length ? ` (${ids.map(esc).join(' + ')})` : ''; })()}${j.stock.seats ? ` · ${esc(j.stock.seats)} ${esc(t('seats'))}` : ''}</div>` : ''}
+      ${compositionBlock(j.composition)}
       <div id="sp-progress" class="sp-progress"></div>
       ${historyBlock(j.history)}
-      <h4>${esc(t('stops'))} <label class="sp-passing"><input type="checkbox" id="sp-passing" ${st.showPassing ? 'checked' : ''}/> ${esc(t('showPassing'))}</label></h4>
+      <h4>${esc(t('stops'))}${j.stops.some((s) => s.crowding) ? ` <span class="muted sp-crowd-legend">${['LOW', 'MEDIUM', 'HIGH'].map((c) => `${crowdDot(c)} ${esc(t(c))}`).join(' ')}</span>` : ''} <label class="sp-passing"><input type="checkbox" id="sp-passing" ${st.showPassing ? 'checked' : ''}/> ${esc(t('showPassing'))}</label></h4>
       <ol class="sp-stops">${stops.map((s) => {
         const i = j.stops.indexOf(s);
         const p = s.dep || s.arr;
         const cancelled = (s.arr?.cancelled || !s.arr) && (s.dep?.cancelled || !s.dep) && (s.arr || s.dep);
         return `<li data-i="${i}" class="${s.passing ? 'passing' : ''}${cancelled ? ' cancelled' : ''}">
           <span class="sp-time">${s.passing ? '' : timeCell(s.arr && s.dep ? s.arr : p)}${s.arr && s.dep && !s.passing ? `<br><span class="muted">${timeCell(s.dep)}</span>` : ''}</span>
-          <span class="sp-stop">${esc(s.name)}${cancelled ? ` <span class="sp-late">${esc(t('cancelled'))}</span>` : ''}</span>
+          <span class="sp-stop">${s.passing ? '' : crowdDot(s.crowding)}${esc(s.name)}${cancelled ? ` <span class="sp-late">${esc(t('cancelled'))}</span>` : ''}</span>
           <span class="sp-track${p?.trackChanged ? ' changed' : ''}">${p?.track && !s.passing ? `${esc(t('track'))} ${esc(p.track)}` : ''}</span>
         </li>`;
       }).join('')}</ol>`;
@@ -544,6 +570,11 @@ async function loadOverlays(force = false) {
     document.body.classList.contains('mode-public') ? null : getJson('/api/spoor/spots')
   ]);
   if (disr) {
+    // NS calamities (strikes, nationwide outages): a bar on the map, details on the disruptions page
+    const cal = $('#sp-calamity');
+    const list = disr.calamities || [];
+    cal.innerHTML = list.length ? `📢 ${list.map((x) => esc(x.title)).join(' · ')}` : '';
+    cal.classList.toggle('hidden', !list.length);
     st.disrLayer.clearLayers();
     for (const x of disr.items || []) {
       if (x.resolved || !x.lines?.length) continue;
