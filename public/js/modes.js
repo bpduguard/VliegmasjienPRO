@@ -125,6 +125,22 @@
     }
   };
 
+  // Clock in the top bar, shared by every mode: to compare with arrival,
+  // departure and passing times. Browser time, like every time in the app.
+  function tickClock() {
+    const el = document.getElementById('top-clock');
+    if (!el || document.hidden) return;
+    const now = new Date();
+    const two = (n) => String(n).padStart(2, '0');
+    // seconds in their own span, so a narrow screen can leave them out (CSS)
+    const html = `${two(now.getHours())}:${two(now.getMinutes())}<span class="tc-s">:${two(now.getSeconds())}</span>`;
+    if (el.innerHTML !== html) { el.innerHTML = html; el.dateTime = now.toISOString(); }
+  }
+  tickClock();
+  // start on a whole second so the seconds change in step with the real clock
+  setTimeout(() => { tickClock(); setInterval(tickClock, 1000); }, 1000 - (Date.now() % 1000));
+  document.addEventListener('visibilitychange', tickClock);
+
   // Start in flight mode (no flash of the train UI), then restore the saved or
   // linked (#spoor) mode once we know it is switched on.
   document.body.dataset.mode = DEFAULT;

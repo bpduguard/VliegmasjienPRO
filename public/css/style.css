@@ -1507,3 +1507,17 @@ body:not(.dl-on) .dl-only { display: none !important; }
 .dl-help pre { white-space: pre-wrap; word-break: break-all; background: #0c1120; border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; font-size: 0.8em; }
 .dl-help summary { cursor: pointer; color: var(--accent); margin-top: 8px; }
 #dl-clear-hex.hidden, #dl-new.hidden, .d-dl-all.hidden { display: none; }
+
+/* top-bar clock, shared by all modes (modes.js): to compare with arrival, departure
+   and passing times */
+.top-clock {
+  font-variant-numeric: tabular-nums; font-weight: 700; font-size: 1.05rem; letter-spacing: 0.02em;
+  color: var(--accent); background: var(--bg2); border: 1px solid var(--border); border-radius: 8px;
+  padding: 4px 10px; white-space: nowrap; margin-left: auto;
+}
+/* phone: no frame, so logo, clock and the buttons share one line; the flight mode
+   has more buttons up there, so it shows hours and minutes only */
+body.phone-mode .top-clock { margin-left: 0; font-size: 0.95rem; padding: 0; letter-spacing: 0; background: none; border: none; }
+body.phone-mode[data-mode="vlieg"] .top-clock .tc-s { display: none; }
+/* kiosk mode is for a wall screen; on a phone it stays available in Settings → Kiosk */
+body.phone-mode #kiosk-btn { display: none; }
