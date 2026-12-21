@@ -1,7 +1,8 @@
 // Estimated positions for trains without GPS (Belgium): where should each train be
 // right now, from its timetable plus the latest known delay? Between two stops the
-// train is placed on the straight line between them, in proportion to the time
-// elapsed; while it dwells at a station it sits on the station. Pure functions.
+// train is placed along the track between them (railgeo.js; the straight line when
+// the track is unknown), in proportion to the time elapsed; while it dwells at a
+// station it sits on the station. Pure functions.
 
 const R = 6371;
 const rad = (d) => d * Math.PI / 180;
@@ -34,8 +35,20 @@ export function stopDelays(run, stationUic, rt) {
   return out;
 }
 
+// The point at fraction f (0..1) of the way along a path { pts, cum, km }, with the
+// local heading.
+export function along(path, f) {
+  const d = Math.max(0, Math.min(1, f)) * path.km;
+  let i = 1;
+  while (i < path.pts.length - 1 && path.cum[i] < d) i++;
+  const a = path.pts[i - 1], b = path.pts[i], seg = path.cum[i] - path.cum[i - 1];
+  const t = seg > 0 ? (d - path.cum[i - 1]) / seg : 0;
+  return { lat: a[0] + (b[0] - a[0]) * t, lon: a[1] + (b[1] - a[1]) * t, heading: bearing(a, b) };
+}
+
 // Where one run is at `now` (epoch seconds), or null when it isn't running.
-export function positionOf(run, stations, now, rt = null) {
+// pathFor(stationIdxA, stationIdxB) may give the track between two stops.
+export function positionOf(run, stations, now, rt = null, pathFor = null) {
   if (rt?.cancelled) return null;
   const st = (i) => stations[run.stops[i][0]];
   const delays = stopDelays(run, (si) => stations[si][0], rt);
@@ -48,18 +61,21 @@ export function positionOf(run, stations, now, rt = null) {
     if (now <= dep(i)) {
       if (now >= arr(i) || i === 0) {
         // at a station: point onward so the arrow shows where it goes next
-        return { lat: ll(i)[0], lon: ll(i)[1], speed: 0, heading: i < n - 1 ? bearing(ll(i), ll(i + 1)) : null, at: i, next: Math.min(i + 1, n - 1), delay: delays[i] };
+        let heading = null;
+        if (i < n - 1) { const p = pathFor?.(run.stops[i][0], run.stops[i + 1][0]); heading = p ? along(p, 0).heading : bearing(ll(i), ll(i + 1)); }
+        return { lat: ll(i)[0], lon: ll(i)[1], speed: 0, heading, at: i, next: Math.min(i + 1, n - 1), delay: delays[i] };
       }
       // between stop i-1 and stop i
       const a = ll(i - 1), b = ll(i);
       const t0 = dep(i - 1), t1 = arr(i);
       const f = t1 > t0 ? Math.min(1, Math.max(0, (now - t0) / (t1 - t0))) : 1;
-      const km = distKm(a, b);
+      const path = pathFor?.(run.stops[i - 1][0], run.stops[i][0]);
+      const km = path ? path.km : distKm(a, b);
+      const p = path ? along(path, f) : { lat: a[0] + (b[0] - a[0]) * f, lon: a[1] + (b[1] - a[1]) * f, heading: bearing(a, b) };
       return {
-        lat: a[0] + (b[0] - a[0]) * f,
-        lon: a[1] + (b[1] - a[1]) * f,
+        lat: p.lat, lon: p.lon,
         speed: t1 > t0 ? Math.round(km / ((t1 - t0) / 3600)) : 0,
-        heading: bearing(a, b), at: null, next: i, delay: delays[i]
+        heading: p.heading, at: null, next: i, delay: delays[i], onTrack: !!path
       };
     }
   }
@@ -68,14 +84,14 @@ export function positionOf(run, stations, now, rt = null) {
 
 // All Belgian trains running now, in the same shape as the NS GPS trains.
 // nameOf(uic, fallback) gives the station name to show (Dutch names from iRail).
-export function estimateTrains(index, nowMs, { rtByNr = new Map(), nameOf = (u, f) => f } = {}) {
+export function estimateTrains(index, nowMs, { rtByNr = new Map(), nameOf = (u, f) => f, pathFor = null } = {}) {
   if (!index?.runs) return [];
   const now = Math.floor(nowMs / 1000);
   const out = new Map();
   for (const run of index.runs) {
     if (run.cat === 'BUS') continue; // replacement buses have no rail position
     const rt = rtByNr.get(run.nr) || null;
-    const p = positionOf(run, index.stations, now, rt);
+    const p = positionOf(run, index.stations, now, rt, pathFor);
     if (!p) continue;
     const id = `be:${run.nr}`;
     if (out.has(id)) continue;

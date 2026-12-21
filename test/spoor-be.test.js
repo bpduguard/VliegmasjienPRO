@@ -274,3 +274,73 @@ test('watchMatches: number, category, route text', () => {
   assert.equal(watchMatches({ kind: 'route', value: 'brussel' }, t), true);
   assert.equal(watchMatches({ kind: 'route', value: '' }, t), false);
 });
+
+// ---------------------------------------------------------------- track geometry (Infrabel)
+import { normName, simplify, compactRail, buildRailGraph, railPath } from '../server/spoor/railgeo.js';
+import { along } from '../server/spoor/estimate.js';
+
+test('simplify keeps the shape and drops points on a straight line', () => {
+  const line = Array.from({ length: 11 }, (_, i) => [51, 4 + i * 0.001]);
+  assert.equal(simplify(line).length, 2);
+  const bent = [[51, 4], [51, 4.005], [51.01, 4.005]];
+  assert.equal(simplify(bent).length, 3);
+});
+
+test('normName ignores case, accents and punctuation', () => {
+  assert.equal(normName('Liège-Guillemins'), normName('LIEGE GUILLEMINS'));
+});
+
+// Three stations on an L-shaped track: A —east→ X —north→ B, plus a far station C.
+const SECTIONS = { features: [
+  { properties: { stationfrom_id: '1', stationto_id: '2' }, geometry: { type: 'LineString', coordinates: [[4.10, 51.0], [4.05, 51.0], [4.0, 51.0, 0]] } }, // drawn backwards
+  { properties: { stationfrom_id: '2', stationto_id: '3' }, geometry: { type: 'LineString', coordinates: [[4.10, 51.0], [4.10, 51.05], [4.10, 51.10]] } }
+] };
+const POINTS = { features: [
+  { properties: { ptcarid: '1', commerciallongnamedutch: 'Aa-Stad' }, geometry: { coordinates: [4.0, 51.0] } },
+  { properties: { ptcarid: '2', commerciallongnamefrench: 'Ixe' }, geometry: { coordinates: [4.10, 51.0] } },
+  { properties: { ptcarid: '3', commerciallongnamedutch: 'Bee' }, geometry: { coordinates: [4.10, 51.10] } }
+] };
+
+test('rail graph: sections oriented, stations linked by name or distance', () => {
+  const rail = compactRail(SECTIONS, POINTS);
+  assert.equal(rail.sections.length, 2);
+  const g = buildRailGraph(rail, [['8800001', 'Aa Stad', 51.004, 4.0], ['8800003', 'Elders', 51.1003, 4.1001], ['8800009', 'Ver', 50.0, 3.0]]);
+  assert.equal(g.uicToNode.get('8800001'), '1', 'by name, 450 m away');
+  assert.equal(g.uicToNode.get('8800003'), '3', 'by distance');
+  assert.equal(g.uicToNode.has('8800009'), false);
+  assert.deepEqual(g.edges[0].pts[0], [51, 4], 'reversed to start at its from-station');
+});
+
+test('railPath follows the track around the corner, starting and ending on the stations', () => {
+  const g = buildRailGraph(compactRail(SECTIONS, POINTS), [['8800001', 'Aa-Stad', 51.0, 4.0], ['8800003', 'Bee', 51.1, 4.1]]);
+  const p = railPath(g, '8800001', '8800003', [[51.0, 4.0], [51.1, 4.1]]);
+  assert.ok(p);
+  assert.ok(p.pts.some((q) => q[0] === 51 && q[1] === 4.1), 'passes the corner');
+  assert.ok(Math.abs(p.km - 18.1) < 0.3, `≈ 7 km east + 11 km north, got ${p.km}`);
+  const back = railPath(g, '8800003', '8800001', [[51.1, 4.1], [51.0, 4.0]]);
+  assert.deepEqual(back.pts.slice(0, 2), [[51.1, 4.1], [51, 4.1]], "from B straight to the corner");
+  assert.equal(railPath(g, '8800001', '8800009'), null, 'unknown station');
+  // halfway in distance is the corner region, heading north on the second leg
+  const q = along(p, 0.75);
+  assert.equal(q.lon, 4.1);
+  assert.equal(q.heading, 0);
+});
+
+test('railPath rejects a detour much longer than the straight line', () => {
+  const g = buildRailGraph(compactRail(SECTIONS, POINTS), [['8800001', 'Aa-Stad', 51.0, 4.0], ['8800003', 'Bee', 51.1, 4.1]]);
+  // pretend the stations are 1 km apart: an 18 km route is then not plausible
+  assert.equal(railPath(g, '8800001', '8800003', [[51.0, 4.0], [51.009, 4.0]]), null);
+});
+
+test('positionOf uses the track when there is one', () => {
+  const g = buildRailGraph(compactRail(SECTIONS, POINTS), [['8800001', 'Aa-Stad', 51.0, 4.0], ['8800003', 'Bee', 51.1, 4.1]]);
+  const st = [['8800001', 'Aa-Stad', 51.0, 4.0], ['8800003', 'Bee', 51.1, 4.1]];
+  const run = { nr: '1', stops: [[0, 1000, 1000], [1, 2000, 2000]] };
+  const pathFor = (a, b) => railPath(g, st[a][0], st[b][0], [[st[a][2], st[a][3]], [st[b][2], st[b][3]]]);
+  const onTrack = positionOf(run, st, 1750, null, pathFor);
+  assert.equal(onTrack.onTrack, true);
+  assert.equal(onTrack.lon, 4.1, 'on the north-going leg, not the diagonal');
+  const straight = positionOf(run, st, 1750);
+  assert.ok(straight.lon < 4.1 && straight.lat < 51.1);
+  assert.equal(positionOf(run, st, 980, null, pathFor).heading, 90, 'waiting at A, pointing east along the track');
+});

@@ -54,7 +54,8 @@ export async function render() {
         'Belgian trains have no public GPS feed. Their position is estimated from the NMBS timetable (downloaded once a day, about 8 MB), and corrected with live delays when you add the official NMBS realtime feed (request access via the',
         'Belgische treinen hebben geen openbare GPS-feed. Hun positie wordt geschat uit de NMBS-dienstregeling (één keer per dag gedownload, ongeveer 8 MB), en gecorrigeerd met live vertragingen als je de officiële NMBS-realtimefeed toevoegt (toegang aanvragen via de')}
         <a href="https://www.belgiantrain.be/en/3rd-party-services/mobility-service-providers/public-data" target="_blank" rel="noopener">NMBS public data</a>).
-        ${L('Journeys, rolling stock, departures and disruptions come from', 'Ritten, materieel, vertrekken en storingen komen van')} <a href="https://docs.irail.be/" target="_blank" rel="noopener">iRail</a>.</p>
+        ${L('Journeys, rolling stock, departures and disruptions come from', 'Ritten, materieel, vertrekken en storingen komen van')} <a href="https://docs.irail.be/" target="_blank" rel="noopener">iRail</a>.
+        ${L('The trains follow the track thanks to the track geometry from', 'De treinen volgen het spoor dankzij de spoorgeometrie van')} <a href="https://opendata.infrabel.be/" target="_blank" rel="noopener">Infrabel open data</a> (CC0).</p>
       <div class="row wrap"><label><input type="checkbox" id="sp-s-be" ${s.beEnabled ? 'checked' : ''} /> ${L('Show Belgian trains', 'Belgische treinen tonen')}</label></div>
       <div class="row wrap"><label>${L('Timetable (GTFS zip)', 'Dienstregeling (GTFS-zip)')} <input id="sp-s-begtfs" size="60" value="${esc(s.beGtfsUrl)}" /></label></div>
       <div class="row wrap"><label>${L('Realtime feed URL (GTFS-RT)', 'Realtime-feed-URL (GTFS-RT)')} <input id="sp-s-bert" size="60" value="${esc(s.beRtUrl)}" placeholder="${esc(L('(optional, from NMBS)', '(optioneel, van NMBS)'))}" /></label></div>
@@ -68,7 +69,7 @@ export async function render() {
         <label>${L('keep', 'bewaar')} <input id="sp-s-keep" type="number" min="1" max="730" value="${esc(s.keepDays)}" style="width:5em" /> ${L('days', 'dagen')}</label>
       </div>
       <p class="muted">${L('With background tracking on, the NS API is called every interval, also when nobody looks at the map.', 'Met achtergrond-tracking aan wordt de NS API elke interval aangeroepen, ook als niemand naar de kaart kijkt.')}</p>
-      <ul class="sp-sources">${sourceLine('NS', s.sources?.ns)}${sourceLine('iRail', s.sources?.irail)}${sourceLine(L('BE timetable', 'BE dienstregeling'), s.sources?.be)}${s.hasBeRt ? sourceLine('NMBS realtime', s.sources?.beRt) : ''}</ul>
+      <ul class="sp-sources">${sourceLine('NS', s.sources?.ns)}${sourceLine('iRail', s.sources?.irail)}${sourceLine(L('BE timetable', 'BE dienstregeling'), s.sources?.be)}${s.hasBeRt ? sourceLine('NMBS realtime', s.sources?.beRt) : ''}${s.track ? sourceLine(L('Infrabel tracks', 'Infrabel-sporen'), { lastOk: s.track.fetchedAt, lastError: s.track.lastError, count: s.track.sections ? `${s.track.sections} ${L('sections', 'secties')}, ${s.track.linked} ${L('stations linked', 'stations gekoppeld')}` : 0 }) : ''}</ul>
       <div class="row"><button type="button" id="sp-s-save">${L('Save', 'Opslaan')}</button> <span id="sp-s-saved" class="muted"></span></div>
     </div>`;
 
