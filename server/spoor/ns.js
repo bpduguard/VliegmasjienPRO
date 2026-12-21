@@ -156,3 +156,53 @@ export function normalizeNsJourney(json, nr = '') {
     source: 'ns'
   };
 }
+
+// ---------------------------------------------------------------- departures board
+export async function fetchNsDepartures(key, uic) {
+  const url = `${NS_BASE}/reisinformatie-api/api/v2/departures?uicCode=${encodeURIComponent(uic)}&maxJourneys=30`;
+  return normalizeNsDepartures(await getJson(url, { headers: nsHeaders(key) }));
+}
+
+export function normalizeNsDepartures(json) {
+  const list = Array.isArray(json?.payload?.departures) ? json.payload.departures : [];
+  return list.map((d) => {
+    const planned = str(d.plannedDateTime);
+    const actual = str(d.actualDateTime);
+    const pd = Date.parse(planned.replace(/([+-]\d\d)(\d\d)$/, '$1:$2'));
+    const ad = Date.parse(actual.replace(/([+-]\d\d)(\d\d)$/, '$1:$2'));
+    return {
+      time: Number.isFinite(pd) ? new Date(pd).toISOString() : null,
+      delayMin: Number.isFinite(pd) && Number.isFinite(ad) ? Math.max(0, Math.round((ad - pd) / 60000)) : 0,
+      destination: str(d.direction),
+      category: str(d.product?.shortCategoryName || d.product?.categoryCode || d.trainCategory).toUpperCase().slice(0, 8),
+      nr: str(d.product?.number || d.name).replace(/\D/g, '').slice(0, 6),
+      country: 'NL',
+      track: str(d.actualTrack || d.plannedTrack) || null,
+      trackChanged: !!(d.actualTrack && d.plannedTrack && d.actualTrack !== d.plannedTrack),
+      cancelled: !!d.cancelled,
+      via: (Array.isArray(d.routeStations) ? d.routeStations : []).map((r) => str(r.mediumName || r.name)).filter(Boolean).slice(0, 4).join(', ')
+    };
+  }).filter((d) => d.time && d.destination);
+}
+
+// ---------------------------------------------------------------- disruptions
+export async function fetchNsDisruptions(key) {
+  return normalizeNsDisruptions(await getJson(`${NS_BASE}/reisinformatie-api/api/v3/disruptions?isActive=true`, { headers: nsHeaders(key) }));
+}
+
+export function normalizeNsDisruptions(json) {
+  const list = Array.isArray(json) ? json : Array.isArray(json?.payload) ? json.payload : [];
+  return list.map((d) => {
+    const ts = Array.isArray(d.timespans) ? d.timespans[0] : null;
+    const text = [str(ts?.situation?.label), str(ts?.cause?.label), str(d.expectedDuration?.description),
+      ...(Array.isArray(ts?.advices) ? ts.advices.map(str) : [])].filter(Boolean).join('\n');
+    return {
+      country: 'NL',
+      planned: str(d.type).toUpperCase() === 'MAINTENANCE',
+      title: str(d.title),
+      text: text.slice(0, 2000),
+      since: str(d.start || ts?.start) || null,
+      until: str(d.end || ts?.end) || null
+    };
+  }).filter((d) => d.title);
+}

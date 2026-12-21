@@ -406,7 +406,7 @@ app.get('/api/airports/lookup', requireAuth, (req, res) => {
 });
 
 // SpoormasjienPRO (train mode): all its routes live in server/spoor/, under /api/spoor/*.
-mountSpoor(app, { getConfig, saveConfig, requireAuth, DATA_DIR });
+mountSpoor(app, { getConfig, saveConfig, requireAuth, DATA_DIR, notify });
 
 // Airport webcams within the given map bounds (built-in list + Windy Webcams API).
 app.get('/api/webcams', async (req, res) => {

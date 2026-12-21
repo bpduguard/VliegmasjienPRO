@@ -214,7 +214,7 @@ const I18N = {
     'h2.history': 'Historie <span class="muted">(elk toestel dat je ontvanger heeft gezien)</span>',
     'nav.datalink': 'Datalink',
     'h2.datalink': 'Datalink <span class="muted">(ontvangen ACARS- &amp; CPDLC-berichten)</span>',
-    'nav.weather': 'Weer', 'nav.skywatch': 'Sterrenkijken', 'nav.settings': 'Instellingen', 'nav.spoorMap': '🚆 Treinkaart',
+    'nav.weather': 'Weer', 'nav.skywatch': 'Sterrenkijken', 'nav.settings': 'Instellingen', 'nav.spoorMap': '🚆 Treinkaart', 'nav.spoorBoard': '🚉 Vertrekken', 'nav.spoorDisruptions': '⚠️ Storingen', 'nav.spoorWatch': '⭐ Watchlist', 'nav.spoorStats': '📊 Statistieken',
     'tb.all': 'Alle', 'tb.searchPh': 'Maatschappij / callsign…', 'tb.source': '📡 Bron ▾',
     'tb.replay': '⏮ Herhaling', 'tb.autofollow': '🎯 Auto-volgen', 'tb.layers': '⧉ Lagen ▾', 'tb.legend': '❔ Legenda',
     'layer.weather': '🌦 Weerradar', 'layer.freq': '📻 Frequenties', 'layer.rings': '⊚ Afstandsringen',

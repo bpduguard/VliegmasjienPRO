@@ -79,6 +79,10 @@
       <button data-tab="weather" data-mode="vlieg" class="auth-only" data-i18n="nav.weather">Weather</button>
       <button data-tab="skywatch" data-mode="vlieg" class="auth-only" data-i18n="nav.skywatch">Sky Watch</button>
       <button data-tab="spoor" data-mode="spoor" data-i18n="nav.spoorMap">🚆 Train map</button>
+      <button data-tab="spoor-board" data-mode="spoor" data-i18n="nav.spoorBoard">🚉 Departures</button>
+      <button data-tab="spoor-disruptions" data-mode="spoor" data-i18n="nav.spoorDisruptions">⚠️ Disruptions</button>
+      <button data-tab="spoor-watch" data-mode="spoor" class="auth-only" data-i18n="nav.spoorWatch">⭐ Watchlist</button>
+      <button data-tab="spoor-stats" data-mode="spoor" class="auth-only" data-i18n="nav.spoorStats">📊 Statistics</button>
       <button data-tab="settings" data-i18n="nav.settings">Settings</button>
     </nav>
     <button id="auth-btn" title="Log in for full access">🔒 Login</button>
@@ -316,6 +320,10 @@
   <!-- ============================== SPOOR (train mode) ============================== -->
   <!-- SpoormasjienPRO: filled by js/spoor/spoor.js, loaded on demand by js/modes.js. -->
   <main id="tab-spoor" class="tab" data-mode="spoor"></main>
+  <main id="tab-spoor-board" class="tab" data-mode="spoor"></main>
+  <main id="tab-spoor-disruptions" class="tab" data-mode="spoor"></main>
+  <main id="tab-spoor-watch" class="tab auth-only" data-mode="spoor"></main>
+  <main id="tab-spoor-stats" class="tab auth-only" data-mode="spoor"></main>
 
   <!-- ============================== ARRIVALS TAB ============================== -->
   <main id="tab-arrivals" class="tab">

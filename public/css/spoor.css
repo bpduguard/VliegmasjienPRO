@@ -117,3 +117,43 @@ body[data-mode="spoor"] .brand strong { color: #ffc917; }
   .sp-panel { bottom: auto; max-height: 40vh; width: calc(100vw - 24px); }
   .sp-detail { left: 12px; width: auto; top: auto; max-height: 60vh; }
 }
+
+/* estimated (Belgian) trains: hollow pill */
+.sp-pill.sp-est { background: rgba(11,18,32,0.85); color: var(--c); border: 1.5px dashed var(--c); }
+.sp-plus { color: var(--danger); }
+.sp-pill.sp-est .sp-plus { color: #f87171; }
+.sp-foot { padding: 6px 10px; border-top: 1px solid var(--border); font-size: 0.75rem; display: flex; align-items: center; gap: 6px; }
+.sp-foot .sp-pill { display: inline-block; font-size: 10px; }
+.sp-nr .muted { font-size: 0.8rem; }
+.sp-wp { margin: 0 0 8px; }
+.sp-wp img { width: 100%; max-height: 190px; object-fit: cover; border-radius: 8px; display: block; }
+.sp-wp figcaption { font-size: 0.75rem; margin-top: 3px; }
+
+/* train pages */
+.sp-page h2 select { font-size: 0.9rem; margin-left: 10px; vertical-align: middle; }
+.sp-banner-inline {
+  background: rgba(245, 158, 11, 0.12); border: 1px solid var(--accent2); border-radius: 10px;
+  padding: 8px 12px; margin: 8px 0 12px; font-size: 0.9rem;
+}
+.sp-board-tools { display: flex; gap: 8px; margin-bottom: 12px; flex-wrap: wrap; }
+.sp-board-tools input { min-width: 280px; }
+.sp-board { background: #0a1630; border: 1px solid var(--border); border-radius: 12px; padding: 14px 18px; }
+.sp-board:fullscreen { padding: 3vh 4vw; font-size: 2.2vh; overflow: auto; }
+.spb-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 8px; }
+.spb-title { font-size: 1.5em; font-weight: 700; }
+.spb-clock { font-size: 1.4em; font-variant-numeric: tabular-nums; color: #ffc917; }
+.spb-table, .sps-table, .spw-table { width: 100%; border-collapse: collapse; }
+.spb-table th, .sps-table th { text-align: left; color: var(--muted); font-weight: 600; padding: 6px 8px; border-bottom: 1px solid var(--border); }
+.spb-table td, .sps-table td, .spw-table td { padding: 7px 8px; border-bottom: 1px solid rgba(255,255,255,0.05); vertical-align: top; }
+.spb-time { font-variant-numeric: tabular-nums; white-space: nowrap; font-weight: 600; }
+.spb-track { font-weight: 700; font-size: 1.15em; text-align: center; }
+.spb-track.changed { color: var(--accent2); }
+.spb-table tr.cancelled b { text-decoration: line-through; color: var(--muted); }
+.spb-src { margin-top: 8px; font-size: 0.8em; }
+.sp-card { border: 1px solid var(--border); border-left: 4px solid var(--danger); border-radius: 10px; padding: 10px 12px; margin: 8px 0; background: var(--bg2); }
+.sp-card.planned { border-left-color: var(--accent2); }
+.sp-card-t { margin: 6px 0; font-size: 0.9rem; }
+.sps-bars { width: 40%; }
+.sps-bar { display: block; height: 7px; border-radius: 4px; margin: 2px 0; }
+.sps-bar.nl { background: #ffc917; }
+.sps-bar.be { background: #38bdf8; }

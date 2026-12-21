@@ -19,7 +19,9 @@ const STR = {
     stops: 'Stops', showPassing: 'also show stations it passes', delay: 'delay', track: 'track', cancelled: 'cancelled', speed: 'Speed',
     noDetail: 'No journey details for this train (extra trains and empty runs have no timetable).', follow: 'Follow', close: 'Close',
     stock: 'Rolling stock', seats: 'seats', gps: 'GPS position', stations: 'Stations', railways: 'Railways (OpenRailwayMap)', trainsLayer: 'Trains',
-    none: 'No trains in view.', accuracy: 'accuracy'
+    none: 'No trains in view.', accuracy: 'accuracy', estimated: 'Estimated position (timetable)', estimatedRt: 'Estimated position (timetable + live delay)',
+    loadingBe: 'Loading the Belgian timetable…', estNote: 'Hollow = estimated from the timetable', photoBy: 'Photo', board: 'Departures',
+    next: 'next', at: 'at'
   },
   nl: {
     trains: 'treinen', search: 'Treinnummer, type…', all: 'Alle', noKey: 'Nog geen NS API-key: vul er een in bij Settings → SpoormasjienPRO om de Nederlandse treinen te zien.',
@@ -27,7 +29,9 @@ const STR = {
     stops: 'Haltes', showPassing: 'ook stations waar hij doorrijdt', delay: 'vertraging', track: 'spoor', cancelled: 'vervallen', speed: 'Snelheid',
     noDetail: 'Geen ritinformatie voor deze trein (extra treinen en materieelritten hebben geen dienstregeling).', follow: 'Volgen', close: 'Sluiten',
     stock: 'Materieel', seats: 'zitplaatsen', gps: 'GPS-positie', stations: 'Stations', railways: 'Spoorlijnen (OpenRailwayMap)', trainsLayer: 'Treinen',
-    none: 'Geen treinen in beeld.', accuracy: 'nauwkeurigheid'
+    none: 'Geen treinen in beeld.', accuracy: 'nauwkeurigheid', estimated: 'Geschatte positie (dienstregeling)', estimatedRt: 'Geschatte positie (dienstregeling + live vertraging)',
+    loadingBe: 'Belgische dienstregeling wordt geladen…', estNote: 'Hol = geschat uit de dienstregeling', photoBy: 'Foto', board: 'Vertrekken',
+    next: 'volgende', at: 'in'
   }
 };
 const lang = () => { try { return localStorage.getItem('vmp-lang') === 'nl' ? 'nl' : 'en'; } catch { return 'en'; } };
@@ -35,15 +39,17 @@ const t = (k) => STR[lang()][k] ?? STR.en[k] ?? k;
 
 // Category colours, close to the operators' own: NS yellow for intercity-type
 // trains, blue for local trains, red for international high speed.
-const CAT_COLOR = { IC: '#ffc917', ICD: '#ffc917', ICE: '#ef4444', EC: '#ffc917', ECD: '#ffc917', EST: '#ef4444', TGV: '#ef4444', NS: '#ffc917', SPR: '#38bdf8', S: '#38bdf8', L: '#38bdf8', ST: '#38bdf8', P: '#a78bfa' };
-const catColor = (c) => CAT_COLOR[c] || '#94a3b8';
+const CAT_COLOR = { IC: '#ffc917', ICD: '#ffc917', ICE: '#ef4444', EC: '#ffc917', ECD: '#ffc917', EST: '#ef4444', EUR: '#ef4444', TGV: '#ef4444', THA: '#ef4444', NS: '#ffc917', SPR: '#38bdf8', L: '#38bdf8', ST: '#38bdf8', P: '#a78bfa' };
+const catColor = (c) => CAT_COLOR[c] || (/^S\d*$/.test(c || '') ? '#38bdf8' : '#94a3b8');
+const IC_RE = /^(IC|ICD|ICE|EC|ECD|EST|EUR|TGV|THA|NS|OTC)/;
+const SPR_RE = /^(SPR|S\d*|L|ST)$/;
 const STATION_MIN_ZOOM = 9;
 const MAX_GLIDE_S = 60; // dead-reckon at most this long after the last fix
 
 const st = {
   built: false, visible: false, map: null, status: null,
   trains: new Map(), markers: new Map(), selected: null, follow: false,
-  filter: 'all', query: '', timer: null, glideTimer: null, lastFetch: 0,
+  filter: 'all', country: 'all', query: '', timer: null, glideTimer: null, lastFetch: 0,
   stationsLayer: null, trainsLayer: null, routeLayer: null, journey: null, showPassing: false
 };
 
@@ -62,8 +68,14 @@ function build() {
           <button class="filt" data-f="ic" title="Intercity / international"><span class="sp-dot" style="background:${catColor('IC')}"></span>IC</button>
           <button class="filt" data-f="spr" title="Sprinter / local"><span class="sp-dot" style="background:${catColor('SPR')}"></span>SPR</button>
         </div>
+        <div class="seg sp-filter" id="sp-country">
+          <button class="filt active" data-c="all">NL + BE</button>
+          <button class="filt" data-c="NL"><span class="fi fi-nl"></span> NL</button>
+          <button class="filt" data-c="BE"><span class="fi fi-be"></span> BE</button>
+        </div>
       </div>
       <div id="sp-list" class="sp-list"></div>
+      <div class="sp-foot muted"><span class="sp-pill sp-est" style="--c:#94a3b8">BE</span> ${esc(t('estNote'))}</div>
     </div>
     <aside id="sp-detail" class="sp-detail hidden" aria-live="polite"></aside>`;
 
@@ -102,6 +114,12 @@ function build() {
     for (const x of $('#sp-filter').querySelectorAll('[data-f]')) x.classList.toggle('active', x === b);
     renderAll();
   });
+  $('#sp-country').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-c]'); if (!b) return;
+    st.country = b.dataset.c;
+    for (const x of $('#sp-country').querySelectorAll('[data-c]')) x.classList.toggle('active', x === b);
+    renderAll();
+  });
   $('#sp-list').addEventListener('click', (e) => {
     const row = e.target.closest('[data-id]'); if (row) select(row.dataset.id, { pan: true });
   });
@@ -124,7 +142,8 @@ async function loadStations() {
     const d = await r.json();
     stationMarkers = (d.stations || []).map((s) => L.circleMarker([s.lat, s.lon], {
       radius: 4, weight: 1.5, color: '#e2e8f0', fillColor: '#0b1220', fillOpacity: 1
-    }).bindTooltip(`${esc(s.name)}${s.code ? ` <span class="muted">${esc(s.code)}</span>` : ''}`, { direction: 'top', offset: [0, -4] }));
+    }).bindTooltip(`${esc(s.name)}${s.code ? ` <span class="muted">${esc(s.code)}</span>` : ''}<br><span class="muted">🚉 ${esc(t('board'))}</span>`, { direction: 'top', offset: [0, -4] })
+      .on('click', () => openBoard(s.uic)));
     updateStationVisibility();
   } catch { /* stations are a nice-to-have: the map works without them */ }
 }
@@ -137,9 +156,10 @@ function updateStationVisibility() {
 // ------------------------------------------------------------------ trains
 function matches(tr) {
   const c = tr.category || '';
-  if (st.filter === 'ic' && !/^(IC|ICD|ICE|EC|ECD|EST|TGV|NS)/.test(c)) return false;
-  if (st.filter === 'spr' && !/^(SPR|S|L|ST)$/.test(c)) return false;
-  if (st.query && !`${c} ${tr.nr}`.toLowerCase().includes(st.query) && !`${c}${tr.nr}`.toLowerCase().includes(st.query.replace(/\s+/g, ''))) return false;
+  if (st.filter === 'ic' && !IC_RE.test(c)) return false;
+  if (st.filter === 'spr' && !SPR_RE.test(c)) return false;
+  if (st.country !== 'all' && tr.country !== st.country) return false;
+  if (st.query && !`${c} ${tr.nr} ${tr.destination || ''} ${tr.origin || ''}`.toLowerCase().includes(st.query) && !`${c}${tr.nr}`.toLowerCase().includes(st.query.replace(/\s+/g, ''))) return false;
   return true;
 }
 
@@ -149,7 +169,7 @@ function trainIcon(tr) {
     ? `<span class="sp-arrow" style="transform:rotate(${tr.heading}deg)"></span>` : '';
   return L.divIcon({
     className: 'sp-train-icon',
-    html: `<div class="sp-train${sel ? ' sel' : ''}" style="--c:${catColor(tr.category)}">${arrow}<span class="sp-pill">${esc(tr.category || '')} ${esc(tr.nr)}</span></div>`,
+    html: `<div class="sp-train${sel ? ' sel' : ''}" style="--c:${catColor(tr.category)}">${arrow}<span class="sp-pill${tr.source === 'estimated' ? ' sp-est' : ''}">${esc(tr.category || '')} ${esc(tr.nr)}${tr.delayMin > 0 ? ` <b class="sp-plus">+${esc(tr.delayMin)}</b>` : ''}</span></div>`,
     iconSize: [0, 0]
   });
 }
@@ -182,8 +202,12 @@ async function poll() {
 function showBanner(errors = {}) {
   const el = $('#sp-banner');
   let msg = '';
-  if (errors.ns === 'no NS API key') msg = t('noKey');
-  else if (errors.ns || errors.net) msg = `${t('feedErr')}: ${errors.ns || errors.net}${st.trains.size ? ` (${t('stale')})` : ''}`;
+  const parts = [];
+  if (errors.ns === 'no NS API key') parts.push(t('noKey'));
+  else if (errors.ns || errors.net) parts.push(`${t('feedErr')} (NS): ${errors.ns || errors.net}${st.trains.size ? ` (${t('stale')})` : ''}`);
+  if (errors.be === 'loading timetable') parts.push(t('loadingBe'));
+  else if (errors.be) parts.push(`${t('feedErr')} (BE): ${errors.be}`);
+  msg = parts.join(' · ');
   el.textContent = msg;
   el.classList.toggle('hidden', !msg);
 }
@@ -234,8 +258,8 @@ function renderList() {
   $('#sp-list').innerHTML = rows.length ? rows.slice(0, 400).map((tr) => `
     <div class="sp-row${st.selected === tr.id ? ' sel' : ''}" data-id="${esc(tr.id)}">
       <span class="sp-badge" style="--c:${catColor(tr.category)}">${esc(tr.category || '?')}</span>
-      <span class="sp-nr">${esc(tr.nr)}</span>
-      <span class="sp-spd muted">${tr.speed != null ? `${tr.speed} km/h` : ''}</span>
+      <span class="sp-nr">${esc(tr.nr)}${tr.destination ? ` <span class="muted">→ ${esc(tr.destination)}</span>` : ''}</span>
+      ${tr.delayMin > 0 ? `<span class="sp-late">+${esc(tr.delayMin)}</span>` : `<span class="sp-spd muted">${tr.speed != null && tr.source === 'gps' ? `${tr.speed} km/h` : ''}</span>`}
     </div>`).join('') : `<div class="sp-empty muted">${esc(t('none'))}</div>`;
 }
 
@@ -308,10 +332,13 @@ function renderDetail() {
   else {
     const stops = j.stops.filter((s) => st.showPassing || !s.passing);
     const photos = (j.stock?.parts || []).filter((p) => p.image);
+    const wp = j.photo?.image ? `<figure class="sp-wp"><img src="${esc(j.photo.image)}" alt="${esc(j.stock?.type || '')}" loading="lazy" referrerpolicy="no-referrer" />
+      <figcaption class="muted">${esc(t('photoBy'))}: ${j.photo.page ? `<a href="${esc(j.photo.page)}" target="_blank" rel="noopener">Wikipedia – ${esc(j.photo.title)}</a>` : 'Wikipedia'}</figcaption></figure>` : '';
     body = `
       <div class="sp-od"><div><span class="muted">${esc(t('from'))}</span><b>${esc(j.origin)}</b></div><div><span class="muted">${esc(t('to'))}</span><b>${esc(j.destination)}</b></div></div>
+      ${wp}
       ${photos.length ? `<div class="sp-photos">${photos.map((p) => `<img src="${esc(p.image)}" alt="${esc(j.stock.type)} ${esc(p.id)}" loading="lazy" referrerpolicy="no-referrer" />`).join('')}</div>` : ''}
-      ${j.stock?.type ? `<div class="sp-stock"><span class="muted">${esc(t('stock'))}</span> ${esc(j.stock.type)}${j.stock.parts?.length ? ` (${j.stock.parts.map((p) => esc(p.id)).filter(Boolean).join(' + ')})` : ''}${j.stock.seats ? ` · ${esc(j.stock.seats)} ${esc(t('seats'))}` : ''}</div>` : ''}
+      ${j.stock?.type ? `<div class="sp-stock"><span class="muted">${esc(t('stock'))}</span> ${esc(j.stock.type)}${(() => { const ids = (j.stock.parts || []).map((p) => p.id).filter(Boolean); return ids.length ? ` (${ids.map(esc).join(' + ')})` : ''; })()}${j.stock.seats ? ` · ${esc(j.stock.seats)} ${esc(t('seats'))}` : ''}</div>` : ''}
       <h4>${esc(t('stops'))} <label class="sp-passing"><input type="checkbox" id="sp-passing" ${st.showPassing ? 'checked' : ''}/> ${esc(t('showPassing'))}</label></h4>
       <ol class="sp-stops">${stops.map((s) => {
         const p = s.dep || s.arr;
@@ -327,7 +354,7 @@ function renderDetail() {
     <div class="detail-head">
       <div>
         <div class="sp-title"><span class="sp-badge" style="--c:${catColor(cat)}">${esc(cat || '?')}</span> ${esc(tr.nr)}${op}</div>
-        <div class="muted">${esc(t('gps'))} · ${esc(t('speed'))}: <span id="sp-live"></span></div>
+        <div class="muted">${tr.source === 'gps' ? `${esc(t('gps'))} · ${esc(t('speed'))}: <span id="sp-live"></span>` : esc(tr.realtime ? t('estimatedRt') : t('estimated'))}</div>
       </div>
       <div class="detail-actions">
         <button id="sp-follow" class="${st.follow ? 'active' : ''}" title="${esc(t('follow'))}">📍 ${esc(t('follow'))}</button>
@@ -354,7 +381,20 @@ function drawRoute(j) {
 }
 
 // ------------------------------------------------------------------ lifecycle
-export async function show() {
+let pages = null;
+const loadPages = () => (pages ||= import('./pages.js'));
+function openBoard(uic) {
+  try { localStorage.setItem('vmp-spoor-board', uic); } catch { /* */ }
+  document.querySelector('#tabs button[data-tab="spoor-board"]')?.click();
+}
+
+export async function show(tab = 'spoor') {
+  if (tab !== 'spoor') {
+    hideMap();
+    (await loadPages()).show(tab);
+    return;
+  }
+  if (pages) (await pages).hide();
   if (st.visible) return;
   st.visible = true;
   if (!st.status) {
@@ -367,10 +407,15 @@ export async function show() {
   st.glideTimer = setInterval(glide, 1000);
 }
 
-export function hide() {
+function hideMap() {
   st.visible = false;
   clearTimeout(st.timer);
   clearInterval(st.glideTimer);
+}
+// leaving the train map (another train page, or another mode): stop all timers
+export function hide() {
+  hideMap();
+  pages?.then((p) => p.hide());
 }
 
 document.addEventListener('visibilitychange', () => {

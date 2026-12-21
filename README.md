@@ -135,9 +135,12 @@ container.
   [OurAirports](https://ourairports.com/data/) dataset — downloaded once, then served locally and offline
 - 🚆 **SpoormasjienPRO train mode** (optional, off by default): a second, separate mode next to the flight
   tracker, switched with the logo at the top left. A railway map (OpenRailwayMap) with the stations of the
-  Netherlands and Belgium, live Dutch trains from the NS API (GPS position, speed, heading), a list of the
-  trains in view, and per train its origin, destination, stops, times, delays, platforms and rolling stock.
-  Needs a free NS API key (Settings → SpoormasjienPRO)
+  Netherlands and Belgium; live Dutch trains from the NS API (GPS position, speed, heading); Belgian trains
+  estimated from the NMBS timetable (optionally corrected by the NMBS realtime feed); a filterable list;
+  per train its origin, destination, stops, times, delays, platforms, rolling stock and a type photo.
+  Also a departures board per station (with a full-screen kiosk view), current disruptions, and — when
+  logged in — a train watchlist with notifications and daily train statistics. Dutch trains need a free
+  NS API key (Settings → SpoormasjienPRO); Belgium needs no key
 - 🚨 Optional alerts for **any military** aircraft and **emergency squawks** (7500/7600/7700)
 
 ## Quick start (Raspberry Pi 5 / Docker)
@@ -357,7 +360,10 @@ TRUST_PROXY=1
 | [OpenAIP](https://www.openaip.net) | controlled-airspace tile overlay (Airspace layer) | free key |
 | [aviationweather.gov](https://aviationweather.gov) | METARs for the aviation-weather layer | no |
 | [NS API Portal](https://apiportal.ns.nl) | Dutch trains: live positions, stations, journeys (SpoormasjienPRO) | free key |
-| [iRail](https://docs.irail.be) | Belgian stations (SpoormasjienPRO) | no |
+| [iRail](https://docs.irail.be) | Belgian stations, journeys, rolling stock, departure boards and disruptions (SpoormasjienPRO) | no |
+| NMBS/SNCB GTFS (public data) | Belgian timetable for estimated train positions (SpoormasjienPRO); by default from the mirror iRail uses, `gtfs.flatturtle.cloud`; the address can be changed in Settings | no |
+| NMBS GTFS-Realtime | optional live delays for all Belgian trains (SpoormasjienPRO) | access on request |
+| [Wikipedia](https://nl.wikipedia.org) | photos of train types (SpoormasjienPRO) | no |
 | [OpenRailwayMap](https://www.openrailwaymap.org) | railway map tiles (SpoormasjienPRO) | no |
 
 Notes on route/ETA data: adsbdb provides the airports for a callsign, not the airline's schedule. The

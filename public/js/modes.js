@@ -3,7 +3,7 @@
  * A mode is a separate, focused interface inside the same app: its own tabs and
  * page(s), sharing login, Settings and notifications. To add a mode (an
  * AutomasjienPRO one day), add an entry to MODES, tag its tab buttons and pages
- * with data-mode="<id>", and give it a module with show()/hide().
+ * with data-mode="<id>", and give it a module with show(tab)/hide().
  *
  * Elements tagged data-mode="a b" are only shown while one of those modes is
  * active; untagged elements (Settings, login…) are shared by every mode.
@@ -15,6 +15,7 @@
     { id: 'vlieg', icon: '✈', name: 'Vliegmasjien', home: 'map', title: 'VliegmasjienPRO ✈ Flight Tracker' },
     {
       id: 'spoor', icon: '🚆', name: 'Spoormasjien', home: 'spoor', title: 'SpoormasjienPRO 🚆 Train Map',
+      tabs: ['spoor', 'spoor-board', 'spoor-disruptions', 'spoor-watch', 'spoor-stats'],
       module: '/js/spoor/spoor.js', settings: '/js/spoor/settings.js', statusUrl: '/api/spoor/status'
     }
   ];
@@ -90,7 +91,7 @@
     // tell mode modules whether their page is now on screen
     for (const m of MODES) {
       if (!m.module) continue;
-      if (btn.dataset.tab === m.home) (await loadModule(m))?.show?.();
+      if ((m.tabs || [m.home]).includes(btn.dataset.tab)) (await loadModule(m))?.show?.(btn.dataset.tab);
       else if (loaded.has(m.id)) (await loadModule(m))?.hide?.();
     }
     // every mode's settings block renders on the shared Settings page, also while

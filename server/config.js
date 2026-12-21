@@ -102,7 +102,17 @@ const DEFAULTS = {
   // SpoormasjienPRO: the train mode (server/spoor/). Off by default. nsKey is the
   // subscription key of the NS API Portal ("Ns-App" product: Virtual Train API +
   // Reisinformatie API); Belgian data comes from iRail and needs no key.
-  spoor: { enabled: false, nsKey: process.env.NS_API_KEY || '', pollSec: 15 },
+  // Belgian trains: positions estimated from the NMBS timetable (GTFS, beGtfsUrl;
+  // the default is the open mirror iRail itself uses), corrected with live delays
+  // from the official NMBS GTFS-Realtime feed when the owner has access (beRtUrl +
+  // beRtKey). track: keep collecting in the background for statistics and
+  // watchlist notifications, every trackSec, keeping keepDays of history.
+  spoor: {
+    enabled: false, nsKey: process.env.NS_API_KEY || '', pollSec: 15,
+    beEnabled: true, beGtfsUrl: 'https://gtfs.flatturtle.cloud/sncb-nmbs/_latest/sncb-nmbs-gtfs.zip',
+    beRtUrl: '', beRtKey: '',
+    track: false, trackSec: 60, keepDays: 90
+  },
   // Sky Watch: light-pollution level at the receiver on the Bortle scale (1 = pristine
   // dark sky … 9 = inner city). Used to estimate what's visible for stargazing.
   skywatch: { bortle: 4 },

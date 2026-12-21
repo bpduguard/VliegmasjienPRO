@@ -18,6 +18,8 @@ const REFERENCE_FILES = [
 ];
 // Live DB files are never added raw — the consistent snapshot goes in as DB_ENTRY.
 const SKIP = new Set(['vliegmasjien.db', 'vliegmasjien.db-wal', 'vliegmasjien.db-shm']);
+// Train-mode caches that are downloaded or rebuilt on demand (the timetable zip alone is ~8 MB).
+const SKIP_CACHE = /^spoor-(be-gtfs\.zip|be-index\.json|be-gtfs\.json|stations\.json|photos\.json)$|^spoor\.db-(wal|shm|journal)$/;
 
 export function createBackup() {
   const zip = new AdmZip();
@@ -32,7 +34,7 @@ export function createBackup() {
   // live DB files and any temp/hidden files.
   const included = [];
   for (const f of fs.readdirSync(DATA_DIR)) {
-    if (SKIP.has(f) || f.startsWith('.')) continue;
+    if (SKIP.has(f) || SKIP_CACHE.test(f) || f.startsWith('.')) continue;
     const p = path.join(DATA_DIR, f);
     try {
       if (fs.statSync(p).isFile()) { zip.addFile(f, fs.readFileSync(p)); included.push(f); }
