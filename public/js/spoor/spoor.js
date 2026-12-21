@@ -73,10 +73,16 @@ function build() {
   const dark = L.tileLayer(proxied ? '/api/basemap/dark_all/{z}/{x}/{y}{r}.png' : 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
     attribution: '&copy; OpenStreetMap &copy; CARTO', maxZoom: 19
   }).addTo(map);
-  const light = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '&copy; OpenStreetMap', maxZoom: 19 });
+  const light = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    attribution: '&copy; OpenStreetMap', maxZoom: 19, referrerPolicy: 'strict-origin-when-cross-origin'
+  });
   const rails = L.tileLayer('https://tiles.openrailwaymap.org/standard/{z}/{x}/{y}.png', {
     attribution: 'Style: CC-BY-SA 2.0 <a href="https://www.openrailwaymap.org/" target="_blank" rel="noopener">OpenRailwayMap</a>',
-    maxZoom: 19, opacity: 0.85
+    maxZoom: 19, opacity: 0.85,
+    // The app sends no Referer anywhere (Referrer-Policy: no-referrer), but the
+    // OpenStreetMap-hosted tile servers refuse tile requests without one. Send just
+    // this site's origin (no path) for these tiles only.
+    referrerPolicy: 'strict-origin-when-cross-origin'
   }).addTo(map);
   st.stationsLayer = L.layerGroup().addTo(map);
   st.trainsLayer = L.layerGroup().addTo(map);
