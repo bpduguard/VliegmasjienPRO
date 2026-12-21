@@ -625,7 +625,24 @@ export function hide() {
   pages?.then((p) => p.hide());
 }
 
+// ------------------------------------------------------------------ clock
+// A clock in the top bar (and on the departures board) to compare with departure
+// and arrival times. Browser time, like every time shown in the train mode.
+function tickClock() {
+  if (document.hidden) return;
+  const now = new Date();
+  const txt = now.toLocaleTimeString(lang() === 'nl' ? 'nl-NL' : undefined, { hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' });
+  const top = document.getElementById('sp-clock');
+  if (top && top.textContent !== txt) { top.textContent = txt; top.dateTime = now.toISOString(); }
+  const board = document.getElementById('spb-clock');
+  if (board) board.textContent = txt;
+}
+tickClock();
+// start on a whole second so the seconds change in step with the real clock
+setTimeout(() => { tickClock(); setInterval(tickClock, 1000); }, 1000 - (Date.now() % 1000));
+
 document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) tickClock();
   // back in view after a while: fetch fresh positions straight away
   if (!document.hidden && st.visible && Date.now() - st.lastFetch > 10000) poll();
 });
