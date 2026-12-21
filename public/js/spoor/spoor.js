@@ -626,16 +626,12 @@ export function hide() {
 }
 
 // ------------------------------------------------------------------ clock
-// A clock in the top bar (and on the departures board) to compare with departure
-// and arrival times. Browser time, like every time shown in the train mode.
+// The clock on the departures board ticks with seconds (the top-bar clock is the
+// shared one in modes.js). Browser time, like every time shown in the train mode.
 function tickClock() {
-  if (document.hidden) return;
-  const now = new Date();
-  const txt = now.toLocaleTimeString(lang() === 'nl' ? 'nl-NL' : undefined, { hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' });
-  const top = document.getElementById('sp-clock');
-  if (top && top.textContent !== txt) { top.textContent = txt; top.dateTime = now.toISOString(); }
   const board = document.getElementById('spb-clock');
-  if (board) board.textContent = txt;
+  if (!board || document.hidden) return;
+  board.textContent = new Date().toLocaleTimeString(lang() === 'nl' ? 'nl-NL' : undefined, { hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' });
 }
 tickClock();
 // start on a whole second so the seconds change in step with the real clock

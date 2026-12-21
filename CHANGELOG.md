@@ -2,6 +2,14 @@
 
 The app version is shown in **Settings** and reported by `GET /api/status`.
 
+## 1.100.2
+- **The clock is now in VliegmasjienPRO too.** The top-bar clock from the train mode now also shows in the
+  flight mode (in its blue; NS yellow in the train mode), so you can compare it with arrival times and ETAs.
+  On a phone it has no frame, and in the flight mode it shows hours and minutes, so everything still fits on
+  one line.
+- On phones the 📺 kiosk button no longer sits in the top bar (kiosk mode is meant for a wall screen); you
+  can still start it from **Settings → Kiosk mode**.
+
 ## 1.100.1
 - **SpoormasjienPRO: a clock in the top bar.** In the train mode a clock with seconds now sits at the top
   right, so you can compare it straight away with departure, arrival and passing times. The clock on the
