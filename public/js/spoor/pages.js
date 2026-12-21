@@ -30,10 +30,12 @@ export function show(tab) {
   if (tab === 'spoor-disruptions') return disruptions();
   if (tab === 'spoor-watch') return watchlist();
   if (tab === 'spoor-stats') return statistics();
+  if (tab === 'spoor-commute') return commute();
 }
 export function hide() {
   current = null;
   clearInterval(timer);
+  pickMap?.remove(); pickMap = null;
 }
 const every = (ms, fn) => { clearInterval(timer); timer = setInterval(() => { if (!document.hidden) fn(); }, ms); };
 
@@ -134,6 +136,7 @@ async function watchlist() {
         <option value="nr">${esc(L('Train number', 'Treinnummer'))}</option>
         <option value="category">${esc(L('Category', 'Categorie'))}</option>
         <option value="route">${esc(L('Route contains', 'Route bevat'))}</option>
+        <option value="stock">${esc(L('Rolling stock type (BE)', 'Materieeltype (BE)'))}</option>
       </select>
       <input id="spw-value" required maxlength="60" placeholder="3456 / EUR / Amsterdam" />
       <input id="spw-label" maxlength="80" placeholder="${esc(L('Label (optional)', 'Label (optioneel)'))}" />
@@ -141,6 +144,10 @@ async function watchlist() {
       <button type="submit">${esc(L('Add', 'Toevoegen'))}</button>
       <span id="spw-msg" class="muted"></span>
     </form>
+    <p class="row wrap"><button type="button" id="spw-special">✨ ${esc(L('Add special trains', 'Bijzondere treinen toevoegen'))}</button>
+      <span class="muted">${esc(L(
+        'Watches the categories EC (EuroCity), NJ (Nightjet), OTC and ICE/EUR. Rolling stock (e.g. AM08, HLE18, M7, Desiro) is matched on the composition of Belgian trains.',
+        'Volgt de categorieën EC (EuroCity), NJ (Nightjet), OTC en ICE/EUR. Materieel (bv. AM08, HLE18, M7, Desiro) wordt vergeleken met de samenstelling van Belgische treinen.'))}</span></p>
     <div id="spw-list"></div></div>`;
   async function load() {
     let d;
@@ -148,7 +155,7 @@ async function watchlist() {
     $('#spw-warn').innerHTML = d.tracking ? '' : `<div class="sp-banner-inline">${esc(L(
       'Background tracking is off, so no notifications are sent. Switch it on in Settings → SpoormasjienPRO.',
       'Achtergrond-tracking staat uit, dus er gaan geen meldingen uit. Zet hem aan in Settings → SpoormasjienPRO.'))}</div>`;
-    const kindName = { nr: L('Train', 'Trein'), category: L('Category', 'Categorie'), route: L('Route', 'Route') };
+    const kindName = { nr: L('Train', 'Trein'), category: L('Category', 'Categorie'), route: L('Route', 'Route'), stock: L('Rolling stock', 'Materieel') };
     $('#spw-list').innerHTML = (d.items || []).length ? `<table class="spw-table"><tbody>${d.items.map((w) => `
       <tr><td>${esc(kindName[w.kind] || w.kind)}</td><td><b>${esc(w.value)}</b></td><td class="muted">${esc(w.label || '')}</td>
       <td class="muted">${w.min_delay ? `+${esc(w.min_delay)} min` : ''}</td>
@@ -162,6 +169,17 @@ async function watchlist() {
     const d = r ? await r.json().catch(() => ({})) : {};
     $('#spw-msg').textContent = r?.ok ? '✓' : (d.error || L('Could not add.', 'Toevoegen mislukt.'));
     if (r?.ok) { $('#spw-value').value = ''; $('#spw-label').value = ''; $('#spw-delay').value = ''; load(); }
+  });
+  $('#spw-special').addEventListener('click', async () => {
+    let have = [];
+    try { have = (await (await fetch('/api/spoor/watchlist')).json()).items || []; } catch { /* */ }
+    const want = [['EC', 'EuroCity'], ['NJ', 'Nightjet'], ['OTC', L('Special train (OTC)', 'Bijzondere trein (OTC)')], ['ICE', 'ICE'], ['EUR', 'Eurostar']];
+    for (const [value, label] of want) {
+      if (have.some((w) => w.kind === 'category' && w.value.toUpperCase() === value)) continue;
+      await fetch('/api/spoor/watchlist', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ kind: 'category', value, label }) }).catch(() => null);
+    }
+    $('#spw-msg').textContent = '✓';
+    load();
   });
   $('#spw-list').addEventListener('click', async (e) => {
     const b = e.target.closest('[data-del]'); if (!b) return;
@@ -214,4 +232,164 @@ async function statistics() {
   }
   $('#sps-days').addEventListener('change', load);
   load();
+}
+
+// ------------------------------------------------------------------ my journeys + passing points
+// Both are the owner's own (auth-only routes). A passing point can be a home, so
+// it is never shown to anyone else.
+let pickMap = null;
+const DAYS = () => (nl() ? ['ma', 'di', 'wo', 'do', 'vr', 'za', 'zo'] : ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']);
+const daysText = (bits) => (bits === 127 ? L('every day', 'elke dag') : bits === 31 ? L('weekdays', 'werkdagen') : bits === 96 ? L('weekend', 'weekend')
+  : DAYS().filter((_, i) => bits & (1 << i)).join(' '));
+const late = (m) => (m > 0 ? ` <span class="sp-late">+${esc(m)}</span>` : '');
+
+function connRow(c) {
+  const dep = c.dep || {}, arr = c.arr || {};
+  const trains = (c.trains || []).map((x) => `<span class="sp-badge" style="--c:${/^(SPR|S\d*|L)$/.test(x.category) ? '#38bdf8' : '#ffc917'}">${esc(x.category || '?')}</span> ${esc(x.nr)}`).join(' → ');
+  const tr = (c.transfers || []).length;
+  return `<tr class="${c.cancelled || dep.cancelled ? 'cancelled' : ''}">
+    <td class="spb-time">${esc(hm(dep.time))}${late(dep.delayMin)}</td>
+    <td class="spb-track${dep.trackChanged ? ' changed' : ''}" title="${esc(L('Track', 'Spoor'))}">${esc(dep.track || '')}</td>
+    <td>→ ${esc(hm(arr.time))}${late(arr.delayMin)}</td>
+    <td class="muted">${esc(c.durationMin)} min${tr ? ` · ${esc(tr)}× ${esc(L('change', 'overstap'))}` : ''}</td>
+    <td>${trains}${c.cancelled || dep.cancelled ? ` <span class="sp-late">${esc(L('cancelled', 'vervallen'))}</span>` : ''}${dep.trackChanged ? ` <span class="sp-late">${esc(L('track changed', 'spoorwijziging'))}</span>` : ''}</td>
+  </tr>`;
+}
+
+async function commute() {
+  pickMap?.remove(); pickMap = null;
+  const root = $('#tab-spoor-commute');
+  const list = await getStations();
+  const byName = (v) => list.find((x) => x.name.toLowerCase() === String(v).trim().toLowerCase());
+  root.innerHTML = `<div class="page sp-page">
+    <h2>🧭 ${esc(L('My journeys', 'Mijn traject'))}</h2>
+    <p class="muted">${esc(L(
+      'Your regular journeys with the next connections. Within the days and hours you set, you get a notification (through your channels in Settings) when your train is cancelled, late or changes track.',
+      'Je vaste ritten met de eerstvolgende verbindingen. Binnen de dagen en uren die je kiest, krijg je een melding (via je kanalen in Settings) als je trein vervalt, vertraging heeft of van spoor wisselt.'))}</p>
+    <div id="spc-list"></div>
+    <details class="sp-card"><summary><b>＋ ${esc(L('Add a journey', 'Traject toevoegen'))}</b></summary>
+      <form id="spc-form" class="sp-form">
+        <datalist id="spc-stations">${list.map((s) => `<option value="${esc(s.name)}">${esc(s.country)}</option>`).join('')}</datalist>
+        <label>${esc(L('From', 'Van'))} <input id="spc-from" list="spc-stations" required autocomplete="off" /></label>
+        <label>${esc(L('To', 'Naar'))} <input id="spc-to" list="spc-stations" required autocomplete="off" /></label>
+        <label>${esc(L('Label', 'Label'))} <input id="spc-label" maxlength="60" placeholder="${esc(L('e.g. Work', 'bv. Werk'))}" /></label>
+        <div class="spc-days">${DAYS().map((d, i) => `<label><input type="checkbox" data-day="${i}" ${i < 5 ? 'checked' : ''}/> ${esc(d)}</label>`).join('')}</div>
+        <label>${esc(L('Between', 'Tussen'))} <input id="spc-start" type="time" value="06:30" required /> ${esc(L('and', 'en'))} <input id="spc-end" type="time" value="09:30" required /></label>
+        <label>${esc(L('Late alert from', 'Vertragingsmelding vanaf'))} <input id="spc-delay" type="number" min="1" max="120" value="5" style="width:4.5em" /> min</label>
+        <label><input id="spc-notify" type="checkbox" checked /> ${esc(L('Notifications', 'Meldingen'))}</label>
+        <button type="submit">${esc(L('Add', 'Toevoegen'))}</button> <span id="spc-msg" class="muted"></span>
+      </form></details>
+
+    <h2>📍 ${esc(L('Passing points', 'Passeerpunten'))}</h2>
+    <p class="muted">${esc(L(
+      'A spot along a Belgian railway (a level crossing, your garden, a photo spot): see which trains pass and when, and optionally get a notification a few minutes before. The times are estimated from the timetable and live delays, so treat them as approximate.',
+      'Een plek langs een Belgisch spoor (een overweg, je tuin, een fotoplek): zie welke treinen er wanneer passeren en krijg eventueel een paar minuten vooraf een melding. De tijden zijn geschat uit de dienstregeling en live vertragingen, dus bij benadering.'))}</p>
+    <div id="spp-list"></div>
+    <details class="sp-card" id="spp-add"><summary><b>＋ ${esc(L('Add a passing point', 'Passeerpunt toevoegen'))}</b></summary>
+      <p class="muted">${esc(L('Click on the map, right on the track.', 'Klik op de kaart, precies op het spoor.'))}</p>
+      <div id="spp-map" class="spp-map"></div>
+      <form id="spp-form" class="sp-form">
+        <label>${esc(L('Label', 'Label'))} <input id="spp-label" maxlength="60" placeholder="${esc(L('e.g. Level crossing', 'bv. Overweg'))}" /></label>
+        <label>${esc(L('Notify', 'Melding'))} <input id="spp-lead" type="number" min="1" max="60" value="5" style="width:4em" /> ${esc(L('min before', 'min vooraf'))}</label>
+        <label><input id="spp-notify" type="checkbox" /> ${esc(L('Notifications', 'Meldingen'))}</label>
+        <span id="spp-pos" class="muted">—</span>
+        <button type="submit">${esc(L('Add', 'Toevoegen'))}</button> <span id="spp-msg" class="muted"></span>
+      </form></details></div>`;
+
+  // ---- journeys
+  async function loadJourneys() {
+    if (current !== 'spoor-commute') return;
+    let d;
+    try { const r = await fetch('/api/spoor/commutes', { cache: 'no-store' }); d = r.ok ? await r.json() : { items: [] }; } catch { d = { items: [] }; }
+    const items = d.items || [];
+    const el = $('#spc-list');
+    if (!items.length) { el.innerHTML = `<p class="muted">${esc(L('No journeys yet.', 'Nog geen trajecten.'))}</p>`; return; }
+    const next = await Promise.all(items.map((c) => fetch(`/api/spoor/commutes/${encodeURIComponent(c.id)}/next`, { cache: 'no-store' })
+      .then((r) => r.json()).catch((e) => ({ error: e.message }))));
+    if (current !== 'spoor-commute') return;
+    el.innerHTML = items.map((c, i) => {
+      const n = next[i] || {};
+      const conns = (n.connections || []).slice(0, 5);
+      return `<div class="sp-card spc-card">
+        <div class="sp-card-h"><b>${esc(c.label || `${c.from_name} → ${c.to_name}`)}</b>
+          <span class="muted">${c.label ? `${esc(c.from_name)} → ${esc(c.to_name)} · ` : ''}${esc(daysText(c.days))} ${esc(c.start_time)}–${esc(c.end_time)}${c.notify ? ` · 🔔 +${esc(c.min_delay)} min` : ''}</span>
+          <button type="button" data-delc="${esc(c.id)}" title="${esc(L('Remove', 'Verwijderen'))}">✕</button></div>
+        ${n.error ? `<div class="sp-banner-inline">${esc(n.error)}</div>` : ''}
+        ${conns.length ? `<table class="spb-table spc-table"><tbody>${conns.map(connRow).join('')}</tbody></table>` : n.error ? '' : `<p class="muted">${esc(L('No connections found.', 'Geen verbindingen gevonden.'))}</p>`}
+        <div class="muted spb-src">${esc(L('Source', 'Bron'))}: ${n.source === 'ns' ? 'NS' : 'iRail / NMBS'}</div></div>`;
+    }).join('');
+  }
+  $('#spc-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const from = byName($('#spc-from').value), to = byName($('#spc-to').value);
+    if (!from || !to) { $('#spc-msg').textContent = L('Pick both stations from the list.', 'Kies beide stations uit de lijst.'); return; }
+    let days = 0;
+    for (const x of root.querySelectorAll('[data-day]')) if (x.checked) days |= 1 << Number(x.dataset.day);
+    const body = { fromUic: from.uic, toUic: to.uic, label: $('#spc-label').value.trim(), days: days || 127,
+      startTime: $('#spc-start').value, endTime: $('#spc-end').value, minDelay: $('#spc-delay').value, notify: $('#spc-notify').checked };
+    const r = await fetch('/api/spoor/commutes', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }).catch(() => null);
+    const d = r ? await r.json().catch(() => ({})) : {};
+    $('#spc-msg').textContent = r?.ok ? '✓' : (d.error || L('Could not add.', 'Toevoegen mislukt.'));
+    if (r?.ok) { $('#spc-from').value = ''; $('#spc-to').value = ''; $('#spc-label').value = ''; loadJourneys(); }
+  });
+  $('#spc-list').addEventListener('click', async (e) => {
+    const b = e.target.closest('[data-delc]'); if (!b) return;
+    await fetch(`/api/spoor/commutes/${encodeURIComponent(b.dataset.delc)}`, { method: 'DELETE' }).catch(() => null);
+    loadJourneys();
+  });
+
+  // ---- passing points
+  let pick = null;
+  async function loadSpots() {
+    if (current !== 'spoor-commute') return;
+    let d;
+    try { const r = await fetch('/api/spoor/spots', { cache: 'no-store' }); d = r.ok ? await r.json() : { items: [], error: (await r.json().catch(() => ({}))).error }; } catch { d = { items: [] }; }
+    if (current !== 'spoor-commute') return;
+    const el = $('#spp-list');
+    if (d.error) { el.innerHTML = `<div class="sp-banner-inline">${esc(d.error)}</div>`; return; }
+    if (!d.items?.length) { el.innerHTML = `<p class="muted">${esc(L('No passing points yet.', 'Nog geen passeerpunten.'))}</p>`; return; }
+    el.innerHTML = (d.loading ? `<p class="muted">${esc(L('Loading the Belgian timetable…', 'Belgische dienstregeling wordt geladen…'))}</p>` : '') + d.items.map((sp) => `
+      <div class="sp-card spc-card">
+        <div class="sp-card-h"><b>📍 ${esc(sp.label || L('Passing point', 'Passeerpunt'))}</b>
+          <span class="muted">${esc(Number(sp.lat).toFixed(4))}, ${esc(Number(sp.lon).toFixed(4))}${sp.notify ? ` · 🔔 ${esc(sp.lead_min)} min ${esc(L('before', 'vooraf'))}` : ''}</span>
+          <button type="button" data-dels="${esc(sp.id)}" title="${esc(L('Remove', 'Verwijderen'))}">✕</button></div>
+        ${sp.onTrack === false ? `<div class="sp-banner-inline">${esc(L('This point is not within 250 m of a Belgian railway, so no trains are found. Remove it and click right on the track.', 'Dit punt ligt niet binnen 250 m van een Belgisch spoor, dus er worden geen treinen gevonden. Verwijder het en klik precies op het spoor.'))}</div>` : ''}
+        ${(sp.passages || []).length ? `<table class="spb-table"><tbody>${sp.passages.map((p) => `<tr>
+          <td class="spb-time">~${esc(hm(new Date(p.at * 1000).toISOString()))}${late(p.delayMin)}</td>
+          <td><span class="sp-badge" style="--c:${/^(SPR|S\d*|L)$/.test(p.category) ? '#38bdf8' : '#ffc917'}">${esc(p.category || '?')}</span> ${esc(p.nr)}${p.stockType ? ` <span class="muted">${esc(p.stockType)}</span>` : ''}</td>
+          <td>${esc(p.origin)} → <b>${esc(p.destination)}</b></td>
+          <td class="muted">${esc(L('towards', 'richting'))} ${esc(p.towards)}${p.realtime ? ' · live' : ''}</td></tr>`).join('')}</tbody></table>`
+          : sp.onTrack === false ? '' : `<p class="muted">${esc(L('No trains in the next hour.', 'Geen treinen in het komende uur.'))}</p>`}
+      </div>`).join('');
+  }
+  $('#spp-add').addEventListener('toggle', () => {
+    if (!$('#spp-add').open || pickMap) { pickMap?.invalidateSize(); return; }
+    const Lf = window.L;
+    pickMap = Lf.map('spp-map', { center: [50.85, 4.35], zoom: 8 });
+    Lf.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '&copy; OpenStreetMap', maxZoom: 19, referrerPolicy: 'strict-origin-when-cross-origin' }).addTo(pickMap);
+    Lf.tileLayer('https://tiles.openrailwaymap.org/standard/{z}/{x}/{y}.png', { attribution: 'OpenRailwayMap', maxZoom: 19, opacity: 0.85, referrerPolicy: 'strict-origin-when-cross-origin' }).addTo(pickMap);
+    let marker = null;
+    pickMap.on('click', (e) => {
+      pick = { lat: Math.round(e.latlng.lat * 1e5) / 1e5, lon: Math.round(e.latlng.lng * 1e5) / 1e5 };
+      if (marker) marker.setLatLng(e.latlng); else marker = Lf.marker(e.latlng).addTo(pickMap);
+      $('#spp-pos').textContent = `${pick.lat}, ${pick.lon}`;
+    });
+  });
+  $('#spp-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (!pick) { $('#spp-msg').textContent = L('Click a point on the map first.', 'Klik eerst een punt op de kaart.'); return; }
+    const body = { ...pick, label: $('#spp-label').value.trim(), leadMin: $('#spp-lead').value, notify: $('#spp-notify').checked };
+    const r = await fetch('/api/spoor/spots', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }).catch(() => null);
+    const d = r ? await r.json().catch(() => ({})) : {};
+    $('#spp-msg').textContent = r?.ok ? '✓' : (d.error || L('Could not add.', 'Toevoegen mislukt.'));
+    if (r?.ok) { $('#spp-label').value = ''; loadSpots(); }
+  });
+  $('#spp-list').addEventListener('click', async (e) => {
+    const b = e.target.closest('[data-dels]'); if (!b) return;
+    await fetch(`/api/spoor/spots/${encodeURIComponent(b.dataset.dels)}`, { method: 'DELETE' }).catch(() => null);
+    loadSpots();
+  });
+  loadJourneys();
+  loadSpots();
+  every(60000, () => { loadJourneys(); loadSpots(); });
 }

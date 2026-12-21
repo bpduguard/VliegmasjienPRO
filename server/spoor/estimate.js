@@ -1,8 +1,9 @@
 // Estimated positions for trains without GPS (Belgium): where should each train be
 // right now, from its timetable plus the latest known delay? Between two stops the
 // train is placed along the track between them (railgeo.js; the straight line when
-// the track is unknown), in proportion to the time elapsed; while it dwells at a
-// station it sits on the station. Pure functions.
+// the track is unknown), following a pull-away / cruise / brake speed profile over
+// the scheduled running time; while it dwells at a station it sits on the
+// station. Pure functions.
 
 const R = 6371;
 const rad = (d) => d * Math.PI / 180;
@@ -46,15 +47,72 @@ export function along(path, f) {
   return { lat: a[0] + (b[0] - a[0]) * t, lon: a[1] + (b[1] - a[1]) * t, heading: bearing(a, b) };
 }
 
+// A train doesn't run at one speed between two stops: it pulls away, cruises and
+// brakes. Trapezoidal profile with typical acceleration/braking for passenger
+// trains; when the timetable leaves no room for that (very short hop, padded
+// time), it falls back to constant speed. km: distance, sec: running time.
+// Returns { at(t) → km travelled, speed(t) → km/h, timeAt(km) → seconds }.
+export const ACCEL = 0.5, DECEL = 0.6; // m/s²
+export function runProfile(km, sec) {
+  const D = km * 1000, T = sec;
+  const flat = {
+    at: (t) => km * Math.max(0, Math.min(1, T > 0 ? t / T : 1)),
+    speed: (t) => (T > 0 && t >= 0 && t <= T ? (D / T) * 3.6 : 0),
+    timeAt: (k) => (km > 0 ? T * Math.max(0, Math.min(1, k / km)) : 0)
+  };
+  if (!(D > 0) || !(T > 0)) return flat;
+  const k = 1 / (2 * ACCEL) + 1 / (2 * DECEL);
+  const disc = T * T - 4 * k * D;
+  if (disc < 0) return flat;
+  const v = (T - Math.sqrt(disc)) / (2 * k); // cruising speed, m/s
+  const t1 = v / ACCEL, t2 = T - v / DECEL;
+  const s1 = 0.5 * ACCEL * t1 * t1, s2 = s1 + v * (t2 - t1);
+  const atM = (t) => {
+    if (t <= 0) return 0;
+    if (t >= T) return D;
+    if (t < t1) return 0.5 * ACCEL * t * t;
+    if (t < t2) return s1 + v * (t - t1);
+    return D - 0.5 * DECEL * (T - t) * (T - t);
+  };
+  return {
+    at: (t) => atM(t) / 1000,
+    speed: (t) => (t <= 0 || t >= T ? 0 : t < t1 ? ACCEL * t : t < t2 ? v : DECEL * (T - t)) * 3.6,
+    timeAt: (kmAt) => {
+      const m = Math.max(0, Math.min(D, kmAt * 1000));
+      if (m <= s1) return Math.sqrt(2 * m / ACCEL);
+      if (m <= s2) return t1 + (m - s1) / v;
+      return T - Math.sqrt(2 * (D - m) / DECEL);
+    }
+  };
+}
+
+// Timetable + delays of one run: arrival/departure per stop, in epoch seconds.
+function runTimes(run, stations, rt) {
+  const delays = stopDelays(run, (si) => stations[si][0], rt);
+  const arr = (i) => run.stops[i][1] + delays[i];
+  const dep = (i) => Math.max(run.stops[i][2] + delays[i], arr(i));
+  return { delays, arr, dep };
+}
+
+// When does a run pass the point at `km` along the section from stop i-1 to stop i?
+// Epoch seconds, or null (cancelled run).
+export function passageTime(run, stations, i, km, rt = null, pathFor = null) {
+  if (rt?.cancelled || i < 1 || i >= run.stops.length) return null;
+  const { arr, dep, delays } = runTimes(run, stations, rt);
+  const t0 = dep(i - 1), t1 = arr(i);
+  const a = stations[run.stops[i - 1][0]], b = stations[run.stops[i][0]];
+  const path = pathFor?.(run.stops[i - 1][0], run.stops[i][0]);
+  const total = path ? path.km : distKm([a[2], a[3]], [b[2], b[3]]);
+  return { at: Math.round(t0 + runProfile(total, t1 - t0).timeAt(km)), delay: delays[i] };
+}
+
 // Where one run is at `now` (epoch seconds), or null when it isn't running.
 // pathFor(stationIdxA, stationIdxB) may give the track between two stops.
 export function positionOf(run, stations, now, rt = null, pathFor = null) {
   if (rt?.cancelled) return null;
   const st = (i) => stations[run.stops[i][0]];
-  const delays = stopDelays(run, (si) => stations[si][0], rt);
+  const { delays, arr, dep } = runTimes(run, stations, rt);
   const n = run.stops.length;
-  const arr = (i) => run.stops[i][1] + delays[i];
-  const dep = (i) => Math.max(run.stops[i][2] + delays[i], arr(i));
   if (now < dep(0) - 60 || now > arr(n - 1) + 60) return null;
   const ll = (i) => [st(i)[2], st(i)[3]];
   for (let i = 0; i < n; i++) {
@@ -68,14 +126,15 @@ export function positionOf(run, stations, now, rt = null, pathFor = null) {
       // between stop i-1 and stop i
       const a = ll(i - 1), b = ll(i);
       const t0 = dep(i - 1), t1 = arr(i);
-      const f = t1 > t0 ? Math.min(1, Math.max(0, (now - t0) / (t1 - t0))) : 1;
       const path = pathFor?.(run.stops[i - 1][0], run.stops[i][0]);
       const km = path ? path.km : distKm(a, b);
+      const prof = runProfile(km, t1 - t0);
+      const f = km > 0 ? prof.at(now - t0) / km : 1; // share of the distance, not of the time
       const p = path ? along(path, f) : { lat: a[0] + (b[0] - a[0]) * f, lon: a[1] + (b[1] - a[1]) * f, heading: bearing(a, b) };
       return {
         lat: p.lat, lon: p.lon,
-        speed: t1 > t0 ? Math.round(km / ((t1 - t0) / 3600)) : 0,
-        heading: p.heading, at: null, next: i, delay: delays[i], onTrack: !!path
+        speed: Math.round(prof.speed(now - t0)),
+        heading: p.heading, at: null, next: i, prev: i - 1, delay: delays[i], onTrack: !!path
       };
     }
   }
@@ -84,7 +143,9 @@ export function positionOf(run, stations, now, rt = null, pathFor = null) {
 
 // All Belgian trains running now, in the same shape as the NS GPS trains.
 // nameOf(uic, fallback) gives the station name to show (Dutch names from iRail).
-export function estimateTrains(index, nowMs, { rtByNr = new Map(), nameOf = (u, f) => f, pathFor = null } = {}) {
+// aheadSec: also give the positions this many seconds ahead ([5, 10, …]), so the
+// browser can move the train along the track between two updates.
+export function estimateTrains(index, nowMs, { rtByNr = new Map(), nameOf = (u, f) => f, pathFor = null, aheadSec = [] } = {}) {
   if (!index?.runs) return [];
   const now = Math.floor(nowMs / 1000);
   const out = new Map();
@@ -103,7 +164,11 @@ export function estimateTrains(index, nowMs, { rtByNr = new Map(), nameOf = (u, 
       source: 'estimated', realtime: !!rt,
       delayMin: Math.round((p.delay || 0) / 60),
       origin: name(0), destination: name(run.stops.length - 1),
-      nextStop: p.at == null ? name(p.next) : null, atStop: p.at != null ? name(p.at) : null
+      nextStop: p.at == null ? name(p.next) : null, atStop: p.at != null ? name(p.at) : null,
+      ...(aheadSec.length ? { ahead: aheadSec.map((k) => {
+        const q = positionOf(run, index.stations, now + k, rt, pathFor);
+        return q ? [Math.round(q.lat * 1e5) / 1e5, Math.round(q.lon * 1e5) / 1e5] : null;
+      }) } : {})
     });
   }
   return [...out.values()];

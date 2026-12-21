@@ -1,7 +1,7 @@
 // iRail (api.irail.be): the open community API for the Belgian railways (NMBS/SNCB).
-// No key needed. iRail asks clients not to harvest it, so this module only fetches
-// the (rarely changing) station list and data for one train when someone asks for
-// it, and everything is cached.
+// No key needed. Everything is cached, and the only periodic use is a slow
+// rotation over the departure boards of the busiest Belgian stations (harvest.js),
+// at about two requests a minute, so estimated trains get their live delays.
 import { getJson } from './http.js';
 
 export const IRAIL_BASE = 'https://api.irail.be/v1';
@@ -129,6 +129,7 @@ export function normalizeIrailLiveboard(json) {
     return {
       time: epochIso(d.time),
       delayMin: num(d.delay) != null ? Math.round(num(d.delay) / 60) : 0,
+      delaySec: num(d.delay) ?? 0,
       destination: str(d.station),
       category: str(vi.type).toUpperCase().slice(0, 8),
       nr: str(vi.number),
@@ -146,6 +147,22 @@ export async function fetchIrailDisturbances(lang = 'nl') {
   return normalizeIrailDisturbances(await getJson(`${IRAIL_BASE}/disturbances/?format=json&lang=${encodeURIComponent(lang)}`));
 }
 
+// "Tussen Essen en Antwerpen-Centraal: …" → [['Essen', 'Antwerpen-Centraal']], so a
+// disruption can be drawn on the track. Dutch, French and English wording.
+export function sectionNamePairs(text, title = '') {
+  const out = [];
+  // iRail titles name the stretch: "Brussel-Zuid - Nijvel: …"
+  const head = String(title || '').split(':')[0];
+  const parts = head.split(/\s+-\s+/).map((x) => x.trim()).filter(Boolean);
+  if (parts.length === 2 && parts.every((x) => x.length < 50)) out.push(parts);
+  const re = /(?:tussen|entre|between)\s+(.+?)\s+(?:en|et|and)\s+(.+?)(?=\s*(?:[:.,;()\n]|$|\s(?:is|zijn|est|sont|are|wordt|worden|rijden|rijdt|circul)))/gi;
+  for (const m of String(text || '').matchAll(re)) {
+    const a = m[1].trim(), b = m[2].trim();
+    if (a && b && a.length < 50 && b.length < 50) out.push([a, b]);
+  }
+  return out;
+}
+
 export function normalizeIrailDisturbances(json) {
   const list = Array.isArray(json?.disturbance) ? json.disturbance : [];
   return list.map((d) => ({
@@ -154,6 +171,8 @@ export function normalizeIrailDisturbances(json) {
     title: str(d.title),
     text: str(d.description).slice(0, 2000),
     since: epochIso(d.timestamp),
-    until: null
+    until: null,
+    resolved: /hersteld|rétabli|restored/i.test(str(d.title)),
+    sections: sectionNamePairs(str(d.description), str(d.title))
   })).filter((d) => d.title);
 }

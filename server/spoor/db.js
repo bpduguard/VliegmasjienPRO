@@ -3,6 +3,9 @@
 //   sightings: one row per train per day (first/last seen, worst and last delay)
 //   watchlist: trains, categories or routes to be told about
 //   seen_alerts: which watch alerts were already sent today (no repeats)
+//   commutes: the owner's regular journeys ("My journey")
+//   spots: passing-alarm points (private: they may be someone's home)
+//   punctuality: per Belgian train per day its final and worst delay (Infrabel)
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 
@@ -20,12 +23,43 @@ export function openSpoorDb(dataDir, file = 'spoor.db') {
     CREATE INDEX IF NOT EXISTS sightings_day ON sightings(day);
     CREATE TABLE IF NOT EXISTS watchlist (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
-      kind TEXT NOT NULL CHECK (kind IN ('nr', 'category', 'route')),
+      kind TEXT NOT NULL CHECK (kind IN ('nr', 'category', 'route', 'stock')),
       value TEXT NOT NULL, label TEXT, min_delay INTEGER, notify INTEGER NOT NULL DEFAULT 1,
       created INTEGER NOT NULL
     );
     CREATE TABLE IF NOT EXISTS seen_alerts (key TEXT PRIMARY KEY, day TEXT NOT NULL);
+    CREATE TABLE IF NOT EXISTS commutes (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      from_uic TEXT NOT NULL, to_uic TEXT NOT NULL, label TEXT,
+      days INTEGER NOT NULL DEFAULT 31, start_time TEXT NOT NULL DEFAULT '07:00', end_time TEXT NOT NULL DEFAULT '09:00',
+      min_delay INTEGER NOT NULL DEFAULT 5, notify INTEGER NOT NULL DEFAULT 1, created INTEGER NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS spots (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      label TEXT, lat REAL NOT NULL, lon REAL NOT NULL,
+      lead_min INTEGER NOT NULL DEFAULT 5, notify INTEGER NOT NULL DEFAULT 0, created INTEGER NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS punctuality (
+      day TEXT NOT NULL, nr TEXT NOT NULL, relation TEXT, final_delay INTEGER, max_delay INTEGER,
+      PRIMARY KEY (day, nr)
+    );
   `);
+  // 1.100: the watchlist also takes rolling stock ('stock'). SQLite can't change a
+  // CHECK constraint in place, so rebuild the table once.
+  const wl = db.prepare("SELECT sql FROM sqlite_master WHERE name = 'watchlist'").get();
+  if (wl && !wl.sql.includes("'stock'")) {
+    db.exec(`BEGIN;
+      CREATE TABLE watchlist_new (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        kind TEXT NOT NULL CHECK (kind IN ('nr', 'category', 'route', 'stock')),
+        value TEXT NOT NULL, label TEXT, min_delay INTEGER, notify INTEGER NOT NULL DEFAULT 1,
+        created INTEGER NOT NULL
+      );
+      INSERT INTO watchlist_new SELECT id, kind, value, label, min_delay, notify, created FROM watchlist;
+      DROP TABLE watchlist;
+      ALTER TABLE watchlist_new RENAME TO watchlist;
+      COMMIT;`);
+  }
 
   const st = {
     upsert: db.prepare(`
@@ -45,7 +79,19 @@ export function openSpoorDb(dataDir, file = 'spoor.db') {
     watchAdd: db.prepare('INSERT INTO watchlist (kind, value, label, min_delay, notify, created) VALUES (?, ?, ?, ?, ?, ?)'),
     watchDel: db.prepare('DELETE FROM watchlist WHERE id = ?'),
     alertSeen: db.prepare('SELECT 1 FROM seen_alerts WHERE key = ?'),
-    alertMark: db.prepare('INSERT OR IGNORE INTO seen_alerts (key, day) VALUES (?, ?)')
+    alertMark: db.prepare('INSERT OR IGNORE INTO seen_alerts (key, day) VALUES (?, ?)'),
+    commuteAll: db.prepare('SELECT * FROM commutes ORDER BY id'),
+    commuteGet: db.prepare('SELECT * FROM commutes WHERE id = ?'),
+    commuteAdd: db.prepare('INSERT INTO commutes (from_uic, to_uic, label, days, start_time, end_time, min_delay, notify, created) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)'),
+    commuteDel: db.prepare('DELETE FROM commutes WHERE id = ?'),
+    spotAll: db.prepare('SELECT * FROM spots ORDER BY id'),
+    spotAdd: db.prepare('INSERT INTO spots (label, lat, lon, lead_min, notify, created) VALUES (?, ?, ?, ?, ?, ?)'),
+    spotDel: db.prepare('DELETE FROM spots WHERE id = ?'),
+    punctUpsert: db.prepare(`INSERT INTO punctuality (day, nr, relation, final_delay, max_delay) VALUES (?, ?, ?, ?, ?)
+      ON CONFLICT(day, nr) DO UPDATE SET relation = excluded.relation, final_delay = excluded.final_delay, max_delay = excluded.max_delay`),
+    punctFor: db.prepare('SELECT day, final_delay, max_delay, relation FROM punctuality WHERE nr = ? ORDER BY day DESC LIMIT ?'),
+    punctLastDay: db.prepare('SELECT MAX(day) AS day FROM punctuality'),
+    punctPrune: db.prepare('DELETE FROM punctuality WHERE day < ?')
   };
 
   return {
@@ -64,6 +110,7 @@ export function openSpoorDb(dataDir, file = 'spoor.db') {
       const d = new Date(Date.UTC(+today.slice(0, 4), +today.slice(4, 6) - 1, +today.slice(6, 8)) - keepDays * 86400000);
       const cut = d.toISOString().slice(0, 10).replace(/-/g, '');
       st.prune.run(cut);
+      st.punctPrune.run(cut);
       st.pruneAlerts.run(today);
     },
     watchlist: () => st.watchAll.all(),
@@ -96,6 +143,24 @@ export function openSpoorDb(dataDir, file = 'spoor.db') {
         FROM sightings WHERE day = ? AND realtime = 1 AND max_delay > 0 ORDER BY max_delay DESC LIMIT 10`).all(today);
       return { days, since: d0, perDay, perCategory, worst };
     },
+    commutes: () => st.commuteAll.all(),
+    commute: (id) => st.commuteGet.get(id) || null,
+    addCommute(c, now = Date.now()) {
+      return Number(st.commuteAdd.run(c.fromUic, c.toUic, c.label || '', c.days, c.startTime, c.endTime, c.minDelay, c.notify ? 1 : 0, now).lastInsertRowid);
+    },
+    removeCommute: (id) => st.commuteDel.run(id).changes > 0,
+    spots: () => st.spotAll.all(),
+    addSpot(p, now = Date.now()) {
+      return Number(st.spotAdd.run(p.label || '', p.lat, p.lon, p.leadMin, p.notify ? 1 : 0, now).lastInsertRowid);
+    },
+    removeSpot: (id) => st.spotDel.run(id).changes > 0,
+    // rows from infrabel.aggregatePunctuality
+    savePunctuality(rows) {
+      db.exec('BEGIN');
+      try { for (const r of rows) st.punctUpsert.run(r.day, r.nr, r.relation, r.finalDelay, r.maxDelay); db.exec('COMMIT'); } catch (e) { db.exec('ROLLBACK'); throw e; }
+    },
+    punctuality: (nr, days = 14) => st.punctFor.all(String(nr), days),
+    punctualityLastDay: () => st.punctLastDay.get()?.day || null,
     close: () => db.close()
   };
 }
@@ -107,5 +172,6 @@ export function watchMatches(w, t) {
   if (w.kind === 'nr') return t.nr === v.replace(/\D/g, '');
   if (w.kind === 'category') return (t.category || '').toLowerCase() === v;
   if (w.kind === 'route') return `${t.origin || ''} ${t.destination || ''}`.toLowerCase().includes(v);
+  if (w.kind === 'stock') return !!t.stockType && t.stockType.toLowerCase().includes(v);
   return false;
 }

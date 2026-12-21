@@ -202,7 +202,13 @@ export function normalizeNsDisruptions(json) {
       title: str(d.title),
       text: text.slice(0, 2000),
       since: str(d.start || ts?.start) || null,
-      until: str(d.end || ts?.end) || null
+      until: str(d.end || ts?.end) || null,
+      // the affected stretches, each a list of stations with coordinates (as the
+      // API documents publicationSections; not yet checked against live data)
+      lines: (Array.isArray(d.publicationSections) ? d.publicationSections : []).map((p) =>
+        (Array.isArray(p?.section?.stations) ? p.section.stations : [])
+          .map((s) => [num(s?.coordinate?.lat), num(s?.coordinate?.lng ?? s?.coordinate?.lon)])
+          .filter(([la, lo]) => validLatLon(la, lo))).filter((l) => l.length > 1)
     };
   }).filter((d) => d.title);
 }

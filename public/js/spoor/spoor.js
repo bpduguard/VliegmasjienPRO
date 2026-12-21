@@ -21,7 +21,13 @@ const STR = {
     stock: 'Rolling stock', seats: 'seats', gps: 'GPS position', stations: 'Stations', railways: 'Railways (OpenRailwayMap)', trainsLayer: 'Trains',
     none: 'No trains in view.', accuracy: 'accuracy', estimated: 'Estimated position (timetable)', estimatedRt: 'Estimated position (timetable + live delay)',
     loadingBe: 'Loading the Belgian timetable…', estNote: 'Hollow = estimated from the timetable', photoBy: 'Photo', board: 'Departures',
-    next: 'next', at: 'at'
+    next: 'next', at: 'at',
+    colour: 'Colour', byType: 'type', byDelay: 'delay', onTime: 'on time', noDelayInfo: 'unknown',
+    disruptions: 'Disruptions', works: 'Works (Infrabel)', spots: 'My passing points',
+    progress: 'Progress', stopOf: 'stop {k} of {n}', nextStop: 'Next', inMin: 'in {m} min', now: 'now', atStation: 'At', between: 'Between {a} and {b}',
+    notDeparted: 'Not departed yet', departsIn: 'departs in {m} min', arrived: 'Arrived at the terminus', passed: 'passed',
+    history: 'Punctuality (Infrabel, last {n} days)', onTimeShare: '{p}% on time (< 6 min)', avg: 'avg', worst: 'worst', historyNote: 'Delay at the last stop, per day',
+    worksWhen: 'Works', allDay: 'all day', impact: 'Impact'
   },
   nl: {
     trains: 'treinen', search: 'Treinnummer, type…', all: 'Alle', noKey: 'Nog geen NS API-key: vul er een in bij Settings → SpoormasjienPRO om de Nederlandse treinen te zien.',
@@ -31,11 +37,20 @@ const STR = {
     stock: 'Materieel', seats: 'zitplaatsen', gps: 'GPS-positie', stations: 'Stations', railways: 'Spoorlijnen (OpenRailwayMap)', trainsLayer: 'Treinen',
     none: 'Geen treinen in beeld.', accuracy: 'nauwkeurigheid', estimated: 'Geschatte positie (dienstregeling)', estimatedRt: 'Geschatte positie (dienstregeling + live vertraging)',
     loadingBe: 'Belgische dienstregeling wordt geladen…', estNote: 'Hol = geschat uit de dienstregeling', photoBy: 'Foto', board: 'Vertrekken',
-    next: 'volgende', at: 'in'
+    next: 'volgende', at: 'in',
+    colour: 'Kleur', byType: 'type', byDelay: 'vertraging', onTime: 'op tijd', noDelayInfo: 'onbekend',
+    disruptions: 'Storingen', works: 'Werken (Infrabel)', spots: 'Mijn passeerpunten',
+    progress: 'Voortgang', stopOf: 'halte {k} van {n}', nextStop: 'Volgende', inMin: 'over {m} min', now: 'nu', atStation: 'Staat in', between: 'Tussen {a} en {b}',
+    notDeparted: 'Nog niet vertrokken', departsIn: 'vertrekt over {m} min', arrived: 'Aangekomen op de eindbestemming', passed: 'gehad',
+    history: 'Stiptheid (Infrabel, laatste {n} dagen)', onTimeShare: '{p}% op tijd (< 6 min)', avg: 'gem.', worst: 'ergste', historyNote: 'Vertraging bij de laatste halte, per dag',
+    worksWhen: 'Werken', allDay: 'hele dag', impact: 'Impact'
   }
 };
 const lang = () => { try { return localStorage.getItem('vmp-lang') === 'nl' ? 'nl' : 'en'; } catch { return 'en'; } };
-const t = (k) => STR[lang()][k] ?? STR.en[k] ?? k;
+const t = (k, vars) => {
+  const s = STR[lang()][k] ?? STR.en[k] ?? k;
+  return vars ? s.replace(/\{(\w+)\}/g, (_, v) => vars[v] ?? '') : s;
+};
 
 // Category colours, close to the operators' own: NS yellow for intercity-type
 // trains, blue for local trains, red for international high speed.
@@ -43,6 +58,13 @@ const CAT_COLOR = { IC: '#ffc917', ICD: '#ffc917', ICE: '#ef4444', EC: '#ffc917'
 const catColor = (c) => CAT_COLOR[c] || (/^S\d*$/.test(c || '') ? '#38bdf8' : '#94a3b8');
 const IC_RE = /^(IC|ICD|ICE|EC|ECD|EST|EUR|TGV|THA|NS|OTC)/;
 const SPR_RE = /^(SPR|S\d*|L|ST)$/;
+// Delay colours (colour mode "delay"): grey = no live delay known
+const delayColor = (tr) => {
+  if (tr.source === 'estimated' ? !tr.realtime : tr.delayMin == null) return '#64748b';
+  const d = tr.delayMin || 0;
+  return d < 1 ? '#22c55e' : d < 5 ? '#eab308' : d < 15 ? '#f97316' : '#ef4444';
+};
+const COLOR_KEY = 'vmp-spoor-colour';
 const STATION_MIN_ZOOM = 9;
 const MAX_GLIDE_S = 60; // dead-reckon at most this long after the last fix
 
@@ -50,7 +72,9 @@ const st = {
   built: false, visible: false, map: null, status: null,
   trains: new Map(), markers: new Map(), selected: null, follow: false,
   filter: 'all', country: 'all', query: '', timer: null, glideTimer: null, lastFetch: 0,
-  stationsLayer: null, trainsLayer: null, routeLayer: null, journey: null, showPassing: false
+  stationsLayer: null, trainsLayer: null, routeLayer: null, journey: null, showPassing: false,
+  colour: (() => { try { return localStorage.getItem(COLOR_KEY) === 'delay' ? 'delay' : 'type'; } catch { return 'type'; } })(),
+  disrLayer: null, worksLayer: null, spotsLayer: null, overlayTimer: null, lastOverlay: 0
 };
 
 // ------------------------------------------------------------------ layout
@@ -72,6 +96,13 @@ function build() {
           <button class="filt active" data-c="all">NL + BE</button>
           <button class="filt" data-c="NL"><span class="fi fi-nl"></span> NL</button>
           <button class="filt" data-c="BE"><span class="fi fi-be"></span> BE</button>
+        </div>
+        <div class="seg sp-filter" id="sp-colour" title="${esc(t('colour'))}">
+          <button class="filt${st.colour === 'type' ? ' active' : ''}" data-k="type">🎨 ${esc(t('byType'))}</button>
+          <button class="filt${st.colour === 'delay' ? ' active' : ''}" data-k="delay">⏱ ${esc(t('byDelay'))}</button>
+        </div>
+        <div id="sp-legend" class="sp-legend${st.colour === 'delay' ? '' : ' hidden'}">
+          <span><i style="--c:#22c55e"></i>${esc(t('onTime'))}</span><span><i style="--c:#eab308"></i>1–4</span><span><i style="--c:#f97316"></i>5–14</span><span><i style="--c:#ef4444"></i>15+</span><span><i style="--c:#64748b"></i>${esc(t('noDelayInfo'))}</span>
         </div>
       </div>
       <div id="sp-list" class="sp-list"></div>
@@ -99,9 +130,14 @@ function build() {
   st.stationsLayer = L.layerGroup().addTo(map);
   st.trainsLayer = L.layerGroup().addTo(map);
   st.routeLayer = L.layerGroup().addTo(map);
+  st.disrLayer = L.layerGroup().addTo(map);
+  st.worksLayer = L.layerGroup();
+  st.spotsLayer = L.layerGroup().addTo(map);
   L.control.layers({ Dark: dark, Light: light }, {
-    [t('railways')]: rails, [t('stations')]: st.stationsLayer, [t('trainsLayer')]: st.trainsLayer
+    [t('railways')]: rails, [t('stations')]: st.stationsLayer, [t('trainsLayer')]: st.trainsLayer,
+    [`⚠️ ${t('disruptions')}`]: st.disrLayer, [`🛠 ${t('works')}`]: st.worksLayer, [`📍 ${t('spots')}`]: st.spotsLayer
   }, { position: 'bottomright' }).addTo(map);
+  map.on('overlayadd', (e) => { if (e.layer === st.worksLayer) loadOverlays(true); });
 
   map.on('zoomend', updateStationVisibility);
   map.on('moveend', renderList);
@@ -118,6 +154,14 @@ function build() {
     const b = e.target.closest('[data-c]'); if (!b) return;
     st.country = b.dataset.c;
     for (const x of $('#sp-country').querySelectorAll('[data-c]')) x.classList.toggle('active', x === b);
+    renderAll();
+  });
+  $('#sp-colour').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-k]'); if (!b) return;
+    st.colour = b.dataset.k;
+    try { localStorage.setItem(COLOR_KEY, st.colour); } catch { /* */ }
+    for (const x of $('#sp-colour').querySelectorAll('[data-k]')) x.classList.toggle('active', x === b);
+    $('#sp-legend').classList.toggle('hidden', st.colour !== 'delay');
     renderAll();
   });
   $('#sp-list').addEventListener('click', (e) => {
@@ -169,7 +213,7 @@ function trainIcon(tr) {
     ? `<span class="sp-arrow" style="transform:rotate(${tr.heading}deg)"></span>` : '';
   return L.divIcon({
     className: 'sp-train-icon',
-    html: `<div class="sp-train${sel ? ' sel' : ''}" style="--c:${catColor(tr.category)}">${arrow}<span class="sp-pill${tr.source === 'estimated' ? ' sp-est' : ''}">${esc(tr.category || '')} ${esc(tr.nr)}${tr.delayMin > 0 ? ` <b class="sp-plus">+${esc(tr.delayMin)}</b>` : ''}</span></div>`,
+    html: `<div class="sp-train${sel ? ' sel' : ''}${st.colour === 'delay' ? ' by-delay' : ''}" style="--c:${st.colour === 'delay' ? delayColor(tr) : catColor(tr.category)}">${arrow}<span class="sp-pill${tr.source === 'estimated' ? ' sp-est' : ''}">${esc(tr.category || '')} ${esc(tr.nr)}${tr.delayMin > 0 ? ` <b class="sp-plus">+${esc(tr.delayMin)}</b>` : ''}</span></div>`,
     iconSize: [0, 0]
   });
 }
@@ -212,13 +256,26 @@ function showBanner(errors = {}) {
   el.classList.toggle('hidden', !msg);
 }
 
-// Between two fixes, move each moving train along its heading at its speed so the
-// map doesn't jump every poll. Small, capped, and reset by every new fix.
+// Between two fixes, move each moving train so the map doesn't jump every poll.
+// Estimated (Belgian) trains come with their own positions 5, 10, 15… s ahead,
+// along the track and with the speed profile: follow those. GPS trains carry on
+// along their heading at their speed. Small, capped, and reset by every new fix.
+const AHEAD_STEP_S = 5;
 function glide() {
   if (!st.visible || document.hidden) return;
   const now = Date.now();
   for (const tr of st.trains.values()) {
     const dt = Math.min((now - tr.fixAt) / 1000, MAX_GLIDE_S);
+    if (Array.isArray(tr.ahead) && tr.ahead.length) {
+      const pts = [[tr.lat, tr.lon], ...tr.ahead];
+      const k = Math.floor(dt / AHEAD_STEP_S), f = (dt % AHEAD_STEP_S) / AHEAD_STEP_S;
+      const a = pts[Math.min(k, pts.length - 1)], b = pts[Math.min(k + 1, pts.length - 1)];
+      // null = the train has finished its run by then: stay where it was
+      if (a && b) { tr.glideLat = a[0] + (b[0] - a[0]) * f; tr.glideLon = a[1] + (b[1] - a[1]) * f; }
+      else if (a) { tr.glideLat = a[0]; tr.glideLon = a[1]; }
+      st.markers.get(tr.id)?.setLatLng([tr.glideLat, tr.glideLon]);
+      continue;
+    }
     if (!tr.speed || tr.heading == null || tr.speed < 3) { tr.glideLat = tr.lat; tr.glideLon = tr.lon; continue; }
     const d = (tr.speed / 3.6) * dt; // metres
     const h = tr.heading * Math.PI / 180;
@@ -306,6 +363,93 @@ const hm = (iso) => {
   const d = new Date(iso.replace(/([+-]\d\d)(\d\d)$/, '$1:$2'));
   return Number.isNaN(d.getTime()) ? '' : d.toLocaleTimeString(lang() === 'nl' ? 'nl-NL' : undefined, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
 };
+const parseT = (iso) => {
+  if (!iso) return NaN;
+  return new Date(String(iso).replace(/([+-]\d\d)(\d\d)$/, '$1:$2')).getTime();
+};
+// expected time of an arrival/departure: the measured time if there is one, else
+// the plan plus the current delay
+const eff = (p) => {
+  if (!p || p.cancelled) return NaN;
+  const a = parseT(p.actual);
+  return Number.isFinite(a) ? a : parseT(p.planned) + (p.delayMin || 0) * 60000;
+};
+
+// Where is the train on its journey? Works for both countries: iRail's `left`
+// flag where it exists, otherwise the (delay-corrected) times. Returns the index
+// of the last stop it has left (-1: not departed), the stop it is standing at
+// (or -1) and the next stop it will call at (or -1: terminus reached).
+export function journeyProgress(stops, now = Date.now()) {
+  let last = -1;
+  stops.forEach((s, i) => {
+    if (s.passing && s.left == null) return;
+    const dep = eff(s.dep), arr = eff(s.arr);
+    const gone = s.left === true || (Number.isFinite(dep) && dep <= now) || (!s.dep && i === stops.length - 1 && Number.isFinite(arr) && arr <= now);
+    if (gone) last = i;
+  });
+  // the terminus is never "left": arriving there ends the journey
+  const lastIdx = stops.length - 1;
+  if (last === lastIdx) return { left: last, at: -1, next: -1, done: true };
+  let at = -1, next = -1;
+  for (let i = last + 1; i < stops.length; i++) {
+    const s = stops[i];
+    if (s.passing) continue;
+    const arr = eff(s.arr), dep = eff(s.dep);
+    if (Number.isFinite(arr) ? arr <= now : (i === 0 && Number.isFinite(dep) && dep - now < 60000 && dep > now)) { at = i; continue; }
+    next = i; break;
+  }
+  if (at === -1 && next === -1) return { left: last, at: -1, next: -1, done: true };
+  return { left: last, at, next, done: false };
+}
+
+function renderProgress() {
+  const box = $('#sp-progress');
+  const j = st.journey;
+  if (!box || !j?.stops?.length) return;
+  const now = Date.now();
+  const pr = journeyProgress(j.stops, now);
+  const calls = j.stops.map((s, i) => (s.passing ? -1 : i)).filter((i) => i >= 0);
+  const done = calls.filter((i) => i <= pr.left).length;
+  const mins = (ms) => Math.max(0, Math.round((ms - now) / 60000));
+  let line;
+  const nx = pr.next >= 0 ? j.stops[pr.next] : null;
+  const nxT = nx ? eff(nx.arr || nx.dep) : NaN;
+  const nxTxt = nx ? `${esc(t('nextStop'))}: <b>${esc(nx.name)}</b>${Number.isFinite(nxT) ? ` · ${esc(hm(new Date(nxT).toISOString()))} (${esc(t('inMin', { m: mins(nxT) }))})` : ''}` : '';
+  if (pr.done) line = `🏁 ${esc(t('arrived'))}`;
+  else if (pr.left < 0 && pr.at < 0) {
+    const first = j.stops[calls[0]];
+    line = `⏳ ${esc(t('notDeparted'))}${first ? ` · ${esc(first.name)}, ${esc(t('departsIn', { m: mins(eff(first.dep)) }))}` : ''}`;
+  } else if (pr.at >= 0) line = `🚉 ${esc(t('atStation'))} <b>${esc(j.stops[pr.at].name)}</b>${nx ? `<br>${nxTxt}` : ''}`;
+  else {
+    const prev = [...calls].reverse().find((i) => i <= pr.left);
+    line = `🚆 ${esc(t('between', { a: j.stops[prev]?.name || '?', b: nx?.name || '?' }))}${nx ? `<br>${nxTxt}` : ''}`;
+  }
+  const pct = calls.length > 1 ? Math.round(Math.min(done, calls.length) / calls.length * 100) : 0;
+  box.innerHTML = `<div class="sp-prog-line">${line}</div>
+    <div class="sp-prog-bar" title="${esc(t('stopOf', { k: Math.max(1, done), n: calls.length }))}"><span style="width:${pct}%"></span></div>
+    <div class="muted sp-prog-count">${esc(t('stopOf', { k: Math.min(calls.length, done + (pr.at >= 0 ? 1 : 0)) || 0, n: calls.length }))}</div>`;
+  for (const li of document.querySelectorAll('#sp-detail .sp-stops li[data-i]')) {
+    const i = Number(li.dataset.i);
+    li.classList.toggle('done', i <= pr.left || pr.done);
+    li.classList.toggle('here', i === pr.at);
+    li.classList.toggle('next', i === pr.next && pr.at === -1);
+  }
+}
+
+function historyBlock(h) {
+  if (!h?.days) return '';
+  const max = Math.max(5, ...h.perDay.map((d) => d.min || 0));
+  return `<div class="sp-hist">
+    <h4>${esc(t('history', { n: h.days }))}</h4>
+    <div><b>${esc(t('onTimeShare', { p: Math.round(h.onTime / h.days * 100) }))}</b> · ${esc(t('avg'))} ${esc(h.avgMin)} min · ${esc(t('worst'))} +${esc(h.worstMin)} min</div>
+    <div class="sp-hist-bars" title="${esc(t('historyNote'))}">${h.perDay.map((d) => {
+      const m = Math.max(0, d.min || 0);
+      const c = m < 1 ? '#22c55e' : m < 6 ? '#eab308' : m < 15 ? '#f97316' : '#ef4444';
+      return `<span style="height:${Math.max(6, Math.round(m / max * 100))}%;--c:${c}" title="${esc(`${d.day.slice(6, 8)}-${d.day.slice(4, 6)}: +${m} min`)}"></span>`;
+    }).join('')}</div>
+    <div class="muted">${esc(t('historyNote'))}</div></div>`;
+}
+
 function timeCell(p) {
   if (!p) return '';
   const late = p.delayMin > 0 ? ` <span class="sp-late">+${p.delayMin}</span>` : '';
@@ -317,6 +461,7 @@ function renderDetailLive() {
   const el = $('#sp-live');
   if (!tr) { if (el) el.textContent = '—'; return; }
   if (el) el.innerHTML = `${tr.speed != null ? `${esc(tr.speed)} km/h` : '—'}${tr.accuracyM != null ? ` <span class="muted">· ${esc(t('accuracy'))} ±${esc(tr.accuracyM)} m</span>` : ''}`;
+  renderProgress();
 }
 
 function renderDetail() {
@@ -339,11 +484,14 @@ function renderDetail() {
       ${wp}
       ${photos.length ? `<div class="sp-photos">${photos.map((p) => `<img src="${esc(p.image)}" alt="${esc(j.stock.type)} ${esc(p.id)}" loading="lazy" referrerpolicy="no-referrer" />`).join('')}</div>` : ''}
       ${j.stock?.type ? `<div class="sp-stock"><span class="muted">${esc(t('stock'))}</span> ${esc(j.stock.type)}${(() => { const ids = (j.stock.parts || []).map((p) => p.id).filter(Boolean); return ids.length ? ` (${ids.map(esc).join(' + ')})` : ''; })()}${j.stock.seats ? ` · ${esc(j.stock.seats)} ${esc(t('seats'))}` : ''}</div>` : ''}
+      <div id="sp-progress" class="sp-progress"></div>
+      ${historyBlock(j.history)}
       <h4>${esc(t('stops'))} <label class="sp-passing"><input type="checkbox" id="sp-passing" ${st.showPassing ? 'checked' : ''}/> ${esc(t('showPassing'))}</label></h4>
       <ol class="sp-stops">${stops.map((s) => {
+        const i = j.stops.indexOf(s);
         const p = s.dep || s.arr;
         const cancelled = (s.arr?.cancelled || !s.arr) && (s.dep?.cancelled || !s.dep) && (s.arr || s.dep);
-        return `<li class="${s.passing ? 'passing' : ''}${cancelled ? ' cancelled' : ''}">
+        return `<li data-i="${i}" class="${s.passing ? 'passing' : ''}${cancelled ? ' cancelled' : ''}">
           <span class="sp-time">${s.passing ? '' : timeCell(s.arr && s.dep ? s.arr : p)}${s.arr && s.dep && !s.passing ? `<br><span class="muted">${timeCell(s.dep)}</span>` : ''}</span>
           <span class="sp-stop">${esc(s.name)}${cancelled ? ` <span class="sp-late">${esc(t('cancelled'))}</span>` : ''}</span>
           <span class="sp-track${p?.trackChanged ? ' changed' : ''}">${p?.track && !s.passing ? `${esc(t('track'))} ${esc(p.track)}` : ''}</span>
@@ -382,6 +530,59 @@ function drawRoute(j) {
   }
 }
 
+// ------------------------------------------------------------------ overlays
+// Disruptions (red), Infrabel works (orange, only fetched once that layer is on)
+// and the owner's passing points. Refreshed every 5 minutes while the map is open.
+const OVERLAY_EVERY_MS = 5 * 60000;
+async function loadOverlays(force = false) {
+  if (!st.visible || (!force && Date.now() - st.lastOverlay < OVERLAY_EVERY_MS - 1000)) return;
+  st.lastOverlay = Date.now();
+  const getJson = (u) => fetch(u, { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+  const [disr, works, spots] = await Promise.all([
+    getJson('/api/spoor/disruptions'),
+    st.map.hasLayer(st.worksLayer) ? getJson('/api/spoor/works') : null,
+    document.body.classList.contains('mode-public') ? null : getJson('/api/spoor/spots')
+  ]);
+  if (disr) {
+    st.disrLayer.clearLayers();
+    for (const x of disr.items || []) {
+      if (x.resolved || !x.lines?.length) continue;
+      const pop = `<b>${x.planned ? '🛠' : '⚠️'} ${esc(x.title)}</b>${x.text ? `<div class="sp-pop-t">${esc(x.text).replace(/\n/g, '<br>')}</div>` : ''}`;
+      for (const line of x.lines) {
+        // magenta/purple: stands out against OpenRailwayMap's orange and red lines
+        L.polyline(line, { color: '#0b1220', weight: 9, opacity: 0.6, interactive: false }).addTo(st.disrLayer);
+        L.polyline(line, { color: x.planned ? '#c084fc' : '#ff2bd6', weight: 5, opacity: 0.95 }).bindPopup(pop, { maxWidth: 320 }).addTo(st.disrLayer);
+      }
+    }
+  }
+  if (works) {
+    st.worksLayer.clearLayers();
+    for (const w of works.items || []) {
+      const when = `${esc(w.dateBegin)} → ${esc(w.dateEnd)}, ${w.timeBegin && w.timeEnd ? `${esc(w.timeBegin)}–${esc(w.timeEnd)}` : esc(t('allDay'))}`;
+      const pop = `<b>🛠 ${esc(w.from)}${w.to && w.to !== w.from ? ` – ${esc(w.to)}` : ''}</b>
+        <div class="muted">L${esc(w.line)}${w.tracks ? ` · ${esc(t('track'))} ${esc(w.tracks)}` : ''}</div>
+        <div>${when}${w.continuity ? ` · ${esc(lang() === 'nl' ? w.continuityNl || w.continuity : w.continuity)}` : ''}</div>
+        ${w.impact ? `<div>${esc(t('impact'))}: ${esc(w.impact)}</div>` : ''}`;
+      // many works cover a few hundred metres inside a station: a dot keeps them findable
+      const mid = w.shape?.[0]?.[Math.floor((w.shape[0].length - 1) / 2)];
+      if (mid) L.circleMarker(mid, { radius: 6, weight: 2, color: '#22d3ee', fillColor: '#0b1220', fillOpacity: 0.9 }).bindPopup(pop, { maxWidth: 320 }).addTo(st.worksLayer);
+      for (const line of w.shape || []) {
+        if (line.length < 2) continue;
+        L.polyline(line, { color: '#22d3ee', weight: w.major ? 6 : 4, opacity: 0.9, dashArray: '4 6' }).bindPopup(pop, { maxWidth: 320 }).addTo(st.worksLayer);
+      }
+    }
+  }
+  if (spots) {
+    st.spotsLayer.clearLayers();
+    for (const sp of spots.items || []) {
+      const next = (sp.passages || []).slice(0, 4).map((p) => `${esc(hm(new Date(p.at * 1000).toISOString()))} ${esc(p.category)} ${esc(p.nr)} → ${esc(p.destination)}${p.delayMin > 0 ? ` <span class="sp-late">+${esc(p.delayMin)}</span>` : ''}`).join('<br>');
+      L.marker([sp.lat, sp.lon], { icon: L.divIcon({ className: 'sp-spot-icon', html: '<div class="sp-spot">📍</div>', iconSize: [0, 0] }) })
+        .bindPopup(`<b>📍 ${esc(sp.label || t('spots'))}</b><div class="sp-pop-t">${next || '—'}</div>`, { maxWidth: 300 })
+        .addTo(st.spotsLayer);
+    }
+  }
+}
+
 // ------------------------------------------------------------------ lifecycle
 let pages = null;
 const loadPages = () => (pages ||= import('./pages.js'));
@@ -407,12 +608,16 @@ export async function show(tab = 'spoor') {
   poll();
   clearInterval(st.glideTimer);
   st.glideTimer = setInterval(glide, 1000);
+  loadOverlays(true);
+  clearInterval(st.overlayTimer);
+  st.overlayTimer = setInterval(() => { if (!document.hidden) loadOverlays(); }, 30000);
 }
 
 function hideMap() {
   st.visible = false;
   clearTimeout(st.timer);
   clearInterval(st.glideTimer);
+  clearInterval(st.overlayTimer);
 }
 // leaving the train map (another train page, or another mode): stop all timers
 export function hide() {

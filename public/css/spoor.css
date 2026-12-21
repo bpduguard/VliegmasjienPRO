@@ -157,3 +157,44 @@ body[data-mode="spoor"] .brand strong { color: #ffc917; }
 .sps-bar { display: block; height: 7px; border-radius: 4px; margin: 2px 0; }
 .sps-bar.nl { background: #ffc917; }
 .sps-bar.be { background: #38bdf8; }
+
+/* colour by delay: legend under the filters */
+.sp-legend { display: flex; flex-wrap: wrap; gap: 4px 10px; font-size: 0.75rem; color: var(--muted); }
+.sp-legend i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: var(--c); margin-right: 4px; vertical-align: -1px; }
+
+/* journey progress in the detail panel */
+.sp-progress { margin: 10px 0 6px; padding: 8px 10px; border: 1px solid var(--border); border-radius: 10px; background: var(--bg2); }
+.sp-progress:empty { display: none; }
+.sp-prog-line { line-height: 1.45; }
+.sp-prog-bar { height: 6px; border-radius: 3px; background: rgba(255,255,255,0.08); margin: 8px 0 4px; overflow: hidden; }
+.sp-prog-bar span { display: block; height: 100%; background: #f59e0b; border-radius: 3px; transition: width 0.6s; }
+.sp-prog-count { font-size: 0.75rem; }
+.sp-stops li.done { color: var(--muted); }
+.sp-stops li.done .sp-stop::after { content: ' ✓'; color: #22c55e; }
+.sp-stops li.done::before { background: #f59e0b; }
+.sp-stops li.here .sp-stop, .sp-stops li.next .sp-stop { font-weight: 700; }
+.sp-stops li.here::before { background: #22c55e; box-shadow: 0 0 0 3px rgba(34,197,94,0.35); }
+.sp-stops li.next::before { box-shadow: 0 0 0 3px rgba(245,158,11,0.35); }
+
+/* punctuality history (Infrabel D-1) */
+.sp-hist { margin: 6px 0 10px; font-size: 0.85rem; }
+.sp-hist h4 { margin: 4px 0; }
+.sp-hist-bars { display: flex; align-items: flex-end; gap: 3px; height: 40px; margin: 6px 0 2px; }
+.sp-hist-bars span { flex: 1; max-width: 18px; background: var(--c); border-radius: 2px 2px 0 0; min-height: 3px; }
+
+/* map overlays */
+.sp-pop-t { margin-top: 4px; font-size: 0.85rem; max-height: 200px; overflow: auto; }
+.sp-spot-icon { background: none; border: none; }
+.sp-spot { transform: translate(-50%, -100%); font-size: 22px; line-height: 1; filter: drop-shadow(0 1px 2px rgba(0,0,0,0.6)); width: max-content; }
+
+/* my journeys + passing points */
+.spc-card { border-left-color: var(--accent2); }
+.spc-card .sp-card-h { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
+.spc-card .sp-card-h button { margin-left: auto; }
+.spc-card details > summary, details.sp-card > summary { cursor: pointer; }
+details.sp-card { border-left-color: var(--border); }
+.sp-form { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; margin-top: 8px; }
+.spc-days { display: flex; flex-wrap: wrap; gap: 6px; }
+.spp-map { height: 320px; border-radius: 10px; margin: 6px 0; border: 1px solid var(--border); }
+.spc-table { width: auto; min-width: min(100%, 640px); }
+.sp-legend.hidden { display: none; }
