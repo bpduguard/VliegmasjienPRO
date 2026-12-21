@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import zlib from 'node:zlib';
 import { parseCsvLine, gtfsTimeToSec, serviceDayStart, serviceRuns, uicFromStopId, buildIndex, localDate } from '../server/spoor/gtfs.js';
-import { positionOf, estimateTrains, stopDelays, distKm, bearing } from '../server/spoor/estimate.js';
+import { positionOf, estimateTrains, stopDelays, distKm, bearing, runProfile, passageTime } from '../server/spoor/estimate.js';
 import { decodeTripUpdates, delaysByTrain } from '../server/spoor/gtfsrt.js';
 import { mergeTrains, clickDelays } from '../server/spoor/index.js';
 import { normalizeIrailVehicle, normalizeIrailComposition, normalizeIrailLiveboard, normalizeIrailDisturbances } from '../server/spoor/irail.js';
@@ -107,7 +107,9 @@ test('positionOf: before, at the first stop, between stops, dwelling, after', ()
   assert.equal(atStart.speed, 0);
   const mid = positionOf(RUN, STATIONS, T0 + 120);
   assert.equal(mid.at, null);
-  assert.ok(Math.abs(mid.lat - (51.2172 + 51.1992) / 2) < 1e-6, 'halfway in time = halfway in space');
+  assert.ok(mid.lat < 51.2172 && mid.lat > 51.1992, 'between the two stops');
+  // short hop (2 km in 4 min): constant speed fallback is not needed, so halfway in time ≈ halfway in space
+  assert.ok(Math.abs(mid.lat - (51.2172 + 51.1992) / 2) < 0.002);
   assert.ok(mid.speed > 0);
   const dwell = positionOf(RUN, STATIONS, T0 + 300);
   assert.equal(dwell.at, 1);
@@ -343,4 +345,32 @@ test('positionOf uses the track when there is one', () => {
   const straight = positionOf(run, st, 1750);
   assert.ok(straight.lon < 4.1 && straight.lat < 51.1);
   assert.equal(positionOf(run, st, 980, null, pathFor).heading, 90, 'waiting at A, pointing east along the track');
+});
+
+test('runProfile: pulls away, cruises and brakes in exactly the scheduled time', () => {
+  const p = runProfile(10, 600); // 10 km in 10 min
+  assert.equal(p.at(0), 0);
+  assert.ok(Math.abs(p.at(600) - 10) < 1e-9);
+  assert.equal(p.speed(0), 0);
+  assert.ok(p.speed(300) > 60 && p.speed(300) < 70, `cruise ≈ 62 km/h, got ${p.speed(300)}`);
+  assert.ok(p.at(30) < 10 * 30 / 600, 'behind the constant-speed train while pulling away');
+  assert.ok(p.at(570) > 10 * 570 / 600, 'ahead of it while braking');
+  for (const km of [0.05, 2, 5, 9.99]) assert.ok(Math.abs(p.at(p.timeAt(km)) - km) < 1e-6, 'timeAt is the inverse of at');
+  // impossible with these accelerations (5 km in 1 min): constant speed instead
+  const q = runProfile(5, 60);
+  assert.equal(q.at(30), 2.5);
+});
+
+test('passageTime: when a run passes a point along a section', () => {
+  const r = passageTime(RUN, STATIONS, 2, 0, null);
+  assert.equal(r.at, T0 + 360, 'at km 0 it is the departure from the previous stop');
+  const late = passageTime(RUN, STATIONS, 2, 1, { delay: 120, stops: [] });
+  assert.ok(late.at > T0 + 360 + 120 && late.delay === 120);
+  assert.equal(passageTime(RUN, STATIONS, 2, 1, { cancelled: true }), null);
+});
+
+test('estimateTrains: positions ahead for smooth movement along the track', () => {
+  const [t] = estimateTrains({ stations: STATIONS, runs: [RUN] }, (T0 + 100) * 1000, { aheadSec: [5, 10] });
+  assert.equal(t.ahead.length, 2);
+  assert.ok(t.ahead[1][0] < t.ahead[0][0] && t.ahead[0][0] < t.lat, 'further south every 5 s');
 });

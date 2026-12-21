@@ -15,7 +15,7 @@
     { id: 'vlieg', icon: '✈', name: 'Vliegmasjien', home: 'map', title: 'VliegmasjienPRO ✈ Flight Tracker' },
     {
       id: 'spoor', icon: '🚆', name: 'Spoormasjien', home: 'spoor', title: 'SpoormasjienPRO 🚆 Train Map',
-      tabs: ['spoor', 'spoor-board', 'spoor-disruptions', 'spoor-watch', 'spoor-stats'],
+      tabs: ['spoor', 'spoor-board', 'spoor-disruptions', 'spoor-commute', 'spoor-watch', 'spoor-stats'],
       module: '/js/spoor/spoor.js', settings: '/js/spoor/settings.js', statusUrl: '/api/spoor/status'
     }
   ];

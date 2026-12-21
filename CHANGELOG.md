@@ -2,6 +2,30 @@
 
 The app version is shown in **Settings** and reported by `GET /api/status`.
 
+## 1.100.0
+- **SpoormasjienPRO: where is my train on its journey?** The train panel now shows where the train is: the
+  stops it has passed are ticked off, the station it is at or the stretch it is on is named, with the next
+  stop and in how many minutes it gets there, plus a progress bar. It updates while the panel is open.
+- **Live delays for Belgian trains without an API key.** The departure boards of the 30 busiest Belgian
+  stations are read in turn (one every 30 seconds, only while the train map is open or a background feature
+  needs them), so most running Belgian trains now show their delay and sit where they really are.
+- **More realistic movement.** Estimated Belgian trains now pull away and brake at stations instead of
+  running at one speed, and glide smoothly along the track between updates.
+- **Colour by delay.** A new switch in the train list colours the trains green (on time), yellow, orange or
+  red by delay; grey when no delay is known.
+- **Disruptions and works on the map.** Belgian disruptions are drawn on the affected stretch (magenta;
+  purple when planned), and a new map layer shows Infrabel's planned track works (cyan), with dates, hours
+  and impact.
+- **Punctuality history.** For Belgian trains the panel shows how punctual the train was over the last days
+  (Infrabel's open punctuality data, collected daily from today on).
+- **My journeys** (new page, when logged in): save your regular trips (e.g. Antwerpen-Centraal → Brussel-Zuid
+  on weekday mornings) and see the next connections with delays, platforms and changes. Within the days and
+  hours you choose, you get a notification when your train is cancelled, runs late or changes platform.
+- **Passing points:** pick a spot along a Belgian railway on the map and see which trains will pass and
+  when, with an optional notification a few minutes before. Estimated from the timetable and live delays.
+- **Special trains:** the watchlist can now watch rolling stock types (e.g. AM08, HLE18) and has a one-click
+  preset for EuroCity, Nightjet, ICE/Eurostar and special (OTC) trains.
+
 ## 1.99.2
 - **SpoormasjienPRO: Belgian trains follow the track.** Estimated Belgian trains used to move in a
   straight line from stop to stop, cutting across the map. They now run along the real track, using the

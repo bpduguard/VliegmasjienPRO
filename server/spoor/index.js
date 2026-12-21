@@ -8,10 +8,12 @@
 //
 // Sources
 //   NL: NS API (live GPS positions, journeys, departures, disruptions), needs a key
-//   BE: NMBS timetable (GTFS) → estimated positions, corrected by live delays from
-//       the NMBS GTFS-Realtime feed (optional, needs NMBS access) and by the delays
-//       iRail reports for any train someone opens; iRail for journeys, rolling
-//       stock, departures and disruptions
+//   BE: NMBS timetable (GTFS) → estimated positions along the Infrabel track,
+//       corrected by live delays from the NMBS GTFS-Realtime feed (optional, needs
+//       NMBS access), by the delays iRail reports for any train someone opens, and
+//       by a slow rotation over the departure boards of the busiest stations;
+//       iRail for journeys, rolling stock, departures, disruptions and the route
+//       planner ("My journey"); Infrabel open data for works and punctuality
 //
 // Upstream calls are pull-based and cached: the train list is only fetched while
 // a browser shows the train map (or the optional background tracker runs), at
@@ -21,11 +23,15 @@ import path from 'node:path';
 import { createCache } from './http.js';
 import { fetchNsVehicles, fetchNsStations, fetchNsJourney, fetchNsDepartures, fetchNsDisruptions } from './ns.js';
 import { fetchIrailStations, fetchIrailVehicle, fetchIrailComposition, fetchIrailLiveboard, fetchIrailDisturbances } from './irail.js';
+import { busiestStations, createDelayStore } from './harvest.js';
+import { spotSections, upcomingPassages } from './passing.js';
+import { fetchIrailConnections, fetchNsTrips, commuteActive, commuteAlerts } from './commute.js';
+import { fetchWorks, fetchPunctuality, punctualitySummary } from './infrabel.js';
 import { mergeStations } from './stations.js';
 import { createTimetable, localDate } from './gtfs.js';
 import { fetchTripUpdates, delaysByTrain } from './gtfsrt.js';
 import { estimateTrains } from './estimate.js';
-import { createRailGeo, railPath } from './railgeo.js';
+import { createRailGeo, railPath, normName } from './railgeo.js';
 import { createPhotoLookup } from './photos.js';
 import { openSpoorDb, watchMatches } from './db.js';
 
@@ -34,6 +40,11 @@ const JOURNEY_TTL_MS = 30 * 1000;
 const BOARD_TTL_MS = 30 * 1000;
 const DISRUPTIONS_TTL_MS = 5 * 60 * 1000;
 const CLICK_DELAY_TTL_MS = 10 * 60 * 1000;
+const HARVEST_EVERY_MS = 30 * 1000;      // one departure board every 30 s…
+const HARVEST_BOARD_TTL_MS = 4 * 60 * 1000; // …each board reused for 4 min
+const WORKS_TTL_MS = 6 * 3600 * 1000;
+const CONNECTIONS_TTL_MS = 60 * 1000;
+const PUNCTUALITY_RETRY_MS = 6 * 3600 * 1000;
 
 // Clamp the poll interval: the NS API allows a limited number of calls, and train
 // positions don't change much faster than this anyway.
@@ -85,7 +96,7 @@ export function mountSpoor(app, { getConfig, saveConfig, requireAuth, DATA_DIR, 
   const cfg = () => getConfig().spoor || {};
   const stationsFile = path.join(DATA_DIR, 'spoor-stations.json');
   const fresh = () => ({ lastError: null, lastOk: 0, count: 0 });
-  const sourceState = { ns: fresh(), irail: fresh(), be: fresh(), beRt: fresh() };
+  const sourceState = { ns: fresh(), irail: fresh(), be: fresh(), beRt: fresh(), harvest: fresh(), punctuality: fresh() };
   const ok = (k, count) => { sourceState[k] = { lastError: null, lastOk: Date.now(), count }; };
   const fail = (k, msg) => { sourceState[k].lastError = msg; };
 
@@ -106,6 +117,20 @@ export function mountSpoor(app, { getConfig, saveConfig, requireAuth, DATA_DIR, 
   let sdb = null;
   const spoorDb = () => (sdb ||= openSpoorDb(DATA_DIR));
   const clicked = new Map(); // nr → { at, rt } delays seen when someone opened a Belgian train
+  const delays = createDelayStore(); // delays read from departure boards
+  const stockSeen = new Map(); // nr → { type, day }: rolling stock of Belgian trains, when known
+  let harvestList = null, harvestFor = null, harvestCursor = 0, lastHarvest = 0;
+  // Read the next departure board in the rotation (non-blocking, at most every 30 s).
+  function harvest(index, now = Date.now()) {
+    if (now - lastHarvest < HARVEST_EVERY_MS) return;
+    lastHarvest = now;
+    if (harvestFor !== index) { harvestList = busiestStations(index, 30); harvestFor = index; }
+    if (!harvestList.length) return;
+    const uic = harvestList[harvestCursor++ % harvestList.length];
+    cache.get(`board:${uic}`, HARVEST_BOARD_TTL_MS, () => fetchIrailLiveboard(uic))
+      .then((r) => { delays.add(uic, r.value); ok('harvest', delays.size()); })
+      .catch((e) => fail('harvest', e.message));
+  }
 
   // ------------------------------------------------------------- stations
   let stationNames = new Map(); // uic → display name (Dutch where we have it)
@@ -131,6 +156,37 @@ export function mountSpoor(app, { getConfig, saveConfig, requireAuth, DATA_DIR, 
     try { const list = JSON.parse(fs.readFileSync(stationsFile, 'utf8')); stationNames = new Map(list.map((s) => [s.uic, s.name])); return list; } catch { return null; }
   }
 
+  // Station name (Dutch or French, as in a disruption text) → UIC. Tries the full
+  // name, then without its last words ("Nijvel wijzigen" → "Nijvel").
+  let nameIndex = null, nameIndexFor = null;
+  function uicByName(name, index) {
+    if (nameIndexFor !== stationNames || !nameIndex) {
+      nameIndex = new Map();
+      for (const s of index?.stations || []) nameIndex.set(normName(s[1]), s[0]);
+      for (const [uic, n] of stationNames) nameIndex.set(normName(n), uic);
+      nameIndexFor = stationNames;
+    }
+    const words = String(name).split(/\s+/);
+    for (let k = words.length; k > 0; k--) {
+      const u = nameIndex.get(normName(words.slice(0, k).join(' ')));
+      if (u) return u;
+    }
+    return null;
+  }
+
+  // Yesterday's punctuality (Infrabel), fetched once a day when the mode is used.
+  let punctTry = 0;
+  function ensurePunctuality(now = Date.now()) {
+    if (now - punctTry < PUNCTUALITY_RETRY_MS) return;
+    const yesterday = localDate(now - 86400000);
+    if ((spoorDb().punctualityLastDay() || '') >= yesterday) return;
+    punctTry = now;
+    fetchPunctuality().then((rows) => {
+      spoorDb().savePunctuality(rows);
+      ok('punctuality', rows.length);
+    }).catch((e) => { sourceState.punctuality = { ...fresh(), lastError: e.message }; });
+  }
+
   // ------------------------------------------------------------- live trains
   let tripToNr = null, tripIndexRef = null;
   async function beRealtime(index) {
@@ -150,10 +206,27 @@ export function mountSpoor(app, { getConfig, saveConfig, requireAuth, DATA_DIR, 
       if (now - v.at > CLICK_DELAY_TTL_MS) clicked.delete(nr);
       else if (!out.has(nr)) out.set(nr, v.rt);
     }
+    // then the delays read from the departure boards
+    for (const [nr, v] of delays.realtime(now)) if (!out.has(nr)) out.set(nr, v);
     return out;
   }
 
-  async function collectTrains(now = Date.now()) {
+  // The Belgian timetable with everything needed to place its trains, or null.
+  async function beContext(now = Date.now()) {
+    if (cfg().beEnabled === false) return null;
+    const index = getTimetable().get(now);
+    if (!index) return null;
+    if (!stationNames.size && !stationsFromDisk()) loadStations().catch(() => {});
+    if (!cfg().beRtUrl) harvest(index, now); // the official feed makes the boards unnecessary
+    const graph = railGeo.get(index.stations);
+    return {
+      index, rt: await beRealtime(index),
+      pathFor: graph ? trackBetween(graph, index.stations) : null,
+      nameOf: (uic, fb) => stationNames.get(uic) || fb
+    };
+  }
+
+  async function collectTrains(now = Date.now(), { ahead = false } = {}) {
     const c = cfg();
     const errors = {};
     let gps = [];
@@ -167,16 +240,13 @@ export function mountSpoor(app, { getConfig, saveConfig, requireAuth, DATA_DIR, 
 
     let est = [];
     if (c.beEnabled !== false) {
-      const tt = getTimetable();
-      const index = tt.get(now);
-      const s = tt.status();
-      if (!index) errors.be = s.lastError || 'loading timetable';
+      const s = getTimetable().status();
+      const ctx = await beContext(now);
+      if (!ctx) errors.be = s.lastError || 'loading timetable';
       else {
-        // Dutch station names (the NMBS timetable is in French): from disk, else load once
-        if (!stationNames.size && !stationsFromDisk()) loadStations().catch(() => {});
-        const rt = await beRealtime(index);
-        const graph = railGeo.get(index.stations);
-        est = estimateTrains(index, now, { rtByNr: rt, nameOf: (uic, fb) => stationNames.get(uic) || fb, pathFor: graph ? trackBetween(graph, index.stations) : null });
+        // positions every 5 s until just past the next poll, for smooth movement
+        const aheadSec = ahead ? Array.from({ length: Math.ceil(pollMs(c) / 5000) + 2 }, (_, k) => (k + 1) * 5) : [];
+        est = estimateTrains(ctx.index, now, { rtByNr: ctx.rt, nameOf: ctx.nameOf, pathFor: ctx.pathFor, aheadSec });
         if (s.lastError) errors.be = s.lastError;
         ok('be', est.length);
       }
@@ -217,7 +287,7 @@ export function mountSpoor(app, { getConfig, saveConfig, requireAuth, DATA_DIR, 
   const requireEnabled = (req, res, next) => (cfg().enabled ? next() : res.status(404).json({ error: 'train mode is off' }));
 
   app.get('/api/spoor/trains', requireEnabled, async (req, res) => {
-    const { trains, errors } = await collectTrains();
+    const { trains, errors } = await collectTrains(Date.now(), { ahead: true });
     res.set('cache-control', 'no-store');
     res.json({ ts: Date.now(), pollSec: pollMs(cfg()) / 1000, trains, errors, timetable: timetable?.status() || null });
   });
@@ -274,7 +344,10 @@ export function mountSpoor(app, { getConfig, saveConfig, requireAuth, DATA_DIR, 
         clicked.set(nr, { at: Date.now(), rt: clickDelays(j) });
         const stock = cr.status === 'fulfilled' ? cr.value.value : null;
         const photo = stock?.type ? await photoFor(stock.type).catch(() => null) : null;
-        return res.json({ ...j, stock, photo, shape: journeyShape(j), stale: vr.value.stale });
+        if (stock?.type) stockSeen.set(nr, { type: stock.type, day: localDate(Date.now()) });
+        ensurePunctuality();
+        const history = punctualitySummary(spoorDb().punctuality(nr, 14));
+        return res.json({ ...j, stock, photo, history, shape: journeyShape(j), stale: vr.value.stale });
       }
       return res.status(404).json({ error: 'unknown country' });
     } catch (e) {
@@ -303,17 +376,46 @@ export function mountSpoor(app, { getConfig, saveConfig, requireAuth, DATA_DIR, 
       key ? cache.get('ns:disruptions', DISRUPTIONS_TTL_MS, () => fetchNsDisruptions(key)) : Promise.resolve({ value: [] }),
       cache.get('be:disruptions', DISRUPTIONS_TTL_MS, () => fetchIrailDisturbances('nl'))
     ]);
+    // Belgian items name their stretch: draw it along the track
+    const index = timetable?.get(Date.now());
+    const graph = index ? railGeo.get(index.stations) : null;
+    const beItems = (be.status === 'fulfilled' ? be.value.value : []).map((d) => {
+      if (d.resolved || !index) return { ...d, lines: [] };
+      const lines = [], done = new Set();
+      for (const [na, nb] of d.sections || []) {
+        const a = uicByName(na, index), b = uicByName(nb, index);
+        if (!a || !b || a === b || done.has(`${a}|${b}`)) continue;
+        done.add(`${a}|${b}`);
+        const A = index.stations.find((x) => x[0] === a), B = index.stations.find((x) => x[0] === b);
+        if (!A || !B) continue;
+        const p = graph ? railPath(graph, a, b, [[A[2], A[3]], [B[2], B[3]]]) : null;
+        lines.push((p ? p.pts : [[A[2], A[3]], [B[2], B[3]]]).map((q) => [+q[0].toFixed(5), +q[1].toFixed(5)]));
+      }
+      return { ...d, lines };
+    });
     res.json({
-      items: [...(nl.status === 'fulfilled' ? nl.value.value : []), ...(be.status === 'fulfilled' ? be.value.value : [])],
+      items: [...(nl.status === 'fulfilled' ? nl.value.value : []), ...beItems],
       errors: { ...(nl.status === 'rejected' ? { ns: nl.reason?.message } : key ? {} : { ns: 'no NS API key' }), ...(be.status === 'rejected' ? { irail: be.reason?.message } : {}) }
     });
+  });
+
+  // Engineering works this week on the Belgian network (Infrabel), for a map layer.
+  app.get('/api/spoor/works', requireEnabled, async (req, res) => {
+    const day = (ms) => new Date(ms).toLocaleDateString('sv-SE', { timeZone: 'Europe/Brussels' });
+    try {
+      const r = await cache.get('works', WORKS_TTL_MS, () => fetchWorks(day(Date.now()), day(Date.now() + 7 * 86400000)));
+      res.set('cache-control', 'public, max-age=900');
+      res.json({ items: r.value, stale: r.stale });
+    } catch (e) {
+      res.status(502).json({ error: e.message, items: [] });
+    }
   });
 
   // ------------------------------------------------------------- watchlist + stats (owner only)
   app.get('/api/spoor/watchlist', requireAuth, (req, res) => res.json({ items: spoorDb().watchlist(), tracking: !!cfg().track }));
   app.post('/api/spoor/watchlist', requireAuth, (req, res) => {
     const b = req.body || {};
-    const kind = ['nr', 'category', 'route'].includes(b.kind) ? b.kind : null;
+    const kind = ['nr', 'category', 'route', 'stock'].includes(b.kind) ? b.kind : null;
     const value = String(b.value || '').trim().slice(0, 60);
     if (!kind || !value) return res.status(400).json({ error: 'kind and value are required' });
     if (kind === 'nr' && !/^\d{1,6}$/.test(value)) return res.status(400).json({ error: 'a train number is 1-6 digits' });
@@ -329,40 +431,181 @@ export function mountSpoor(app, { getConfig, saveConfig, requireAuth, DATA_DIR, 
     res.json({ ...spoorDb().stats(days, localDate(Date.now())), tracking: !!cfg().track });
   });
 
-  // ------------------------------------------------------------- background tracker
-  // Off by default. When on, every trackSec: record which trains ran (statistics)
-  // and send watchlist notifications. Shares the caches above, so with the map open
-  // it costs no extra API calls.
-  let busy = false, lastRun = 0;
-  async function tick() {
-    const c = cfg();
-    if (busy || !c.enabled || !c.track || getConfig().safeMode) return;
-    if (Date.now() - lastRun < clampInt(c.trackSec, 30, 600, 60) * 1000) return;
-    busy = true; lastRun = Date.now();
+  // ------------------------------------------------------------- my journeys (owner only)
+  const UIC_RE = /^\d{7}$/, HHMM_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
+  async function nextConnections(c) {
+    const key = cfg().nsKey;
+    const useNs = key && c.from_uic.startsWith('84') && c.to_uic.startsWith('84');
+    const r = await cache.get(`conn:${c.from_uic}:${c.to_uic}:${useNs ? 'ns' : 'ir'}`, CONNECTIONS_TTL_MS,
+      () => (useNs ? fetchNsTrips(key, c.from_uic, c.to_uic) : fetchIrailConnections(c.from_uic, c.to_uic)));
+    return { source: useNs ? 'ns' : 'irail', connections: r.value, stale: r.stale };
+  }
+  const withNames = (c) => ({ ...c, from_name: stationNames.get(c.from_uic) || c.from_uic, to_name: stationNames.get(c.to_uic) || c.to_uic });
+  app.get('/api/spoor/commutes', requireAuth, async (req, res) => {
+    if (!stationNames.size && !stationsFromDisk()) await loadStations().catch(() => {});
+    res.json({ items: spoorDb().commutes().map(withNames) });
+  });
+  app.post('/api/spoor/commutes', requireAuth, (req, res) => {
+    const b = req.body || {};
+    const fromUic = String(b.fromUic || '').replace(/^0+/, ''), toUic = String(b.toUic || '').replace(/^0+/, '');
+    if (!UIC_RE.test(fromUic) || !UIC_RE.test(toUic) || fromUic === toUic) return res.status(400).json({ error: 'pick two different stations' });
+    if (!HHMM_RE.test(b.startTime || '') || !HHMM_RE.test(b.endTime || '') || b.startTime > b.endTime) return res.status(400).json({ error: 'times as HH:MM, start before end' });
+    if (spoorDb().commutes().length >= 20) return res.status(400).json({ error: 'at most 20 journeys' });
+    const id = spoorDb().addCommute({
+      fromUic, toUic, label: String(b.label || '').slice(0, 60), days: clampInt(b.days, 1, 127, 31),
+      startTime: b.startTime, endTime: b.endTime, minDelay: clampInt(b.minDelay, 1, 120, 5), notify: b.notify !== false
+    });
+    res.json({ id });
+  });
+  app.delete('/api/spoor/commutes/:id', requireAuth, (req, res) => res.json({ ok: spoorDb().removeCommute(parseInt(req.params.id, 10) || 0) }));
+  app.get('/api/spoor/commutes/:id/next', requireAuth, async (req, res) => {
+    const c = spoorDb().commute(parseInt(req.params.id, 10) || 0);
+    if (!c) return res.status(404).json({ error: 'no such journey' });
     try {
-      const { trains } = await collectTrains();
-      const day = localDate(Date.now());
-      const db = spoorDb();
-      db.recordTrains(day, trains);
-      if (notify) {
-        const watch = db.watchlist().filter((w) => w.notify);
-        for (const t of trains) {
-          for (const w of watch) {
-            if (!watchMatches(w, t)) continue;
-            const label = `${t.category || ''} ${t.nr}`.trim();
-            const route = t.origin && t.destination ? `${t.origin} → ${t.destination}` : (t.country === 'NL' ? 'NS' : 'NMBS/SNCB');
-            if (db.firstAlert(`${w.id}:${t.id}:${day}`, day)) {
-              notify({ key: `spoor:${w.id}:${t.id}`, kind: 'train', title: `🚆 ${label}${w.label ? ` (${w.label})` : ''}`, message: `${route} is on its way.` });
-            }
-            if (w.min_delay && Number.isFinite(t.delayMin) && t.delayMin >= w.min_delay && db.firstAlert(`${w.id}:${t.id}:${day}:late`, day)) {
-              notify({ key: `spoor:${w.id}:${t.id}:late`, kind: 'train', title: `🚆 ${label} +${t.delayMin} min`, message: `${route} is running ${t.delayMin} minutes late.` });
-            }
+      res.set('cache-control', 'no-store');
+      res.json(await nextConnections(c));
+    } catch (e) { res.status(502).json({ error: e.message, connections: [] }); }
+  });
+
+  // ------------------------------------------------------------- passing alarm (owner only)
+  // A spot can be someone's home: only ever served to the logged-in owner.
+  const sectionsCache = new Map(); // spot id → { index, pathOk, sections }
+  function sectionsFor(spot, ctx) {
+    const c = sectionsCache.get(spot.id);
+    if (c && c.index === ctx.index && c.withTrack === !!ctx.pathFor) return c.sections;
+    const sections = spotSections(ctx.index, spot, ctx.pathFor);
+    sectionsCache.set(spot.id, { index: ctx.index, withTrack: !!ctx.pathFor, sections });
+    return sections;
+  }
+  async function passagesFor(spots, now = Date.now(), horizonS = 3600) {
+    const ctx = await beContext(now);
+    if (!ctx) return null;
+    return spots.map((s) => {
+      const sections = sectionsFor(s, ctx);
+      return {
+      ...s,
+      onTrack: sections.size > 0,
+      passages: upcomingPassages(ctx.index, sections, Math.floor(now / 1000), { rtByNr: ctx.rt, pathFor: ctx.pathFor, nameOf: ctx.nameOf, horizonS }).slice(0, 15)
+        .map((p) => ({ ...p, stockType: stockSeen.get(p.nr)?.type || null }))
+      };
+    });
+  }
+  app.get('/api/spoor/spots', requireAuth, requireEnabled, async (req, res) => {
+    const spots = spoorDb().spots();
+    const withPassages = spots.length ? await passagesFor(spots) : [];
+    res.set('cache-control', 'no-store');
+    res.json({ items: withPassages || spots.map((s) => ({ ...s, passages: [] })), loading: !withPassages && spots.length > 0 });
+  });
+  app.post('/api/spoor/spots', requireAuth, (req, res) => {
+    const b = req.body || {};
+    const lat = Number(b.lat), lon = Number(b.lon);
+    // Belgium and its surroundings: the estimate (and so the alarm) only covers Belgian trains
+    if (!(lat > 49 && lat < 52.5 && lon > 2 && lon < 7)) return res.status(400).json({ error: 'pick a point near the Belgian railway' });
+    if (spoorDb().spots().length >= 10) return res.status(400).json({ error: 'at most 10 points' });
+    const id = spoorDb().addSpot({ label: String(b.label || '').slice(0, 60), lat: +lat.toFixed(6), lon: +lon.toFixed(6), leadMin: clampInt(b.leadMin, 1, 60, 5), notify: b.notify === true });
+    res.json({ id });
+  });
+  app.delete('/api/spoor/spots/:id', requireAuth, (req, res) => {
+    const id = parseInt(req.params.id, 10) || 0;
+    sectionsCache.delete(id);
+    res.json({ ok: spoorDb().removeSpot(id) });
+  });
+
+  // ------------------------------------------------------------- background jobs
+  // All opt-in, all respecting safeMode:
+  //   - tracking (Settings: keep train statistics): every trackSec, record which
+  //     trains ran and send watchlist notifications; with a 'stock' watch it also
+  //     looks up the rolling stock of a few Belgian trains per round
+  //   - journeys with notifications: only inside their time window, every 2 min
+  //   - passing points with notifications: every minute
+  // They share the caches above, so with the map open they cost few extra calls.
+  let busy = false, lastRun = 0, lastCommutes = 0, lastSpots = 0, lastPruneDay = '';
+  const STOCK_LOOKUPS_PER_ROUND = 4;
+  async function lookUpStock(trains, day) {
+    let n = 0;
+    for (const t of trains) {
+      if (t.country !== 'BE' || n >= STOCK_LOOKUPS_PER_ROUND) continue;
+      const seen = stockSeen.get(t.nr);
+      if (seen && seen.day === day) continue;
+      n++;
+      try {
+        const r = await cache.get(`be:comp:${t.nr}`, 30 * 60 * 1000, () => fetchIrailComposition(t.nr));
+        stockSeen.set(t.nr, { type: r.value?.type || '', day });
+      } catch { stockSeen.set(t.nr, { type: '', day }); }
+    }
+    for (const [nr, v] of stockSeen) if (v.day !== day) stockSeen.delete(nr);
+  }
+  async function trackRound(c) {
+    const { trains } = await collectTrains();
+    const day = localDate(Date.now());
+    const db = spoorDb();
+    db.recordTrains(day, trains);
+    const watch = db.watchlist().filter((w) => w.notify);
+    if (watch.some((w) => w.kind === 'stock')) await lookUpStock(trains, day);
+    for (const t of trains) t.stockType = stockSeen.get(t.nr)?.type || null;
+    if (notify) {
+      for (const t of trains) {
+        for (const w of watch) {
+          if (!watchMatches(w, t)) continue;
+          const label = `${t.category || ''} ${t.nr}`.trim();
+          const route = t.origin && t.destination ? `${t.origin} → ${t.destination}` : (t.country === 'NL' ? 'NS' : 'NMBS/SNCB');
+          const stock = t.stockType ? ` (${t.stockType})` : '';
+          if (db.firstAlert(`${w.id}:${t.id}:${day}`, day)) {
+            notify({ key: `spoor:${w.id}:${t.id}`, kind: 'train', title: `🚆 ${label}${stock}${w.label ? ` (${w.label})` : ''}`, message: `${route} is on its way.` });
+          }
+          if (w.min_delay && Number.isFinite(t.delayMin) && t.delayMin >= w.min_delay && db.firstAlert(`${w.id}:${t.id}:${day}:late`, day)) {
+            notify({ key: `spoor:${w.id}:${t.id}:late`, kind: 'train', title: `🚆 ${label} +${t.delayMin} min`, message: `${route} is running ${t.delayMin} minutes late.` });
           }
         }
       }
-      db.prune(clampInt(c.keepDays, 1, 730, 90), day);
+    }
+    db.prune(clampInt(c.keepDays, 1, 730, 90), day);
+  }
+  async function commuteRound() {
+    const now = Date.now(), day = localDate(now), db = spoorDb();
+    for (const c of db.commutes()) {
+      if (!c.notify || !commuteActive(c, now)) continue;
+      try {
+        const { connections } = await nextConnections(c);
+        for (const a of commuteAlerts(c, connections, now)) {
+          if (db.firstAlert(a.key, day)) notify({ key: `spoor:${a.key}`, kind: 'train', title: a.title, message: a.message });
+        }
+      } catch (e) { log.warn?.(`[spoor] journey ${c.id}: ${e.message}`); }
+    }
+  }
+  async function spotRound() {
+    const now = Date.now(), day = localDate(now), db = spoorDb();
+    const spots = db.spots().filter((x) => x.notify);
+    if (!spots.length) return;
+    const list = await passagesFor(spots, now, 3600);
+    for (const sp of list || []) {
+      for (const p of sp.passages) {
+        const inS = p.at - Math.floor(now / 1000);
+        if (inS < 0 || inS > sp.lead_min * 60) continue;
+        if (!db.firstAlert(`spot:${sp.id}:${p.nr}:${day}:${Math.floor(p.at / 1800)}`, day)) continue;
+        const when = new Date(p.at * 1000).toLocaleTimeString('nl-BE', { timeZone: 'Europe/Brussels', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+        notify({
+          key: `spoor:spot:${sp.id}:${p.nr}`, kind: 'train',
+          title: `🚆 ${p.category} ${p.nr}${p.stockType ? ` (${p.stockType})` : ''} → ${sp.label || 'passing point'} in ${Math.max(1, Math.round(inS / 60))} min`,
+          message: `${p.origin} → ${p.destination}, passes at about ${when}${p.delayMin > 0 ? ` (+${p.delayMin} min)` : ''}. Estimated from the timetable${p.realtime ? ' and live delays' : ''}.`
+        });
+      }
+    }
+  }
+  async function tick() {
+    const c = cfg();
+    if (busy || !c.enabled || getConfig().safeMode) return;
+    busy = true;
+    const now = Date.now();
+    try {
+      if (c.track && now - lastRun >= clampInt(c.trackSec, 30, 600, 60) * 1000) { lastRun = now; await trackRound(c); }
+      if (notify && now - lastCommutes >= 120000) { lastCommutes = now; await commuteRound(); }
+      if (notify && now - lastSpots >= 60000) { lastSpots = now; await spotRound(); }
+      // once a day, also without tracking: drop old alert keys and statistics
+      const today = localDate(now);
+      if (today !== lastPruneDay && sdb) { lastPruneDay = today; sdb.prune(clampInt(c.keepDays, 1, 730, 90), today); }
     } catch (e) {
-      log.warn?.(`[spoor] tracker: ${e.message}`);
+      log.warn?.(`[spoor] background: ${e.message}`);
     } finally { busy = false; }
   }
   const timer = setInterval(() => { tick(); }, 15000);
