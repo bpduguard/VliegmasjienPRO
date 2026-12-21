@@ -24,6 +24,9 @@ const state = {
 
 const $ = (sel) => document.querySelector(sel);
 const $$ = (sel) => [...document.querySelectorAll(sel)];
+// Map tools shared by every app mode (weather, measuring, the news ticker): an ES
+// module, loaded once at start.
+const sharedTools = import('./shared/maptools.js');
 
 // Escape untrusted text before putting it in innerHTML / tooltips. Aircraft
 // callsigns are broadcast over the air (attacker-controlled), and operator /
@@ -240,6 +243,11 @@ const I18N = {
     'navcat.notify': '🔔 Notificaties', 'navcat.detect': '🛰️ Detecties',
     'navcat.layers': '🗺️ Kaartlagen', 'navcat.aircraft': '✈️ Vliegtuigdata',
     'navcat.storage': '💾 Opslag & backup', 'navcat.ai': '✨ AI-assistent', 'navcat.system': '🩺 Systeem',
+    'navgrp.general': 'Algemeen', 'grp.general': '<span class="cat-ico">⚙️</span> Algemeen',
+    'grp.vlieg': '<span class="cat-ico">✈️</span> VliegmasjienPRO', 'grp.spoor': '<span class="cat-ico">🚆</span> SpoormasjienPRO',
+    'navcat.flightdisplay': '🖥️ Weergave vluchten', 'cat.flightdisplay': '<span class="cat-ico">🖥️</span> Weergave vluchten',
+    'navcat.spoor': '🚆 Treinen', 'cat.spoor': '<span class="cat-ico">🚆</span> Treinmodus',
+    'set.spoor.ownsave': 'Deze instellingen hebben hun eigen Opslaan-knop hieronder; “Instellingen opslaan” hierboven geldt voor de algemene en VliegmasjienPRO-instellingen.',
     'cat.ai': '<span class="cat-ico">✨</span> AI-assistent',
     'cat.system': '<span class="cat-ico">🩺</span> Systeem &amp; monitoring',
     'set.kiosk.title': 'Kioskmodus',
@@ -626,34 +634,13 @@ L.control.layers({ Dark: darkTiles, Light: lightTiles }, {}, { position: 'bottom
 let receiverMarker = null;
 let centeredOnce = false;
 
-// weather overlays
-const weatherLayers = [];
-async function enableWeather() {
-  try {
-    const rv = await (await fetch('/api/weather/rainviewer')).json();
-    const frame = rv?.radar?.past?.slice(-1)[0];
-    if (frame) {
-      const radar = L.tileLayer(`${rv.host}${frame.path}/256/{z}/{x}/{y}/4/1_1.png`, {
-        opacity: 0.7, attribution: 'Radar &copy; RainViewer'
-      }).addTo(map);
-      weatherLayers.push(radar);
-    }
-  } catch (e) { console.warn('rainviewer failed', e); }
-  if (state.config?.weather?.hasOwmKey) {
-    const clouds = L.tileLayer('/api/weather/owm/clouds_new/{z}/{x}/{y}', { opacity: 0.5 }).addTo(map);
-    weatherLayers.push(clouds);
-  }
-}
-function disableWeather() {
-  weatherLayers.forEach((l) => map.removeLayer(l));
-  weatherLayers.length = 0;
-}
-$('#weather-toggle').addEventListener('change', (e) => {
+// weather overlays (RainViewer radar + OWM clouds), shared with the other modes
+let weatherTool = null;
+$('#weather-toggle').addEventListener('change', async (e) => {
   state.weatherOn = e.target.checked;
-  if (state.weatherOn) enableWeather(); else disableWeather();
+  weatherTool ||= (await sharedTools).createWeather(map, { owmClouds: () => !!state.config?.weather?.hasOwmKey });
+  weatherTool.set(state.weatherOn && e.target.checked);
 });
-// refresh radar frame every 5 min while enabled
-setInterval(() => { if (state.weatherOn) { disableWeather(); enableWeather(); } }, 300000);
 
 $('#labels-toggle').addEventListener('change', (e) => {
   state.showLabels = e.target.checked;
@@ -1701,44 +1688,13 @@ $('#terminator-toggle').addEventListener('change', (e) => {
 });
 
 // ----------------------------------------------------------------- measure tool
-const measureLayer = L.layerGroup();
-let measurePts = [];
-function mHaversineKm(a, b) {
-  const R = 6371, dLat = (b[0] - a[0]) * DEG, dLon = (b[1] - a[1]) * DEG;
-  const h = Math.sin(dLat / 2) ** 2 + Math.cos(a[0] * DEG) * Math.cos(b[0] * DEG) * Math.sin(dLon / 2) ** 2;
-  return 2 * R * Math.asin(Math.sqrt(h));
-}
-function mBearing(a, b) {
-  const dl = (b[1] - a[1]) * DEG, f1 = a[0] * DEG, f2 = b[0] * DEG;
-  const y = Math.sin(dl) * Math.cos(f2), x = Math.cos(f1) * Math.sin(f2) - Math.sin(f1) * Math.cos(f2) * Math.cos(dl);
-  return (Math.atan2(y, x) / DEG + 360) % 360;
-}
-function redrawMeasure() {
-  measureLayer.clearLayers();
-  for (const p of measurePts) dotMarker(p, { radius: 4, color: '#38bdf8', weight: 2, fillColor: '#38bdf8', fillOpacity: 1 }).addTo(measureLayer);
-  if (measurePts.length >= 2) {
-    L.polyline(measurePts, { color: '#38bdf8', weight: 2, dashArray: '5 5' }).addTo(measureLayer);
-    let total = 0;
-    for (let i = 1; i < measurePts.length; i++) total += mHaversineKm(measurePts[i - 1], measurePts[i]);
-    const last = measurePts[measurePts.length - 1], prev = measurePts[measurePts.length - 2];
-    const label = `${total.toFixed(2)} km · ${Math.round(mBearing(prev, last))}°`;
-    L.marker(last, { interactive: false, icon: L.divIcon({ className: 'measure-label', html: esc(label), iconSize: [130, 20], iconAnchor: [-8, 10] }) }).addTo(measureLayer);
-  }
-}
-function onMeasureClick(e) { measurePts.push([e.latlng.lat, e.latlng.lng]); redrawMeasure(); }
-function clearMeasure() { measurePts = []; redrawMeasure(); }
-$('#measure-toggle').addEventListener('change', (e) => {
+// Shared with the other modes (js/shared/maptools.js): click points for the distance
+// and bearing, right-click to start over.
+let measureTool = null;
+$('#measure-toggle').addEventListener('change', async (e) => {
   state.measureOn = e.target.checked;
-  if (state.measureOn) {
-    measurePts = []; redrawMeasure(); measureLayer.addTo(map);
-    map.on('click', onMeasureClick);
-    map.on('contextmenu', clearMeasure); // right-click to start over
-    L.DomUtil.addClass(map.getContainer(), 'measuring');
-  } else {
-    map.off('click', onMeasureClick); map.off('contextmenu', clearMeasure);
-    map.removeLayer(measureLayer); measurePts = [];
-    L.DomUtil.removeClass(map.getContainer(), 'measuring');
-  }
+  measureTool ||= (await sharedTools).createMeasure(map);
+  measureTool.set(state.measureOn && e.target.checked);
   refreshLayersBtn();
 });
 
@@ -3178,58 +3134,42 @@ document.addEventListener('vmp:modechange', onStreamVisibility);
 
 // ----------------------------------------------------------------- news ticker
 // Optional rolling feed just below the toolbar: recent events (new catches, watchlist
-// hits, weather warnings, alerts/detections, aircraft on approach), newest on top.
-// Click an item to select that aircraft. Fed by the SSE 'alert' + 'ticker' events.
-// tickerLog is the full recent history (kept regardless of the on-map toggle, so the
-// Kiosk "news" scene has data); the on-map ticker derives a pruned view from it.
-const TICKER_LOG_MAX = 12;
-let tickerLog = [];
-let tickerLastSig = null;
+// hits, weather warnings, alerts/detections, aircraft on approach, and the events of
+// the other modes, such as SpoormasjienPRO trains), newest on top. Click an item to
+// select that aircraft (or switch to the train map for a train). Fed by the SSE
+// 'alert' + 'ticker' events. The log and the view live in js/shared/maptools.js,
+// shared by every mode; the Kiosk "news" scene reads the same log.
+const tickerLog = (window.vmpTickerLog ||= []);
 const tickerEnabled = () => !!$('#ticker-toggle')?.checked;
 const tickerMax = () => Math.max(1, Math.min(10, state.config?.ticker?.maxItems || 5));
 const tickerAutoHideMs = () => Math.max(0, state.config?.ticker?.autoHideSec || 0) * 1000;
 function pushTicker(ev) {
   if (!ev) return;
-  tickerLog.unshift({ ts: ev.ts || Date.now(), title: ev.title || ev.message || 'Event', hex: ev.hex || null });
-  if (tickerLog.length > TICKER_LOG_MAX) tickerLog.length = TICKER_LOG_MAX;
-  renderTicker();
+  sharedTools.then((m) => m.publishTicker({ ...ev, mode: ev.mode || (ev.kind === 'train' ? 'spoor' : 'vlieg') }));
 }
-// What the on-map ticker should show now: the aircraft is still on the map (items
-// without a hex, e.g. weather, are kept), within the auto-hide window, capped to max.
-function visibleTickerItems() {
-  const now = Date.now(), ah = tickerAutoHideMs();
-  return tickerLog
-    .filter((it) => (!it.hex || state.aircraft.has(it.hex)) && (ah === 0 || now - it.ts < ah))
-    .slice(0, tickerMax());
-}
-function renderTicker() {
-  const el = $('#ticker');
-  if (!el) return;
-  const items = tickerEnabled() ? visibleTickerItems() : [];
-  const sig = items.map((it) => `${it.ts}:${it.hex || ''}`).join('|');
-  if (sig === tickerLastSig) return; // unchanged -> don't rebuild (so items don't re-animate every sweep)
-  tickerLastSig = sig;
-  if (!items.length) { el.classList.add('hidden'); el.innerHTML = ''; return; }
-  el.classList.remove('hidden');
-  el.innerHTML = items.map((it) => {
-    const t = new Date(it.ts);
-    const hhmm = `${String(t.getHours()).padStart(2, '0')}:${String(t.getMinutes()).padStart(2, '0')}`;
-    const clk = it.hex ? ' tick-click' : '';
-    return `<button type="button" class="tick-item${clk}" data-hex="${it.hex ? esc(it.hex) : ''}">`
-      + `<span class="tick-time">${hhmm}</span><span class="tick-text">${esc(it.title)}</span></button>`;
-  }).join('');
-}
-// Keep it current: drop items whose aircraft left the map, and expire aged-out ones.
-// Runs once a second (for the auto-hide window) and on every aircraft update.
+let tickerView = null;
+sharedTools.then((m) => {
+  tickerView = m.createTickerView($('#ticker'), {
+    enabled: tickerEnabled, max: tickerMax, autoHideMs: tickerAutoHideMs,
+    // flight items: only while the aircraft is still on the map (weather etc. stay)
+    keep: (it) => it.mode !== 'vlieg' || !it.hex || state.aircraft.has(it.hex),
+    clickable: (it) => !!it.hex || (it.mode === 'spoor' && !!window.vmpModes),
+    onClick: (it) => {
+      if (!it) return;
+      if (it.mode === 'spoor') {
+        window.vmpModes?.setMode('spoor');
+        if (it.train) setTimeout(() => document.dispatchEvent(new CustomEvent('vmp:spoor-select', { detail: { id: it.train } })), 600);
+      } else if (it.hex && state.aircraft.has(it.hex)) selectAircraft(it.hex, true);
+      else toast({ kind: 'test', title: 'News ticker', message: 'That aircraft is no longer in view.' });
+    }
+  });
+});
+function renderTicker() { tickerView?.render(); }
 function sweepTicker() { renderTicker(); }
-setInterval(sweepTicker, 1000);
-$('#ticker')?.addEventListener('click', (e) => {
-  const item = e.target.closest('.tick-click');
-  if (!item) return;
-  const hex = item.dataset.hex;
-  if (!hex) return;
-  if (state.aircraft.has(hex)) selectAircraft(hex, true);
-  else toast({ kind: 'test', title: 'News ticker', message: 'That aircraft is no longer in view.' });
+// another mode's ticker asks for a flight: switch back and select it
+document.addEventListener('vmp:select-aircraft', (e) => {
+  const hex = e.detail?.hex;
+  if (hex && state.aircraft.has(hex)) selectAircraft(hex, true);
 });
 $('#ticker-toggle')?.addEventListener('change', () => { renderTicker(); refreshLayersBtn(); });
 

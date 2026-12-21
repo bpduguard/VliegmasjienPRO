@@ -34,7 +34,9 @@ import { mergeStations } from './stations.js';
 import { createTimetable, localDate } from './gtfs.js';
 import { fetchTripUpdates, delaysByTrain } from './gtfsrt.js';
 import { estimateTrains } from './estimate.js';
-import { createRailGeo, railPath, stretchLine, normName, buildNsRailGraph, simplify } from './railgeo.js';
+import { createRailGeo, railPath, nodePath, stretchLine, normName, buildNsRailGraph, simplify } from './railgeo.js';
+import { createLayerStore, eraNlCodes, fetchTodayPunctuality, fetchIncidents, fetchCauses, fetchPlatforms } from './infra.js';
+import { fetchTransitousTrips } from './transitous.js';
 import { createPhotoLookup } from './photos.js';
 import { openSpoorDb, watchMatches } from './db.js';
 
@@ -52,6 +54,10 @@ const COMPOSITION_TTL_MS = 10 * 60 * 1000;
 const CROWDING_TTL_MS = 60 * 60 * 1000;
 const OVFIETS_TTL_MS = 2 * 60 * 1000;
 const PRICE_TTL_MS = 24 * 3600 * 1000;
+const TODAY_TTL_MS = 10 * 60 * 1000;
+const NETSTATS_TTL_MS = 12 * 3600 * 1000;
+const PLATFORMS_TTL_MS = 7 * 24 * 3600 * 1000;
+const WORKS_DAYS = [1, 7, 30, 90];
 
 // Clamp the poll interval: the NS API allows a limited number of calls, and train
 // positions don't change much faster than this anyway.
@@ -98,7 +104,7 @@ export function clickDelays(journey) {
   return { cancelled: false, delay: null, stops };
 }
 
-export function mountSpoor(app, { getConfig, saveConfig, requireAuth, DATA_DIR, notify = null, log = console }) {
+export function mountSpoor(app, { getConfig, saveConfig, requireAuth, DATA_DIR, notify = null, ticker = null, log = console }) {
   const cache = createCache();
   const cfg = () => getConfig().spoor || {};
   const stationsFile = path.join(DATA_DIR, 'spoor-stations.json');
@@ -115,6 +121,7 @@ export function mountSpoor(app, { getConfig, saveConfig, requireAuth, DATA_DIR, 
     return timetable;
   };
   const photoFor = createPhotoLookup({ dataDir: DATA_DIR });
+  const layerStore = createLayerStore({ dataDir: DATA_DIR, log });
   const railGeo = createRailGeo({ dataDir: DATA_DIR, log });
   // The Dutch network (NS Spoorkaart API): only with an NS key subscribed to it.
   const nsRailGeo = createRailGeo({
@@ -412,18 +419,82 @@ export function mountSpoor(app, { getConfig, saveConfig, requireAuth, DATA_DIR, 
         cache.get(`ns:ovfiets:${code}`, OVFIETS_TTL_MS, () => fetchNsOvFiets(key, code))
       ]) : [];
       res.set('cache-control', 'no-store');
+      // Belgian stations: platform heights (Infrabel)
+      const platforms = uic.startsWith('88')
+        ? await cache.get('be:platforms', PLATFORMS_TTL_MS, () => fetchPlatforms(normName)).then((x) => platformsFor(x.value, uic), () => null) : null;
       res.json({
         uic, name: stationNames.get(uic) || '', source: useNs ? 'ns' : 'irail', canArrivals: !!useNs, arrivals, departures: r.value, stale: r.stale,
         disruptions: dr?.status === 'fulfilled' ? dr.value.value : [],
-        ovfiets: fr?.status === 'fulfilled' ? fr.value.value : null
+        ovfiets: fr?.status === 'fulfilled' ? fr.value.value : null,
+        platforms
       });
     } catch (e) {
       res.status(502).json({ error: e.message, departures: [] });
     }
   });
 
+  // Infrabel names stations in capitals, in Dutch or French: try every name we know.
+  function platformsFor(byName, uic) {
+    if (!byName) return null;
+    if (!stationList) stationsFromDisk();
+    const s = stationList?.find((x) => x.uic === uic);
+    for (const n of [stationNames.get(uic), s?.name].filter(Boolean)) {
+      const hit = byName[normName(n)] || byName[normName(String(n).replace(/-/g, ' '))];
+      if (hit) return hit;
+    }
+    return null;
+  }
+
+  // ------------------------------------------------------------- map layers
+  // Slow-changing open data, cached on disk (infra.js). The ERA speed sections in
+  // the Netherlands follow the track on the NS map where both ends are NS stations.
+  let speedFor = { graph: undefined, data: null, out: null };
+  function speedLines(data) {
+    const g = nsGraph();
+    if (speedFor.data === data && speedFor.graph === g) return speedFor.out;
+    const out = data.map((x) => {
+      if (x.country !== 'NL' || !g) return x;
+      const c = eraNlCodes(x.id);
+      const p = c && g.adj.has(c[0]) && g.adj.has(c[1]) ? nodePath(g, c[0], c[1], [x.pts[0], x.pts[x.pts.length - 1]]) : null;
+      return p ? { ...x, pts: simplify(p.pts, 0.01).map((q) => [+q[0].toFixed(5), +q[1].toFixed(5)]), onTrack: true } : x;
+    });
+    speedFor = { graph: g, data, out };
+    return out;
+  }
+  app.get('/api/spoor/layer/:name', requireEnabled, async (req, res) => {
+    const name = String(req.params.name);
+    try {
+      if (name === 'ovfiets') { // NS: every OV-fiets location with the bikes there now
+        const key = cfg().nsKey;
+        if (!key) return res.status(404).json({ error: 'no NS API key', items: [] });
+        const r = await cache.get('ns:ovfiets:all', OVFIETS_TTL_MS, () => fetchNsOvFiets(key));
+        res.set('cache-control', 'public, max-age=60');
+        return res.json({ items: r.value, stale: r.stale });
+      }
+      if (!layerStore.has(name)) return res.status(404).json({ error: 'unknown layer' });
+      const r = await layerStore.get(name);
+      res.set('cache-control', 'public, max-age=3600');
+      res.json({ items: name === 'speed' ? speedLines(r.data) : r.data, at: r.at, stale: r.stale });
+    } catch (e) {
+      res.status(502).json({ error: e.message, items: [] });
+    }
+  });
+
+  // Belgian network today and lately (Infrabel): punctuality per hour, the main
+  // incidents and who caused the delays per month.
+  app.get('/api/spoor/network', requireEnabled, async (req, res) => {
+    const [today, incidents, causes] = await Promise.allSettled([
+      cache.get('be:today', TODAY_TTL_MS, () => fetchTodayPunctuality()),
+      cache.get('be:incidents', NETSTATS_TTL_MS, () => fetchIncidents()),
+      cache.get('be:causes', NETSTATS_TTL_MS, () => fetchCauses())
+    ]);
+    const v = (x) => (x.status === 'fulfilled' ? x.value.value : null);
+    res.set('cache-control', 'public, max-age=300');
+    res.json({ today: v(today), incidents: v(incidents), causes: v(causes) });
+  });
+
   let stretchFor = {}; // disruption stretches drawn for this timetable + track graph
-  app.get('/api/spoor/disruptions', requireEnabled, async (req, res) => {
+  async function disruptionsData() {
     const key = cfg().nsKey;
     const [nl, be] = await Promise.allSettled([
       key ? cache.get('ns:disruptions', DISRUPTIONS_TTL_MS, () => fetchNsDisruptions(key)) : Promise.resolve({ value: { items: [], calamities: [] } }),
@@ -462,18 +533,42 @@ export function mountSpoor(app, { getConfig, saveConfig, requireAuth, DATA_DIR, 
       }
       return { ...d, lines };
     });
-    res.json({
+    const out = {
       items: [...nlItems, ...beItems],
       calamities: nl.status === 'fulfilled' ? nl.value.value.calamities : [],
       errors: { ...(nl.status === 'rejected' ? { ns: nl.reason?.message } : key ? {} : { ns: 'no NS API key' }), ...(be.status === 'rejected' ? { irail: be.reason?.message } : {}) }
-    });
-  });
+    };
+    announce(out);
+    return out;
+  }
+  app.get('/api/spoor/disruptions', requireEnabled, async (req, res) => res.json(await disruptionsData()));
+
+  // News ticker (both modes): new disruptions and calamities, once each. The first
+  // look after a start only learns what is already going on.
+  const announced = new Set();
+  let announceSeeded = false;
+  function announce({ items, calamities }) {
+    const fresh = [];
+    for (const c of calamities || []) { const k = `cal:${c.id || c.title}`; if (!announced.has(k)) { announced.add(k); fresh.push({ title: `📢 ${c.title}` }); } }
+    for (const d of items || []) {
+      if (d.resolved || d.planned) continue;
+      const k = `disr:${d.id || d.title}`;
+      if (announced.has(k)) continue;
+      announced.add(k);
+      fresh.push({ title: `⚠️ ${d.title}` });
+    }
+    if (announced.size > 2000) announced.clear();
+    if (!announceSeeded) { announceSeeded = true; return; }
+    if (ticker) for (const f of fresh.slice(0, 5)) ticker({ kind: 'spoor', mode: 'spoor', title: f.title.slice(0, 160) });
+  }
 
   // Engineering works this week on the Belgian network (Infrabel), for a map layer.
+  // ?days=1|7|30|90: from today up to that many days ahead (long-term planning).
   app.get('/api/spoor/works', requireEnabled, async (req, res) => {
     const day = (ms) => new Date(ms).toLocaleDateString('sv-SE', { timeZone: 'Europe/Brussels' });
+    const days = WORKS_DAYS.includes(Number(req.query.days)) ? Number(req.query.days) : 7;
     try {
-      const r = await cache.get('works', WORKS_TTL_MS, () => fetchWorks(day(Date.now()), day(Date.now() + 7 * 86400000)));
+      const r = await cache.get(`works:${days}`, WORKS_TTL_MS, () => fetchWorks(day(Date.now()), day(Date.now() + days * 86400000)));
       res.set('cache-control', 'public, max-age=900');
       res.json({ items: r.value, stale: r.stale });
     } catch (e) {
@@ -503,11 +598,34 @@ export function mountSpoor(app, { getConfig, saveConfig, requireAuth, DATA_DIR, 
 
   // ------------------------------------------------------------- my journeys (owner only)
   const UIC_RE = /^\d{7}$/, HHMM_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
+  // Planner per journey: NS within the Netherlands, iRail within Belgium, and
+  // Transitous (Europe-wide, MOTIS) across a border or outside NL/BE. When the
+  // first choice fails, Transitous is the fallback.
+  const countryOf = (uic) => (uic.startsWith('84') ? 'NL' : uic.startsWith('88') ? 'BE' : 'XX');
+  function plannerFor(c, key) {
+    const a = countryOf(c.from_uic), b = countryOf(c.to_uic);
+    if (a === 'NL' && b === 'NL' && key) return 'ns';
+    if (a === 'BE' && b === 'BE') return 'irail';
+    return 'transitous';
+  }
+  const posOf = (uic) => { if (!stationList) stationsFromDisk(); const s = stationList?.find((x) => x.uic === uic); return s ? { lat: s.lat, lon: s.lon } : null; };
   async function nextConnections(c) {
     const key = cfg().nsKey;
-    const useNs = key && c.from_uic.startsWith('84') && c.to_uic.startsWith('84');
-    const r = await cache.get(`conn:${c.from_uic}:${c.to_uic}:${useNs ? 'ns' : 'ir'}`, CONNECTIONS_TTL_MS,
-      () => (useNs ? fetchNsTrips(key, c.from_uic, c.to_uic) : fetchIrailConnections(c.from_uic, c.to_uic)));
+    let planner = plannerFor(c, key);
+    const viaTransitous = () => cache.get(`conn:${c.from_uic}:${c.to_uic}:tr`, CONNECTIONS_TTL_MS * 2, () => fetchTransitousTrips(posOf(c.from_uic), posOf(c.to_uic)));
+    let r;
+    try {
+      r = planner === 'transitous' ? await viaTransitous()
+        : await cache.get(`conn:${c.from_uic}:${c.to_uic}:${planner === 'ns' ? 'ns' : 'ir'}`, CONNECTIONS_TTL_MS,
+          () => (planner === 'ns' ? fetchNsTrips(key, c.from_uic, c.to_uic) : fetchIrailConnections(c.from_uic, c.to_uic)));
+      // iRail plans cross-border trips poorly; with nothing found, ask Transitous
+      if (planner !== 'transitous' && !r.value?.length) throw new Error('no connections');
+    } catch (e) {
+      if (planner === 'transitous') throw e;
+      planner = 'transitous';
+      r = await viaTransitous();
+    }
+    const useNs = planner === 'ns';
     // the NS single fare (2nd/1st class) between two Dutch stations
     let price = null;
     if (useNs) {
@@ -516,7 +634,7 @@ export function mountSpoor(app, { getConfig, saveConfig, requireAuth, DATA_DIR, 
       const a = code(c.from_uic), b = code(c.to_uic);
       if (a && b) price = await cache.get(`ns:price:${a}:${b}`, PRICE_TTL_MS, () => fetchNsPrice(key, a, b)).then((x) => x.value, () => null);
     }
-    return { source: useNs ? 'ns' : 'irail', connections: r.value, price, stale: r.stale };
+    return { source: planner, connections: r.value, price, stale: r.stale };
   }
   const withNames = (c) => ({ ...c, from_name: stationNames.get(c.from_uic) || c.from_uic, to_name: stationNames.get(c.to_uic) || c.to_uic });
   app.get('/api/spoor/commutes', requireAuth, async (req, res) => {
@@ -598,7 +716,7 @@ export function mountSpoor(app, { getConfig, saveConfig, requireAuth, DATA_DIR, 
   //   - journeys with notifications: only inside their time window, every 2 min
   //   - passing points with notifications: every minute
   // They share the caches above, so with the map open they cost few extra calls.
-  let busy = false, lastRun = 0, lastCommutes = 0, lastSpots = 0, lastPruneDay = '';
+  let busy = false, lastRun = 0, lastCommutes = 0, lastSpots = 0, lastDisr = 0, lastPruneDay = '';
   const STOCK_LOOKUPS_PER_ROUND = 4;
   async function lookUpStock(trains, day) {
     const key = cfg().nsKey;
@@ -686,6 +804,7 @@ export function mountSpoor(app, { getConfig, saveConfig, requireAuth, DATA_DIR, 
     const now = Date.now();
     try {
       if (c.track && now - lastRun >= clampInt(c.trackSec, 30, 600, 60) * 1000) { lastRun = now; await trackRound(c); }
+      if (c.track && ticker && now - lastDisr >= DISRUPTIONS_TTL_MS) { lastDisr = now; await disruptionsData().catch(() => {}); }
       if (notify && now - lastCommutes >= 120000) { lastCommutes = now; await commuteRound(); }
       if (notify && now - lastSpots >= 60000) { lastSpots = now; await spotRound(); }
       // once a day, also without tracking: drop old alert keys and statistics

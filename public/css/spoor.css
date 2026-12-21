@@ -32,10 +32,46 @@ body[data-mode="spoor"] .brand strong { color: #ffc917; }
   background: var(--panel); border: 1px solid var(--border); border-radius: 12px;
   display: flex; flex-direction: column; backdrop-filter: blur(8px);
 }
-.sp-tools { padding: 8px 10px; border-bottom: 1px solid var(--border); display: flex; flex-direction: column; gap: 6px; }
-.sp-tools input { width: 100%; }
-.sp-filter { display: flex; gap: 4px; }
-.sp-filter .filt { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 5px; }
+
+/* filter bar: the same look as the flight map's (#filterbar in style.css), placed
+   between the train list on the left and the zoom buttons */
+#sp-filterbar {
+  position: absolute; top: 12px; left: calc(50% + 136px); transform: translateX(-50%); z-index: 1010; /* menu above the banners */
+  display: flex; gap: 8px; align-items: center; flex-wrap: wrap;
+  background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 6px 8px;
+  backdrop-filter: blur(8px); width: max-content; max-width: calc(100% - 300px);
+}
+#sp-filterbar .seg .filt { display: inline-flex; align-items: center; gap: 5px; }
+#sp-search { width: 150px; border: none; background: transparent; padding: 6px 2px; }
+#sp-search:focus { outline: none; }
+#sp-collapse { align-self: stretch; display: inline-flex; align-items: center; padding: 0 12px; font-size: 1rem; line-height: 1; color: var(--muted); }
+#sp-collapse:hover { color: var(--text); }
+#sp-filterbar.collapsed > :not(#sp-filter):not(#sp-collapse) { display: none; }
+#sp-layers-menu { max-height: calc(100vh - 180px); overflow-y: auto; overscroll-behavior: contain; min-width: 270px; }
+#sp-layers-menu > * { flex-shrink: 0; }
+#sp-layers-menu .menu-head { font-size: 0.7rem; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); padding: 8px 8px 2px; }
+#sp-layers-menu .menu-head:first-child { padding-top: 2px; }
+#sp-layers-menu .menu-sub { width: 0; min-width: 100%; box-sizing: border-box; }
+#sp-layers-menu .sp-legend { gap: 2px 10px; }
+.sp-count-badge { display: inline-block; min-width: 1.3em; padding: 0 4px; border-radius: 9px; background: var(--accent); color: #06243a; font-size: 0.72rem; font-weight: 700; text-align: center; }
+.sp-legend-pad { padding: 6px 12px; border-bottom: 1px solid var(--border); }
+.sp-dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
+
+/* news ticker under the banners (items styled by .tick-item in style.css) */
+.sp-ticker { display: flex; flex-direction: column; align-items: center; gap: 4px; pointer-events: none; }
+.sp-ticker.hidden { display: none; }
+
+/* infrastructure markers */
+.sp-fiets-icon, .sp-km-icon { background: none; border: none; }
+.sp-fiets {
+  transform: translate(-50%, -50%); width: max-content; display: flex; align-items: center; gap: 2px; cursor: pointer;
+  font-size: 11px; padding: 1px 5px 1px 3px; border-radius: 8px; background: rgba(11,18,32,0.9); border: 1.5px solid var(--c); color: var(--text);
+}
+.sp-fiets b { color: var(--c); }
+.sp-km {
+  transform: translate(-50%, -50%); width: max-content; font-size: 10px; line-height: 1; padding: 1px 3px; border-radius: 3px;
+  background: #f8fafc; color: #0b1220; border: 1px solid #0b1220; font-weight: 700;
+}
 .sp-dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
 .sp-list { overflow-y: auto; flex: 1; }
 .sp-row {
@@ -52,7 +88,7 @@ body[data-mode="spoor"] .brand strong { color: #ffc917; }
 }
 
 .sp-banners {
-  position: absolute; top: 12px; left: 50%; transform: translateX(-50%); z-index: 1001; max-width: min(640px, calc(100vw - 40px));
+  position: absolute; top: 64px; margin-left: 136px; left: 50%; transform: translateX(-50%); z-index: 1001; max-width: min(640px, calc(100vw - 40px));
   display: flex; flex-direction: column; align-items: center; gap: 6px; pointer-events: none;
 }
 .sp-banners > * { pointer-events: auto; }
@@ -118,7 +154,10 @@ body[data-mode="spoor"] .brand strong { color: #ffc917; }
 /* phones: list collapses to a strip, detail panel takes the width */
 @media (max-width: 760px) {
   #tab-spoor.has-detail #sp-map .leaflet-right { right: 0; }
-  .sp-panel { bottom: auto; max-height: 40vh; width: calc(100vw - 24px); }
+  .sp-panel { top: auto; bottom: 12px; max-height: 34vh; width: calc(100vw - 24px); }
+  #sp-filterbar { left: 12px; transform: none; max-width: calc(100vw - 24px); }
+  #sp-search { width: 110px; }
+  .sp-banners { top: 120px; margin-left: 0; }
   .sp-detail { left: 12px; width: auto; top: auto; max-height: 60vh; }
 }
 
@@ -221,3 +260,18 @@ details.sp-card.spb-disr.planned { border-left-color: var(--accent2); }
 /* NS calamity bar on the map, and on the disruptions page */
 .sp-calamity { cursor: pointer; font: inherit; text-align: left; background: rgba(239, 68, 68, 0.16); border-color: var(--danger); }
 details.sp-card.sp-calamity { border-left-color: var(--danger); background: rgba(239, 68, 68, 0.08); }
+
+/* platform heights on the departures board */
+.spb-plat { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; font-size: 0.9rem; }
+.spb-plat i { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: var(--c); margin: 0 3px 0 6px; }
+.spb-plat-p { font-variant-numeric: tabular-nums; }
+
+/* Belgian network today (statistics page) */
+.sps-today { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 18px; margin: 6px 0 14px; }
+.sps-today-big { display: flex; flex-direction: column; }
+.sps-today-big b { font-size: 2.2rem; color: var(--c); line-height: 1; }
+.sps-hours { display: flex; align-items: flex-end; gap: 3px; height: 70px; flex: 1; min-width: 240px; }
+.sps-hours span { position: relative; flex: 1; background: var(--c); border-radius: 3px 3px 0 0; min-width: 8px; }
+.sps-hours em { position: absolute; bottom: -16px; left: 50%; transform: translateX(-50%); font-style: normal; font-size: 0.65rem; color: var(--muted); }
+.sps-net-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 8px 24px; margin-top: 18px; }
+.sps-nowrap { white-space: nowrap; }

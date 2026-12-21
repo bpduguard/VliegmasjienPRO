@@ -812,7 +812,7 @@ body.phone-mode .wx-acts { grid-template-columns: 1fr 1fr; }
 
 /* public / authenticated split */
 .mode-public .auth-only { display: none !important; }
-.mode-public #tab-settings .page > *:not(#settings-top):not(h2) { display: none; }
+.mode-public #tab-settings .page > *:not(#settings-top):not(h2:not(.settings-group)) { display: none; }
 #auth-btn { background: var(--bg2); border: 1px solid var(--border); color: var(--text); border-radius: 8px; padding: 6px 11px; font-size: 0.85rem; white-space: nowrap; }
 #auth-btn:hover { border-color: var(--accent); }
 #auth-gate { margin: 6px 0 18px; }
@@ -1521,3 +1521,9 @@ body.phone-mode .top-clock { margin-left: 0; font-size: 0.95rem; padding: 0; let
 body.phone-mode[data-mode="vlieg"] .top-clock .tc-s { display: none; }
 /* kiosk mode is for a wall screen; on a phone it stays available in Settings → Kiosk */
 body.phone-mode #kiosk-btn { display: none; }
+
+/* Settings: three groups (General / VliegmasjienPRO / SpoormasjienPRO) */
+.settings-group { margin: 34px 0 -10px; padding-bottom: 6px; border-bottom: 2px solid var(--accent); font-size: 1.25rem; display: flex; align-items: center; gap: 9px; }
+.settings-group#grp-spoor { border-bottom-color: #ffc917; }
+.settings-nav .nav-grp { font-size: 0.72rem; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); align-self: center; margin-left: 6px; }
+.settings-nav .nav-grp:first-child { margin-left: 0; }

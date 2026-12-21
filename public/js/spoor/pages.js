@@ -99,10 +99,21 @@ async function board() {
       ${(d.disruptions || []).length ? `<div class="spb-extra">${d.disruptions.map((x) => `
         <details class="sp-card spb-disr${x.planned ? ' planned' : ''}"><summary>${x.planned ? '🛠' : '⚠️'} <b>${esc(x.title)}</b></summary>${x.text ? `<div class="sp-card-t">${esc(x.text).replace(/\n/g, '<br>')}</div>` : ''}</details>`).join('')}</div>` : ''}
       ${fiets.length ? `<div class="spb-extra spb-fiets">🚲 <b>OV-fiets</b> ${fiets.map((f) => `<span class="spb-fiets-loc${f.open === false ? ' closed' : ''}">${esc(f.name)}: <b>${esc(f.bikes)}</b></span>`).join('')}</div>` : ''}
-      <div class="muted spb-src">${esc(L('Source', 'Bron'))}: ${d.source === 'ns' ? 'NS' : 'iRail / NMBS'}</div>`;
+      ${platformsBlock(d.platforms)}
+      <div class="muted spb-src">${esc(L('Source', 'Bron'))}: ${d.source === 'ns' ? 'NS' : 'iRail / NMBS'}${d.platforms ? ' · Infrabel' : ''}</div>`;
   }
   load();
   every(30000, load);
+}
+
+// Belgian stations: platform heights (Infrabel). High platforms (76 cm) give
+// step-free boarding on modern trains; low ones need a step up.
+const HEIGHT = { high: ['#22c55e', 'High', 'Hoog'], middle: ['#eab308', 'Middle', 'Middel'], low: ['#ef4444', 'Low', 'Laag'] };
+function platformsBlock(list) {
+  if (!list?.length) return '';
+  return `<div class="spb-extra spb-plat">🚉 <b>${esc(L('Platform heights', 'Perronhoogtes'))}</b>
+    ${list.map((p) => { const h = HEIGHT[p.height]; return `<span class="spb-plat-p" title="${esc(h ? L(h[1], h[2]) : p.height)}${p.type ? ` · ${esc(p.type)}` : ''}"><i style="--c:${h ? h[0] : '#94a3b8'}"></i>${esc(p.nr)}</span>`; }).join('')}
+    <span class="muted">${Object.values(HEIGHT).map(([c, en, n]) => `<i style="--c:${c}"></i>${esc(L(en, n))}`).join(' ')}</span></div>`;
 }
 
 // ------------------------------------------------------------------ disruptions
@@ -203,12 +214,38 @@ async function watchlist() {
 }
 
 // ------------------------------------------------------------------ statistics
+// The Belgian network as Infrabel measures it: punctuality per hour today, who
+// caused the delays last month, and the latest major incidents.
+async function network() {
+  let d = null;
+  try { const r = await fetch('/api/spoor/network'); d = r.ok ? await r.json() : null; } catch { /* */ }
+  const el = $('#sps-net');
+  if (!el || !d) return;
+  const pctC = (p) => (p >= 95 ? '#22c55e' : p >= 90 ? '#a3e635' : p >= 85 ? '#eab308' : p >= 75 ? '#f97316' : '#ef4444');
+  const today = d.today?.hours?.length ? `
+    <div class="sps-today">
+      <div class="sps-today-big" style="--c:${pctC(d.today.pct)}"><b>${esc(d.today.pct)}%</b><span class="muted">${esc(L('on time today (< 6 min)', 'op tijd vandaag (< 6 min)'))} · ${esc(d.today.n)} ${esc(L('measurements', 'metingen'))}</span></div>
+      <div class="sps-hours">${d.today.hours.map((h) => `<span style="height:${Math.max(4, Math.round((h.pct - 50) * 2))}%;--c:${pctC(h.pct)}" title="${esc(`${String(h.hour).padStart(2, '0')}h: ${h.pct}% (${h.n})`)}"><em>${esc(String(h.hour).padStart(2, '0'))}</em></span>`).join('')}</div>
+    </div>` : '';
+  const last = d.causes?.[0];
+  const causes = last ? `<h4>${esc(L('Lost punctuality by cause', 'Verloren stiptheid per oorzaak'))} <span class="muted">${esc(last.month)}</span></h4>
+    <table class="sps-table"><tbody>${last.causes.map((c) => `<tr><td>${esc(nl() ? c.nl : c.en)}</td><td class="sps-bars"><span class="sps-bar be" style="width:${Math.round(c.share || 0)}%"></span></td><td>${esc(c.share)}%</td></tr>`).join('')}</tbody></table>` : '';
+  const inc = (d.incidents || []).slice(0, 8);
+  const incidents = inc.length ? `<h4>${esc(L('Major incidents', 'Belangrijkste incidenten'))}</h4>
+    <table class="sps-table"><tbody>${inc.map((x) => `<tr><td class="sps-nowrap">${esc(x.date.slice(8, 10))}-${esc(x.date.slice(5, 7))}</td><td>${esc(nl() ? x.whatNl : x.whatEn)}</td><td>${esc(x.place)}${x.line ? ` <span class="muted">(L${esc(x.line)})</span>` : ''}</td><td class="sp-late sps-nowrap">${x.delayMin != null ? `${esc(x.delayMin)} min` : ''}</td><td class="muted">${x.trains != null ? `${esc(x.trains)} ${esc(L('trains', 'treinen'))}` : ''}</td></tr>`).join('')}</tbody></table>
+    <p class="muted">${esc(L('Total delay caused and trains affected.', 'Totaal veroorzaakte vertraging en getroffen treinen.'))}</p>` : '';
+  if (!today && !causes && !incidents) return;
+  el.innerHTML = `<h3>🇧🇪 ${esc(L('Belgian network (Infrabel)', 'Belgisch spoornet (Infrabel)'))}</h3>${today}<div class="sps-net-cols"><div>${causes}</div><div>${incidents}</div></div>`;
+}
+
 async function statistics() {
   const root = $('#tab-spoor-stats');
   root.innerHTML = `<div class="page sp-page">
     <h2>📊 ${esc(L('Train statistics', 'Treinstatistieken'))}
       <select id="sps-days"><option value="7">7 ${esc(L('days', 'dagen'))}</option><option value="14" selected>14 ${esc(L('days', 'dagen'))}</option><option value="30">30 ${esc(L('days', 'dagen'))}</option><option value="90">90 ${esc(L('days', 'dagen'))}</option></select></h2>
+    <div id="sps-net"></div>
     <div id="sps-body" class="muted">${esc(L('Loading…', 'Laden…'))}</div></div>`;
+  network();
   async function load() {
     let d;
     try { const r = await fetch(`/api/spoor/stats?days=${encodeURIComponent($('#sps-days').value)}`); d = await r.json(); } catch { d = null; }
@@ -329,7 +366,7 @@ async function commute() {
           <button type="button" data-delc="${esc(c.id)}" title="${esc(L('Remove', 'Verwijderen'))}">✕</button></div>
         ${n.error ? `<div class="sp-banner-inline">${esc(n.error)}</div>` : ''}
         ${conns.length ? `<table class="spb-table spc-table"><tbody>${conns.map(connRow).join('')}</tbody></table>` : n.error ? '' : `<p class="muted">${esc(L('No connections found.', 'Geen verbindingen gevonden.'))}</p>`}
-        <div class="muted spb-src">${n.price ? `💶 ${esc(L('Single fare', 'Enkele reis'))}: ${esc(euro(n.price.cents2))} (${esc(L('2nd', '2e'))})${n.price.cents1 ? ` · ${esc(euro(n.price.cents1))} (${esc(L('1st', '1e'))})` : ''} · ` : ''}${esc(L('Source', 'Bron'))}: ${n.source === 'ns' ? 'NS' : 'iRail / NMBS'}</div></div>`;
+        <div class="muted spb-src">${n.price ? `💶 ${esc(L('Single fare', 'Enkele reis'))}: ${esc(euro(n.price.cents2))} (${esc(L('2nd', '2e'))})${n.price.cents1 ? ` · ${esc(euro(n.price.cents1))} (${esc(L('1st', '1e'))})` : ''} · ` : ''}${esc(L('Source', 'Bron'))}: ${n.source === 'ns' ? 'NS' : n.source === 'transitous' ? '<a href="https://transitous.org" target="_blank" rel="noopener">Transitous</a> (MOTIS)' : 'iRail / NMBS'}</div></div>`;
     }).join('');
   }
   $('#spc-form').addEventListener('submit', async (e) => {

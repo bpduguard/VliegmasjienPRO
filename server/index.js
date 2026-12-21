@@ -12,7 +12,7 @@ import { lookupPhoto, extFetch, photoServiceError, parseCsvLine, aircraftDbLocal
 import {
   startTracker, snapshot, aircraftDetail, trackerStatus, setTrackerBroadcast, arrivalsSnapshot, arrivalsBoard, rebuildAirportIndex, reloadFromDisk
 } from './tracker.js';
-import { setBroadcast, notify } from './notify.js';
+import { setBroadcast, notify, ticker } from './notify.js';
 import { refreshFrequencies, frequenciesMeta } from './freq.js';
 import { airportFreqsInBounds, replayBounds, replayFrame, spottedSince, heatmapCells, airportByIdent, exportSightings, exportTracks } from './db.js';
 import { datalinkRows, datalinkForHex, datalinkSummary, DATALINK_SORT_KEYS, datalinkSortDefaultDir } from './db.js';
@@ -406,7 +406,7 @@ app.get('/api/airports/lookup', requireAuth, (req, res) => {
 });
 
 // SpoormasjienPRO (train mode): all its routes live in server/spoor/, under /api/spoor/*.
-mountSpoor(app, { getConfig, saveConfig, requireAuth, DATA_DIR, notify });
+mountSpoor(app, { getConfig, saveConfig, requireAuth, DATA_DIR, notify, ticker });
 
 // Airport webcams within the given map bounds (built-in list + Windy Webcams API).
 app.get('/api/webcams', async (req, res) => {

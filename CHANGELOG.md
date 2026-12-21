@@ -2,6 +2,26 @@
 
 The app version is shown in **Settings** and reported by `GET /api/status`.
 
+## 1.102.0
+- **Filter bar and Layers menu on the train map**, like on the flight map: filter on intercity,
+  sprinter/stopping trains (incl. Arriva and other regional operators), peak-hour, international or delayed
+  trains, by country and by search; the colour switch (type / delay) moved there too. The **Layers** menu
+  remembers your choice per browser.
+- **New train map layers**: a glow around delayed trains, **OV-fiets** with the bikes available at every
+  Dutch rental point, Belgian **level crossings** (full/half barriers, lights only, passive), **electrification
+  and number of tracks**, **ETCS**, **kilometre posts** (zoom in) and the **maximum permitted speed** per
+  section in the Netherlands and Belgium (from the EU railway register ERA RINF; in the Netherlands drawn
+  along the track where possible). Infrabel works can now be shown for today, 7, 30 or 90 days ahead.
+- **Weather radar, distance measuring and the news ticker** now also work on the train map. The **news
+  ticker is shared**: flight events show on the train map and train events (new disruptions, NS
+  calamities, watchlist and journey alerts) on the flight map; click one to jump to the other mode.
+- **Belgian network today** on the train statistics page (Infrabel): punctuality per hour, who caused the
+  delays last month and the latest major incidents. Belgian departure boards show the **platform heights**.
+- **Cross-border journeys**: My journeys between the Netherlands and Belgium now use **Transitous**
+  (Europe-wide open route planner), also as a fallback when iRail finds nothing.
+- **Settings are grouped** into General, VliegmasjienPRO and SpoormasjienPRO; the flight-only display
+  options (airline logos, Sky Watch, kiosk) have their own section.
+
 ## 1.101.0
 - **More from your NS API key.** If your key is also subscribed to the Spoorkaart, Places and Virtual Train
   APIs (NS API Portal), SpoormasjienPRO now uses them:
