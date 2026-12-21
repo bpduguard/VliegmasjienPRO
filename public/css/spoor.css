@@ -1,0 +1,119 @@
+/* ---------------------------------------------------------------- app modes
+   Elements tagged data-mode="…" are only shown in those modes (js/modes.js). */
+.mode-off { display: none !important; }
+
+.mode-switch {
+  background: transparent; border: 1px solid transparent; border-radius: 8px;
+  color: inherit; font: inherit; letter-spacing: inherit; padding: 2px 8px; margin-left: -8px; cursor: pointer;
+}
+.mode-switch:hover, .mode-switch[aria-expanded="true"] { border-color: var(--border); background: rgba(255,255,255,0.04); }
+.mode-caret { font-size: 0.7em; color: var(--muted); }
+.brand { position: relative; }
+.mode-menu {
+  position: absolute; top: calc(100% + 6px); left: -8px; z-index: 2000; min-width: 230px;
+  background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 4px;
+  box-shadow: 0 8px 24px rgba(0,0,0,0.45); backdrop-filter: blur(8px);
+}
+.mode-menu.hidden { display: none; }
+.mode-menu button {
+  display: block; width: 100%; text-align: left; background: transparent; border: none; color: var(--text);
+  font: inherit; font-size: 1rem; padding: 8px 10px; border-radius: 7px; cursor: pointer;
+}
+.mode-menu button:hover { background: rgba(56,189,248,0.12); }
+.mode-menu button.active { background: rgba(56,189,248,0.18); }
+body[data-mode="spoor"] .brand strong { color: #ffc917; }
+
+/* ---------------------------------------------------------------- train map */
+#tab-spoor.active { display: block; overflow: hidden; }
+#sp-map { position: absolute; inset: 0; background: var(--bg); }
+
+.sp-panel {
+  position: absolute; left: 12px; top: 12px; bottom: 12px; width: 260px; z-index: 1000;
+  background: var(--panel); border: 1px solid var(--border); border-radius: 12px;
+  display: flex; flex-direction: column; backdrop-filter: blur(8px);
+}
+.sp-tools { padding: 8px 10px; border-bottom: 1px solid var(--border); display: flex; flex-direction: column; gap: 6px; }
+.sp-tools input { width: 100%; }
+.sp-filter { display: flex; gap: 4px; }
+.sp-filter .filt { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 5px; }
+.sp-dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
+.sp-list { overflow-y: auto; flex: 1; }
+.sp-row {
+  display: flex; align-items: center; gap: 8px; padding: 6px 12px; cursor: pointer; font-size: 0.86rem;
+  border-bottom: 1px solid rgba(255,255,255,0.04);
+}
+.sp-row:hover, .sp-row.sel { background: rgba(56,189,248,0.12); }
+.sp-nr { font-variant-numeric: tabular-nums; flex: 1; }
+.sp-spd { font-variant-numeric: tabular-nums; }
+.sp-empty { padding: 12px; }
+.sp-badge {
+  display: inline-block; min-width: 2.6em; text-align: center; font-weight: 700; font-size: 0.75rem;
+  padding: 1px 5px; border-radius: 5px; background: var(--c); color: #0b1220;
+}
+
+.sp-banner {
+  position: absolute; top: 12px; left: 50%; transform: translateX(-50%); z-index: 1001; max-width: min(640px, calc(100vw - 40px));
+  background: rgba(245, 158, 11, 0.15); border: 1px solid var(--accent2); color: var(--text);
+  padding: 7px 14px; border-radius: 10px; font-size: 0.88rem; backdrop-filter: blur(6px);
+}
+.sp-banner.hidden { display: none; }
+
+/* train markers: a coloured pill with the train number, plus a heading arrow */
+.sp-train-icon { background: none; border: none; }
+.sp-train { position: relative; transform: translate(-50%, -50%); width: max-content; }
+.sp-pill {
+  display: block; padding: 1px 5px; border-radius: 6px; font-size: 11px; font-weight: 700; white-space: nowrap;
+  background: var(--c); color: #0b1220; border: 1.5px solid rgba(11,18,32,0.85); box-shadow: 0 1px 4px rgba(0,0,0,0.5);
+  cursor: pointer;
+}
+.sp-train.sel .sp-pill { outline: 2px solid #fff; outline-offset: 1px; }
+.sp-arrow {
+  position: absolute; left: 50%; top: 50%; width: 0; height: 0; margin: -22px 0 0 -5px;
+  border-left: 5px solid transparent; border-right: 5px solid transparent; border-bottom: 9px solid var(--c);
+  transform-origin: 5px 22px; filter: drop-shadow(0 0 1px #0b1220);
+}
+
+/* detail panel */
+.sp-detail {
+  position: absolute; right: 12px; top: 12px; bottom: 12px; width: 370px; z-index: 1001; overflow-y: auto;
+  background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 14px; backdrop-filter: blur(8px);
+}
+.sp-detail.hidden { display: none; }
+/* keep the zoom / layer buttons clear of the open detail panel */
+#tab-spoor.has-detail #sp-map .leaflet-right { right: 384px; }
+.sp-detail .detail-head { display: flex; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
+.sp-detail .detail-actions { display: flex; gap: 6px; align-items: flex-start; }
+.sp-detail .detail-actions button.active { border-color: var(--accent); color: var(--accent); }
+.sp-title { font-size: 1.25rem; font-weight: 700; display: flex; align-items: center; gap: 8px; }
+.sp-od { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 8px 0 10px; }
+.sp-od div { display: flex; flex-direction: column; }
+.sp-od b { font-size: 1rem; }
+.sp-photos { display: flex; gap: 2px; overflow-x: auto; background: #f1f5f9; border-radius: 8px; padding: 6px; margin-bottom: 8px; }
+.sp-photos img { height: 44px; width: auto; flex: 0 0 auto; }
+.sp-stock { font-size: 0.88rem; margin-bottom: 8px; }
+.sp-detail h4 { margin: 12px 0 6px; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.sp-passing { font-weight: normal; font-size: 0.78rem; color: var(--muted); }
+.sp-stops { list-style: none; margin: 0; padding: 0 0 0 4px; }
+.sp-stops li {
+  display: grid; grid-template-columns: 4.2em 1fr auto; gap: 8px; padding: 5px 0 5px 14px; position: relative;
+  border-left: 2px solid #f59e0b; font-size: 0.88rem;
+}
+.sp-stops li::before {
+  content: ''; position: absolute; left: -6px; top: 9px; width: 8px; height: 8px; border-radius: 50%;
+  background: var(--bg); border: 2px solid #f59e0b;
+}
+.sp-stops li.passing { color: var(--muted); font-size: 0.8rem; }
+.sp-stops li.passing::before { width: 4px; height: 4px; left: -4px; top: 9px; background: #f59e0b; border: none; }
+.sp-stops li.cancelled .sp-stop { text-decoration: line-through; }
+.sp-time { font-variant-numeric: tabular-nums; }
+.sp-late { color: var(--danger); font-weight: 600; }
+.sp-track { color: var(--muted); white-space: nowrap; }
+.sp-track.changed { color: var(--accent2); font-weight: 600; }
+.sp-sources { margin: 6px 0; padding-left: 18px; font-size: 0.88rem; }
+
+/* phones: list collapses to a strip, detail panel takes the width */
+@media (max-width: 760px) {
+  #tab-spoor.has-detail #sp-map .leaflet-right { right: 0; }
+  .sp-panel { bottom: auto; max-height: 40vh; width: calc(100vw - 24px); }
+  .sp-detail { left: 12px; width: auto; top: auto; max-height: 60vh; }
+}

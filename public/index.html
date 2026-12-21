@@ -18,6 +18,7 @@
   <link rel="stylesheet" href="vendor/leaflet/leaflet.css" />
   <link rel="stylesheet" href="vendor/flag-icons/css/flag-icons.min.css" />
   <link rel="stylesheet" href="css/style.css" />
+  <link rel="stylesheet" href="css/spoor.css" />
 </head>
 <body>
   <!-- Kiosk / wall-dashboard overlay. Sits transparently over the live map and
@@ -39,7 +40,7 @@
   </div>
 
   <!-- AI assistant: floating launcher + chat panel (shown only when enabled). -->
-  <button id="ai-fab" class="ai-fab hidden" title="AI assistant" aria-label="AI assistant">✨</button>
+  <button id="ai-fab" data-mode="vlieg" class="ai-fab hidden" title="AI assistant" aria-label="AI assistant">✨</button>
   <div id="ai-panel" class="ai-panel hidden" role="dialog" aria-label="AI assistant">
     <div class="ai-head"><span>✨ Assistant</span><button id="ai-close" title="Sluiten" aria-label="Sluiten">✕</button></div>
     <div id="ai-log" class="ai-log" aria-live="polite"></div>
@@ -65,18 +66,19 @@
   <header id="topbar">
     <div class="brand" id="brand">✈ <strong>Vliegmasjien</strong>PRO</div>
     <nav id="tabs">
-      <button data-tab="map" class="active" data-i18n="nav.map">Map</button>
-      <button data-tab="arrivals" data-i18n="nav.arrivals">Arrivals</button>
-      <button data-tab="stats" data-i18n="nav.stats">Statistics</button>
-      <button data-tab="watchlist" class="auth-only" data-i18n="nav.watchlist">Watchlist</button>
-      <button data-tab="spotted" data-i18n="nav.spotted">Spotted</button>
-      <button data-tab="history" class="auth-only" data-i18n="nav.history">History</button>
-      <button data-tab="datalink" class="auth-only dl-only" data-i18n="nav.datalink">Datalink</button>
-      <button data-tab="zones" class="auth-only" data-i18n="nav.zones">Zones</button>
-      <button data-tab="alerts" class="auth-only" data-i18n="nav.alerts">Alerts</button>
-      <button data-tab="detections" class="auth-only" data-i18n="nav.detections">Detections</button>
-      <button data-tab="weather" class="auth-only" data-i18n="nav.weather">Weather</button>
-      <button data-tab="skywatch" class="auth-only" data-i18n="nav.skywatch">Sky Watch</button>
+      <button data-tab="map" data-mode="vlieg" class="active" data-i18n="nav.map">Map</button>
+      <button data-tab="arrivals" data-mode="vlieg" data-i18n="nav.arrivals">Arrivals</button>
+      <button data-tab="stats" data-mode="vlieg" data-i18n="nav.stats">Statistics</button>
+      <button data-tab="watchlist" data-mode="vlieg" class="auth-only" data-i18n="nav.watchlist">Watchlist</button>
+      <button data-tab="spotted" data-mode="vlieg" data-i18n="nav.spotted">Spotted</button>
+      <button data-tab="history" data-mode="vlieg" class="auth-only" data-i18n="nav.history">History</button>
+      <button data-tab="datalink" data-mode="vlieg" class="auth-only dl-only" data-i18n="nav.datalink">Datalink</button>
+      <button data-tab="zones" data-mode="vlieg" class="auth-only" data-i18n="nav.zones">Zones</button>
+      <button data-tab="alerts" data-mode="vlieg" class="auth-only" data-i18n="nav.alerts">Alerts</button>
+      <button data-tab="detections" data-mode="vlieg" class="auth-only" data-i18n="nav.detections">Detections</button>
+      <button data-tab="weather" data-mode="vlieg" class="auth-only" data-i18n="nav.weather">Weather</button>
+      <button data-tab="skywatch" data-mode="vlieg" class="auth-only" data-i18n="nav.skywatch">Sky Watch</button>
+      <button data-tab="spoor" data-mode="spoor" data-i18n="nav.spoorMap">🚆 Train map</button>
       <button data-tab="settings" data-i18n="nav.settings">Settings</button>
     </nav>
     <button id="auth-btn" title="Log in for full access">🔒 Login</button>
@@ -87,8 +89,8 @@
       <span class="wx-item" title="Humidity">💧 <span id="wx-hum">—</span></span>
       <span class="wx-item" title="Precipitation">🌧 <span id="wx-rain">—</span></span>
     </div>
-    <button id="kiosk-btn" class="icon-btn auth-only" title="Start kiosk mode" data-i18n-title="topbar.kiosk">📺</button>
-    <div id="conn-status" class="conn" title="Connection to receiver">●</div>
+    <button id="kiosk-btn" data-mode="vlieg" class="icon-btn auth-only" title="Start kiosk mode" data-i18n-title="topbar.kiosk">📺</button>
+    <div id="conn-status" data-mode="vlieg" class="conn" title="Connection to receiver">●</div>
   </header>
 
   <!-- ============================== MAP TAB ============================== -->
@@ -310,6 +312,10 @@
       <a href="https://github.com/bpduguard/VliegmasjienPRO" target="_blank" rel="noopener">github.com/bpduguard/VliegmasjienPRO</a>
     </div>
   </main>
+
+  <!-- ============================== SPOOR (train mode) ============================== -->
+  <!-- SpoormasjienPRO: filled by js/spoor/spoor.js, loaded on demand by js/modes.js. -->
+  <main id="tab-spoor" class="tab" data-mode="spoor"></main>
 
   <!-- ============================== ARRIVALS TAB ============================== -->
   <main id="tab-arrivals" class="tab">
@@ -783,6 +789,7 @@
         <a href="#cat-aircraft" data-i18n="navcat.aircraft">✈️ Aircraft data</a>
         <a href="#cat-storage" data-i18n="navcat.storage">💾 Storage &amp; backup</a>
         <a href="#cat-ai" data-i18n="navcat.ai">✨ AI assistant</a>
+        <a href="#cat-spoor" class="auth-only">🚆 SpoormasjienPRO</a>
         <a href="#cat-system" data-i18n="navcat.system">🩺 System</a>
       </nav>
 
@@ -1280,6 +1287,11 @@
         </div>
       </section>
 
+      <section class="settings-cat auth-only" id="cat-spoor">
+        <h3 class="cat-h"><span class="cat-ico">🚆</span> SpoormasjienPRO</h3>
+        <div id="spoor-settings"><p class="muted">…</p></div>
+      </section>
+
       <section class="settings-cat" id="cat-system">
         <h3 class="cat-h" data-i18n-html="cat.system"><span class="cat-ico">🩺</span> System &amp; monitoring</h3>
 
@@ -1331,6 +1343,7 @@
   <script src="vendor/leaflet/leaflet.js"></script>
   <script src="vendor/leaflet-heat/leaflet-heat.js"></script>
   <script src="vendor/satellite/satellite.min.js"></script>
+  <script src="js/modes.js"></script>
   <script src="js/app.js"></script>
   <script src="js/invaders.js"></script>
 </body>

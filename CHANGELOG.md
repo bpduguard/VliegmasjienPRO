@@ -2,6 +2,20 @@
 
 The app version is shown in **Settings** and reported by `GET /api/status`.
 
+## 1.98.0
+- **New: SpoormasjienPRO, a train mode (first version).** Next to the flight tracker the app now has a
+  separate train mode. Switch it on in **Settings → SpoormasjienPRO**; from then on the logo at the top
+  left is a switch between ✈ VliegmasjienPRO and 🚆 SpoormasjienPRO. The train mode has its own focused
+  screen: a railway map (OpenRailwayMap), stations in the Netherlands and Belgium, and a list on the
+  left with every train in view. Click a train for where it comes from and goes to, every stop with
+  times, delays, platform changes and cancellations, the rolling stock, and its route on the map.
+- **Dutch trains need a free NS key.** The live positions come from the NS API Portal (product
+  *Ns-App*). Paste the key in Settings. Belgian stations come from iRail and need no key; live Belgian
+  trains follow in a later version.
+- **Flight tracking keeps running.** While you look at trains, the receiver keeps recording and alerts
+  keep coming. The train data is only fetched while someone has the train map open, so the mode costs
+  nothing when you don't use it.
+
 ## 1.97.2
 - **Map: new planes just appear.** A plane that comes into view is now placed straight at its position,
   instead of flying in across the map at high speed. The same goes for planes after you return to the Map
