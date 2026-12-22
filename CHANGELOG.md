@@ -2,6 +2,10 @@
 
 The app version is shown in **Settings** and reported by `GET /api/status`.
 
+## 1.103.2
+- **Station dots stay visible and clickable.** A train standing at a station no longer covers its dot: the
+  train's label moves beside it, with a line to the station.
+
 ## 1.103.1
 - **Train labels no longer lie on top of each other.** Where trains stand close together, such as at a
   station, the labels move aside with a line to the spot where the train is. When there is no room at all

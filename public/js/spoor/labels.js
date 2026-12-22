@@ -46,8 +46,9 @@ function spots(h, max) {
 
 // items: [{ id, x, y, w, h, heading?, first?, prev? }] in pixels; prev is this label's
 // last outcome (a label stays where it was while it can, so it does not jump about).
+// keepClear: [{ x, y, r }], spots no label may cover (the stations).
 // → Map id → { dx, dy } or { dot: true }. No two labels in it overlap.
-export function placeLabels(items, { max = 110 } = {}) {
+export function placeLabels(items, { max = 110, keepClear = [] } = {}) {
   const grid = new Map(), out = new Map(), around = new Map();
   const each = (b, fn) => {
     for (let i = Math.floor((b.x0 - GAP) / CELL); i <= Math.floor((b.x1 + GAP) / CELL); i++) {
@@ -61,6 +62,8 @@ export function placeLabels(items, { max = 110 } = {}) {
   const free = (b, g = GAP) => !taken(b, hits, g);
   const arrowFree = (b) => !taken(b, (p, o) => !o.arrow && hits(p, o, 0));
 
+  for (const { x, y, r } of keepClear) add(boxAt(x, y, 2 * r, 2 * r), false);
+
   const rank = (t) => (t.first ? 0 : t.prev && !t.prev.dot && !t.prev.dx && !t.prev.dy ? 1 : 2);
   const order = [...items].sort((a, b) => rank(a) - rank(b) || (String(a.id) < String(b.id) ? -1 : 1));
   const lines = [];
@@ -71,7 +74,7 @@ export function placeLabels(items, { max = 110 } = {}) {
     const moved = t.prev && (t.prev.dx || t.prev.dy);
     let spot = null;
     // back onto the train only with some room to spare, or it would flip back and forth
-    if (t.first || fits(0, 0, moved ? 6 : GAP)) spot = [0, 0];
+    if (fits(0, 0, moved ? 6 : GAP)) spot = [0, 0];
     else if (moved && Math.hypot(t.prev.dx, t.prev.dy) <= max && fits(t.prev.dx, t.prev.dy)) spot = [t.prev.dx, t.prev.dy];
     else {
       const key = Math.ceil(t.h);
@@ -93,17 +96,9 @@ export function placeLabels(items, { max = 110 } = {}) {
     if (a) add(a, true);
     if (dx || dy) lines.push([t, r]);
   }
-  // Where another label lies over the train itself, its line starts at the edge of that
-  // label (`from`: the part of the line to skip) and it has no dot.
+  // Another label or a station lies over the train itself: no dot there (`under`).
   for (const [t, r] of lines) {
-    r.from = 0;
-    taken({ x0: t.x, x1: t.x, y0: t.y, y1: t.y }, (_, o) => {
-      if (o.arrow || !crosses(t.x, t.y, 0, 0, o)) return false;
-      const fx = r.dx > 0 ? (o.x1 - t.x) / r.dx : r.dx < 0 ? (o.x0 - t.x) / r.dx : Infinity;
-      const fy = r.dy > 0 ? (o.y1 - t.y) / r.dy : r.dy < 0 ? (o.y0 - t.y) / r.dy : Infinity;
-      r.from = Math.max(r.from, Math.min(1, fx, fy));
-      return false;
-    });
+    r.under = taken({ x0: t.x, x1: t.x, y0: t.y, y1: t.y }, (_, o) => !o.arrow && crosses(t.x, t.y, 0, 0, o));
   }
   return out;
 }

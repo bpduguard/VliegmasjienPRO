@@ -27,7 +27,7 @@ test('two trains at one platform: both labels readable, the second just beside i
   assertApart(items, out);
   const b = out.get('b');
   assert.ok(!b.dot && Math.hypot(b.dx, b.dy) < 30);
-  assert.ok(b.from > 0 && b.from < 1); // the line starts at the edge of label a
+  assert.equal(b.under, true); // label a lies over train b: no dot
 });
 
 test('a busy station and random crowds: never an overlap, all shown when there is room', () => {
@@ -64,4 +64,14 @@ test('crosses and arrowRadius', () => {
   assert.equal(crosses(0, 0, 0, 30, b), false);
   assert.equal(Math.round(arrowRadius(80, 20, 0)), 21);
   assert.equal(Math.round(arrowRadius(80, 20, 90)), 51);
+});
+
+test('no label covers a station, not even that of the selected train', () => {
+  const station = { x: 200, y: 200, r: 11 };
+  const items = [label('a', 200, 200, { first: true }), label('b', 201, 200), label('c', 230, 200, { heading: 90, prev: { dx: 0, dy: 0 } })];
+  const out = placeLabels(items, { keepClear: [station] });
+  assertApart(items, out);
+  for (const [x0, y0, x1, y1, id] of boxes(items, out)) assert.ok(x1 <= 189 || x0 >= 211 || y1 <= 189 || y0 >= 211, id);
+  assert.ok([...out.values()].every((o) => !o.dot));
+  assert.equal(out.get('a').under, true); // the station has the dot
 });

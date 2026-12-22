@@ -275,6 +275,8 @@ function build() {
   map.createPane('sp-route').style.zIndex = 425;
   map.createPane('sp-stations').style.zIndex = 435;
   map.createPane('sp-points').style.zIndex = 440;
+  map.createPane('sp-leads').style.zIndex = 590; // lines from moved labels, below every label
+  map.createPane('sp-station-dots').style.zIndex = 610; // above the trains (600)
   st.infraCanvas = L.canvas({ pane: 'sp-infra', padding: 0.2 });
   st.rails = L.tileLayer('https://tiles.openrailwaymap.org/{style}/{z}/{x}/{y}.png', {
     style: ormStyle(), className: 'sp-rails',
@@ -287,6 +289,7 @@ function build() {
   });
   st.stationsLayer = L.layerGroup();
   st.trainsLayer = L.layerGroup();
+  st.leadsLayer = L.layerGroup().addTo(st.trainsLayer);
   st.routeLayer = L.layerGroup().addTo(map);
   st.disrLayer = L.layerGroup();
   st.worksLayer = L.layerGroup();
@@ -302,8 +305,8 @@ function build() {
   // zoomed out, hundreds of trains overlap: with logos on, the number waits until zoom 9
   const far = () => map.getContainer().classList.toggle('sp-far', map.getZoom() < 9);
   far();
-  map.on('zoomend', () => { far(); for (const m of st.markers.values()) m.labelSize = m.labelAt = m.labelStyle = null; layoutLabels(); updateStationVisibility(); if (layerOn.kmposts) drawKmPosts(); });
-  map.on('moveend', () => { renderList(); layoutLabels(); updateStationVisibility(); if (layerOn.kmposts) drawKmPosts(); });
+  map.on('zoomend', () => { far(); for (const m of st.markers.values()) m.labelSize = m.labelAt = m.labelStyle = null; updateStationVisibility(); if (layerOn.kmposts) drawKmPosts(); });
+  map.on('moveend', () => { renderList(); updateStationVisibility(); if (layerOn.kmposts) drawKmPosts(); });
   map.on('dragstart', () => { st.follow = false; renderFollow(); });
 
   $('#sp-search').addEventListener('input', (e) => { st.query = e.target.value.trim().toLowerCase(); renderAll(); });
@@ -435,8 +438,8 @@ let toolsP = null;
 const tools = () => (toolsP ||= import('../shared/maptools.js'));
 
 // ------------------------------------------------------------------ stations
-// A dot per station with an invisible, larger circle around it to click on, in a
-// pane above the disruption lines. Only the stations in view are on the map.
+// A dot per station, above the trains (their labels keep clear of it: layoutLabels),
+// with an invisible, larger circle around it to click on, below the trains. Only the stations in view are on the map.
 let stationList = [];
 const stationLayers = new Map(); // uic → layer group
 async function loadStations() {
@@ -450,11 +453,10 @@ async function loadStations() {
 function stationLayer(s) {
   const at = [s.lat, s.lon];
   return L.layerGroup([
-    L.circleMarker(at, { pane: 'sp-stations', radius: 4, weight: 1.5, color: '#e2e8f0', fillColor: '#0b1220', fillOpacity: 1, interactive: false }),
+    L.circleMarker(at, { pane: 'sp-station-dots', className: 'sp-station-dot', radius: 4, weight: 1.5, color: '#e2e8f0', fillColor: '#0b1220', fillOpacity: 1, bubblingMouseEvents: false }),
     L.circleMarker(at, { pane: 'sp-stations', className: 'sp-station-hit', radius: 12, stroke: false, fillColor: '#fff', fillOpacity: 0, bubblingMouseEvents: false })
-      .bindTooltip(`${esc(s.name)}${s.code ? ` <span class="muted">${esc(s.code)}</span>` : ''}<br><span class="muted">🚉 ${esc(t('board'))}</span>`, { direction: 'top', offset: [0, -4] })
-      .on('click', () => { if (!layerOn.measure) openBoard(s.uic); })
-  ]);
+  ].map((c) => c.bindTooltip(`${esc(s.name)}${s.code ? ` <span class="muted">${esc(s.code)}</span>` : ''}<br><span class="muted">🚉 ${esc(t('board'))}</span>`, { direction: 'top', offset: [0, -4] })
+    .on('click', () => { if (!layerOn.measure) openBoard(s.uic); })));
 }
 function updateStationVisibility() {
   const show = st.map.getZoom() >= STATION_MIN_ZOOM;
@@ -466,6 +468,7 @@ function updateStationVisibility() {
     if (!stationLayers.has(s.uic)) { const l = stationLayer(s); stationLayers.set(s.uic, l); l.addTo(st.stationsLayer); }
   }
   for (const [uic, l] of stationLayers) if (!want.has(uic)) { st.stationsLayer.removeLayer(l); stationLayers.delete(uic); }
+  layoutLabels();
 }
 
 // ------------------------------------------------------------------ trains
@@ -508,7 +511,7 @@ function trainIcon(tr) {
   const text = layerOn.labels || sel ? `${logo ? '' : `${esc(tr.category || '')} `}<span class="sp-num">${esc(tr.nr)}</span>` : logo ? '' : esc(tr.category || '🚆');
   return L.divIcon({
     className: 'sp-train-icon',
-    html: `<div class="sp-train${sel ? ' sel' : ''}${st.colour === 'delay' ? ' by-delay' : ''}" style="--c:${st.colour === 'delay' ? delayColor(tr) : catColor(tr.category)}"><i class="sp-lead"></i><i class="sp-at"></i>${arrow}<span class="sp-pill${tr.source === 'estimated' ? ' sp-est' : ''}${logo ? ' has-logo' : ''}">${logo}${text}${tr.delayMin > 0 ? ` <b class="sp-plus">+${esc(tr.delayMin)}</b>` : ''}</span></div>`,
+    html: `<div class="sp-train${sel ? ' sel' : ''}${st.colour === 'delay' ? ' by-delay' : ''}" style="--c:${st.colour === 'delay' ? delayColor(tr) : catColor(tr.category)}"><i class="sp-at"></i>${arrow}<span class="sp-pill${tr.source === 'estimated' ? ' sp-est' : ''}${logo ? ' has-logo' : ''}">${logo}${text}${tr.delayMin > 0 ? ` <b class="sp-plus">+${esc(tr.delayMin)}</b>` : ''}</span></div>`,
     iconSize: [0, 0]
   });
 }
@@ -585,7 +588,7 @@ function glide() {
 function renderMarkers() {
   for (const [id, m] of st.markers) {
     const tr = st.trains.get(id);
-    if (!tr || !matches(tr)) { st.trainsLayer.removeLayer(m); st.markers.delete(id); }
+    if (!tr || !matches(tr)) { drawLead(m, null); st.trainsLayer.removeLayer(m); st.markers.delete(id); }
   }
   for (const tr of st.trains.values()) {
     if (!matches(tr)) continue;
@@ -607,6 +610,11 @@ function renderMarkers() {
 // Labels never lie on top of each other (labels.js): a label that is in the way moves
 // aside, tied to its train by a line, or shrinks to a dot while there is no room.
 const LABEL_REACH = 110, LABEL_REACH_FAR = 24; // px; zoomed out a label stays near its train
+function drawLead(m, ends, color) {
+  if (!ends) { if (m.lead) { st.leadsLayer.removeLayer(m.lead); m.lead = null; } return; }
+  if (m.lead) m.lead.setLatLngs(ends).setStyle({ color });
+  else m.lead = L.polyline(ends, { pane: 'sp-leads', weight: 2, color, interactive: false }).addTo(st.leadsLayer);
+}
 function layoutLabels() {
   const map = st.map;
   if (!map || !st.visible || !layerOn.trains || map._animatingZoom) return;
@@ -615,7 +623,7 @@ function layoutLabels() {
     const el = m.getElement()?.firstElementChild, tr = st.trains.get(id);
     if (!el || !tr) continue;
     const p = map.latLngToContainerPoint(m.getLatLng());
-    if (p.x < -150 || p.y < -150 || p.x > size.x + 150 || p.y > size.y + 150) continue;
+    if (p.x < -150 || p.y < -150 || p.x > size.x + 150 || p.y > size.y + 150) { drawLead(m, null); continue; }
     if (!m.labelSize) { // measured once per icon
       const pill = el.lastElementChild;
       const w = pill.offsetWidth, h = pill.offsetHeight;
@@ -624,27 +632,27 @@ function layoutLabels() {
     }
     items.push({ id, m, el, x: p.x, y: p.y, w: m.labelSize[0], h: m.labelSize[1], heading: el.querySelector('.sp-arrow') ? tr.heading : null, first: id === st.selected, prev: m.labelAt });
   }
-  const placed = placeLabels(items, { max: map.getZoom() < 9 ? LABEL_REACH_FAR : LABEL_REACH });
-  for (const { id, m, el, w, h, heading } of items) {
+  // close in, the whole clickable circle of a station stays free; further out its dot
+  const r = map.getZoom() >= 11 ? 11 : 6, keepClear = [];
+  if (map.hasLayer(st.stationsLayer) && stationLayers.size) {
+    for (const s of stationList) if (stationLayers.has(s.uic)) keepClear.push({ ...map.latLngToContainerPoint([s.lat, s.lon]), r });
+  }
+  const placed = placeLabels(items, { keepClear, max: map.getZoom() < 9 ? LABEL_REACH_FAR : LABEL_REACH });
+  for (const { id, m, el, x, y, w, h, heading } of items) {
     const at = placed.get(id);
     m.labelAt = at;
+    const moved = !at.dot && !!(at.dx || at.dy);
+    drawLead(m, moved ? [m.getLatLng(), map.containerPointToLatLng([x + at.dx, y + at.dy])] : null, el.style.getPropertyValue('--c'));
     const key = JSON.stringify(at);
     if (m.labelStyle === key) continue;
     m.labelStyle = key;
-    const moved = !at.dot && !!(at.dx || at.dy), len = moved ? Math.hypot(at.dx, at.dy) : 0;
     m.setZIndexOffset(at.dot ? -2000 : 0); // a dot never covers a label
     el.classList.toggle('dot', !!at.dot);
     el.classList.toggle('moved', moved);
-    el.classList.toggle('under', moved && at.from > 0);
+    el.classList.toggle('under', moved && at.under);
     el.style.setProperty('--dx', `${at.dx || 0}px`);
     el.style.setProperty('--dy', `${at.dy || 0}px`);
     if (heading != null) el.style.setProperty('--r', `${at.dot ? 16 : arrowRadius(w, h, heading)}px`);
-    if (moved) {
-      el.style.setProperty('--len', `${len * (1 - at.from)}px`);
-      el.style.setProperty('--fx', `${at.dx * at.from}px`);
-      el.style.setProperty('--fy', `${at.dy * at.from}px`);
-      el.style.setProperty('--turn', `${Math.atan2(at.dy, at.dx)}rad`);
-    }
   }
 }
 
