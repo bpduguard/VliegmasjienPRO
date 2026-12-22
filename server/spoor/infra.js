@@ -2,8 +2,7 @@
 //   - Infrabel (CC0): level crossings, line sections (electrification, number of
 //     tracks), ETCS, kilometre posts, platform heights, punctuality today, the
 //     main incidents and the causes of delay per month
-//   - ERA RINF (EU Agency for Railways, the register of infrastructure): the
-//     maximum permitted speed per section of line, for the Netherlands and Belgium
+//   - ProRail (CC BY 4.0): level crossings and kilometre posts in the Netherlands
 // These datasets change slowly, so each is fetched once and kept on disk in
 // DATA_DIR (spoor-layer-*.json, left out of backups) for days to a month.
 // Pure normalizers + a small disk cache; fixed upstream URLs only, with a timeout
@@ -14,7 +13,7 @@ import path from 'node:path';
 import { simplify } from './railgeo.js';
 
 export const INFRABEL_API = 'https://opendata.infrabel.be/api/explore/v2.1/catalog/datasets';
-export const ERA_SPARQL = 'https://graph.data.era.europa.eu/repositories/rinf-plus';
+export const PRORAIL_API = 'https://maps.prorail.nl/arcgis/rest/services/ProRail_basiskaart/MapServer';
 const UA = 'SpoormasjienPRO (self-hosted train map; part of VliegmasjienPRO)';
 const DAY = 86400000;
 
@@ -63,6 +62,47 @@ export function normalizeCrossings(rows) {
     out.push({ id: str(r.fld_naam_ramses).slice(0, 24), lat: r5(lat), lon: r5(lon), kind: crossingKind(r.type_lc), place: str(r.fld_postcode_en_gemeente).slice(0, 60) });
   }
   return out;
+}
+
+// ProRail's installation types: AHOB = half barriers, AOB = full barriers, the
+// ones with only lights (AKI, ALI, HAKI, WILO…), "Geen" = none.
+export function nlCrossingKind(type) {
+  const s = str(type).toUpperCase();
+  if (/AHOB/.test(s)) return 'half';
+  if (/OB|EBO/.test(s)) return 'full';
+  if (/^(H?AKI|H?ALI|HBKI|WILO|VKL)/.test(s)) return 'lights';
+  return s === 'GEEN' ? 'passive' : 'other';
+}
+export function normalizeProrailCrossings(rows) {
+  const out = [];
+  for (const r of Array.isArray(rows) ? rows : []) {
+    const lat = num(r?.LATITUDE), lon = num(r?.LONGITUDE);
+    if (!okLatLon(lat, lon) || lat === 0) continue;
+    const known = (v) => { const s = str(v); return /^onbekend$/i.test(s) ? '' : s; };
+    const town = known(r.WOONPLAATS) || known(r.GEMEENTE), road = known(r.LOCATIEAANDUIDING);
+    out.push({
+      id: road.slice(0, 60) || known(r.NAAM).slice(0, 24), lat: r5(lat), lon: r5(lon), kind: nlCrossingKind(r.OVERWEG_TYPE),
+      place: town.slice(0, 60), type: known(r.OVERWEG_TYPE).replace(/^geen$/i, '').slice(0, 12), private: /niet-openbare/i.test(str(r.KARAKTER)) || undefined
+    });
+  }
+  return out;
+}
+export const normalizeProrailKm = (rows) => (Array.isArray(rows) ? rows : [])
+  .map((r) => [num(r?.LATITUDE), num(r?.LONGITUDE), num(r?.KM_GEOCODE)])
+  .filter(([lat, lon, km]) => okLatLon(lat, lon) && km != null)
+  .map(([lat, lon, km]) => [r5(lat), r5(lon), String(Math.round(km))]);
+// One ProRail map layer, page by page (the service gives at most 2000 rows at once)
+export async function prorailRows(layer, where, fields, fetchImpl = fetch) {
+  const rows = [];
+  for (let page = 0; page < 20; page++) {
+    const q = new URLSearchParams({ where, outFields: fields, returnGeometry: 'false', orderByFields: 'OBJECTID', resultOffset: String(rows.length), resultRecordCount: '2000', f: 'json' });
+    const j = await fetchLong(`${PRORAIL_API}/${layer}/query?${q}`, { fetchImpl });
+    if (j.error) throw new Error(`ProRail: ${str(j.error.message).slice(0, 80) || 'error'}`); // sent with HTTP 200
+    const got = (j.features || []).map((f) => f.attributes);
+    rows.push(...got);
+    if (!got.length || !j.exceededTransferLimit) break;
+  }
+  return rows;
 }
 
 // ------------------------------------------------------------------ line sections
@@ -168,60 +208,17 @@ export function normalizeCauses(rows, months = 6) {
   }));
 }
 
-// ------------------------------------------------------------------ ERA RINF: max speed
-// One row per section of line in NL and BE: the highest permitted speed over its
-// tracks and the straight line between its two operating points (RINF has no
-// track geometry; operating points are a few km apart at most).
-export const ERA_SPEED_QUERY = `PREFIX era: <http://data.europa.eu/949/>
-PREFIX geo: <http://www.opengis.net/ont/geosparql#>
-PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
-SELECT ?sol ?c (MAX(?v) AS ?vmax) (SAMPLE(?w) AS ?wkt) (SAMPLE(?ln) AS ?line) WHERE {
-  VALUES ?c { <http://publications.europa.eu/resource/authority/country/NLD> <http://publications.europa.eu/resource/authority/country/BEL> }
-  ?sol a era:SectionOfLine ; era:inCountry ?c ; era:netReference/geo:hasGeometry/geo:asWKT ?w .
-  FILTER(STRSTARTS(STR(?w), "LINESTRING"))
-  OPTIONAL { ?sol era:hasPart/era:maximumPermittedSpeed ?v }
-  OPTIONAL { ?sol era:nationalLine/rdfs:label ?ln }
-} GROUP BY ?sol ?c`;
-
-export function parseWktLine(wkt) {
-  const m = /^\s*LINESTRING\s*\(([^)]*)\)/i.exec(str(wkt));
-  if (!m) return null;
-  const pts = m[1].split(',').map((p) => p.trim().split(/\s+/).map(Number)).filter((c) => okLatLon(c[1], c[0])).map((c) => [r5(c[1]), r5(c[0])]);
-  return pts.length > 1 ? pts : null;
-}
-// The Dutch sections carry their operating-point codes in their id
-// (…/sectionOfLine/Ah-Vl_NLBmr_NLVlb_…): those match NS station codes, so the
-// section can follow the track on the NS map.
-export function eraNlCodes(id) {
-  const m = /_NL([A-Za-z]+)_NL([A-Za-z]+)_/.exec(str(id));
-  return m ? [m[1].toLowerCase(), m[2].toLowerCase()] : null;
-}
-export function normalizeEraSpeed(json) {
-  const out = [];
-  for (const b of json?.results?.bindings || []) {
-    const pts = parseWktLine(b.wkt?.value);
-    if (!pts) continue;
-    const v = num(b.vmax?.value);
-    const cc = str(b.c?.value).endsWith('NLD') ? 'NL' : 'BE';
-    out.push({ id: str(b.sol?.value).split('/').pop().slice(0, 80), country: cc, line: str(b.line?.value).slice(0, 16), v: v && v > 0 && v <= 400 ? v : null, pts });
-  }
-  return out;
-}
-export async function fetchEraSpeed(fetchImpl) {
-  return normalizeEraSpeed(await fetchLong(ERA_SPARQL, {
-    fetchImpl, method: 'POST', body: new URLSearchParams({ query: ERA_SPEED_QUERY }).toString(), accept: 'application/sparql-results+json'
-  }));
-}
-
 // ------------------------------------------------------------------ catalogue
 // name → { ttl, load(fetchImpl) }. Kept small on disk: coordinates at 5 decimals,
 // lines simplified.
 export const LAYERS = {
   crossings: { ttl: 7 * DAY, load: (f) => infrabelJson('geoow', 'select=fld_naam_ramses,type_lc,fld_postcode_en_gemeente,position_du_passage_a_niveau', { fetchImpl: f }).then(normalizeCrossings) },
+  // without staff-only crossings in yards and those of other owners (ports, museum lines)
+  'crossings-nl': { ttl: 7 * DAY, load: (f) => prorailRows(0, "IN_GEBRUIK<>'Nee' AND KARAKTER<>'Dienstoverpad' AND BEHEERDER LIKE 'ProRail%'", 'NAAM,OVERWEG_TYPE,KARAKTER,LOCATIEAANDUIDING,WOONPLAATS,GEMEENTE,LATITUDE,LONGITUDE', f).then(normalizeProrailCrossings) },
+  'kmposts-nl': { ttl: 30 * DAY, load: (f) => prorailRows(3, 'KM_GEOCODE=ROUND(KM_GEOCODE,0)', 'KM_GEOCODE,LATITUDE,LONGITUDE', f).then(normalizeProrailKm) },
   sections: { ttl: 14 * DAY, load: (f) => infrabelGeo('lijnsecties', 'select=geo_shape,label,ptcarfromname,ptcartoname,ecs_voltfreq,nrtracks', { fetchImpl: f }).then(normalizeLineSections) },
   etcs: { ttl: 14 * DAY, load: (f) => infrabelGeo('geo-etcs', '', { fetchImpl: f }).then(normalizeEtcs) },
-  kmposts: { ttl: 30 * DAY, load: (f) => infrabelJson('kilometerpalen-op-het-netwerk', 'select=geo_point_2d,name', { fetchImpl: f }).then(normalizeKmPosts) },
-  speed: { ttl: 30 * DAY, load: (f) => fetchEraSpeed(f) }
+  kmposts: { ttl: 30 * DAY, load: (f) => infrabelJson('kilometerpalen-op-het-netwerk', 'select=geo_point_2d,name', { fetchImpl: f }).then(normalizeKmPosts) }
 };
 
 // Disk + memory cache for the slow-changing layers: serves the file while a

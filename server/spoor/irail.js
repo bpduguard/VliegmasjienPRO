@@ -51,6 +51,7 @@ export async function fetchIrailVehicle(nr, lang = 'nl') {
 
 const epochIso = (s) => { const n = num(s); return n ? new Date(n * 1000).toISOString() : null; };
 const flag = (v) => String(v) === '1';
+const CROWDING = { low: 'LOW', medium: 'MEDIUM', high: 'HIGH' }; // travellers' reports (iRail)
 
 export function normalizeIrailVehicle(json, nr = '') {
   const list = Array.isArray(json?.stops?.stop) ? json.stops.stop : [];
@@ -71,6 +72,7 @@ export function normalizeIrailVehicle(json, nr = '') {
       lat: lat && lon ? lat : null, lon: lat && lon ? lon : null,
       passing: false,
       left: flag(s.left),
+      ...(CROWDING[str(s.occupancy?.name)] ? { crowding: CROWDING[str(s.occupancy.name)] } : {}),
       arr: { planned: arrPlanned, actual: null, delayMin: num(s.arrivalDelay ?? s.delay) != null ? Math.round(num(s.arrivalDelay ?? s.delay) / 60) : null, track, trackChanged: changed, cancelled: flag(s.arrivalCanceled ?? s.canceled) },
       dep: { planned: depPlanned, actual: null, delayMin: delay != null ? Math.round(num(s.departureDelay ?? delay) / 60) : null, track, trackChanged: changed, cancelled: flag(s.departureCanceled ?? s.canceled) }
     };
@@ -102,7 +104,14 @@ export function normalizeIrailComposition(json) {
   const parts = list.map((u) => ({
     id: str(u.materialNumber),
     type: str(u.materialType?.parent_type).toUpperCase(),
-    seats: (num(u.seatsFirstClass) || 0) + (num(u.seatsSecondClass) || 0)
+    sub: str(u.materialSubTypeName).toUpperCase().slice(0, 16),
+    seats1: num(u.seatsFirstClass) || 0,
+    seats2: num(u.seatsSecondClass) || 0,
+    seats: (num(u.seatsFirstClass) || 0) + (num(u.seatsSecondClass) || 0),
+    lengthM: num(u.lengthInMeter) || 0,
+    facilities: [['hasToilets', 'TOILET'], ['hasBikeSection', 'FIETS'], ['hasPrmSection', 'TOEGANKELIJK'], ['hasAirco', 'AIRCO']]
+      .filter(([k]) => flag(u[k])).map(([, f]) => f)
+      .concat(flag(u.hasSecondClassOutlets) || flag(u.hasFirstClassOutlets) ? ['STROOM'] : [])
   })).filter((p) => p.type);
   if (!parts.length) return null;
   // the type that occurs most is the "train type" (a loco + 6 coaches → the coaches)
@@ -111,19 +120,27 @@ export function normalizeIrailComposition(json) {
   const type = [...counts.entries()].sort((a, b) => b[1] - a[1])[0][0];
   const seats = parts.reduce((a, p) => a + p.seats, 0);
   // the units of one trainset share its number: list each set once
-  const seen = new Set();
-  const sets = parts.filter((p) => { const k = `${p.type}:${p.id}`; if (seen.has(k)) return false; seen.add(k); return true; });
-  return { type, seats: seats || null, parts: sets.map(({ id, type: t }) => ({ id, type: t, image: '' })) };
+  const sets = new Map();
+  parts.forEach((p, i) => {
+    const k = p.id ? `${p.type}:${p.id}` : `#${i}`;
+    const s = sets.get(k);
+    if (!s) { sets.set(k, { id: p.id, type: p.type, sub: p.sub, image: '', cars: 1, lengthM: p.lengthM, seats1: p.seats1, seats2: p.seats2, bikes: null, facilities: p.facilities }); return; }
+    s.cars++; s.lengthM += p.lengthM; s.seats1 += p.seats1; s.seats2 += p.seats2;
+    s.facilities = [...new Set([...s.facilities, ...p.facilities])];
+  });
+  const list2 = [...sets.values()];
+  const sum = (k) => list2.reduce((n, p) => n + p[k], 0);
+  return { type, seats: seats || null, parts: list2, cars: parts.length, lengthM: sum('lengthM') || null, seats1: sum('seats1'), seats2: sum('seats2'), bikes: null, shortened: false };
 }
 
 // ---------------------------------------------------------------- departures board
-export async function fetchIrailLiveboard(uic, lang = 'nl') {
+export async function fetchIrailLiveboard(uic, lang = 'nl', arrivals = false) {
   const id = `BE.NMBS.${String(uic).padStart(9, '0')}`;
-  return normalizeIrailLiveboard(await getJson(`${IRAIL_BASE}/liveboard/?id=${id}&format=json&lang=${encodeURIComponent(lang)}&arrdep=departure`));
+  return normalizeIrailLiveboard(await getJson(`${IRAIL_BASE}/liveboard/?id=${id}&format=json&lang=${encodeURIComponent(lang)}&arrdep=${arrivals ? 'arrival' : 'departure'}`));
 }
 
 export function normalizeIrailLiveboard(json) {
-  const list = Array.isArray(json?.departures?.departure) ? json.departures.departure : [];
+  const list = [json?.departures?.departure, json?.arrivals?.arrival].find(Array.isArray) || [];
   return list.map((d) => {
     const vi = d.vehicleinfo || {};
     return {

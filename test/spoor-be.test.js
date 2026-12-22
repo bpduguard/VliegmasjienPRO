@@ -235,7 +235,7 @@ test('normalizeType maps material codes to article keys', () => {
 test('photo lookup: follows redirects, caches hits, never returns non-https', async () => {
   let calls = 0;
   const fake = async () => { calls++; return { ok: true, json: async () => ({ query: {
-    redirects: [{ from: 'AM 80', to: 'NMBS-reeks AM80' }],
+    redirects: [{ from: 'MS80', to: 'NMBS-reeks AM80' }],
     pages: { 1: { title: 'NMBS-reeks AM80', fullurl: 'https://nl.wikipedia.org/wiki/x', thumbnail: { source: 'https://upload.wikimedia.org/a.jpg' } } }
   } }) }; };
   const lookup = createPhotoLookup({ dataDir: tmp(), fetchImpl: fake });
@@ -244,7 +244,7 @@ test('photo lookup: follows redirects, caches hits, never returns non-https', as
   await lookup('AM80');
   assert.equal(calls, 1, 'second lookup from cache');
   assert.equal(await lookup('UNKNOWN'), null);
-  const bad = createPhotoLookup({ dataDir: tmp(), fetchImpl: async () => ({ ok: true, json: async () => ({ query: { pages: { 1: { title: 'AM 96', thumbnail: { source: 'http://x/a.jpg' } } } } }) }) });
+  const bad = createPhotoLookup({ dataDir: tmp(), fetchImpl: async () => ({ ok: true, json: async () => ({ query: { pages: { 1: { title: 'MS96', thumbnail: { source: 'http://x/a.jpg' } } } } }) }) });
   assert.equal(await bad('AM96'), null);
 });
 

@@ -129,25 +129,27 @@ export function nodePath(graph, a, b, ends = null) {
       if (u === b) break;
       for (const ei of graph.adj.get(u) || []) {
         const e = graph.edges[ei], v = e.a === u ? e.b : e.a;
-        const nd = d + e.km;
+        const nd = d + (e.w ?? e.km);
         if (nd < (dist.get(v) ?? Infinity)) { dist.set(v, nd); prev.set(v, ei); queue.push([nd, v]); }
       }
     }
     if (dist.has(b)) {
       const chain = [];
-      for (let v = b; v !== a;) { const ei = prev.get(v); const e = graph.edges[ei]; const u = e.a === v ? e.b : e.a; chain.push({ e, rev: e.a !== u }); v = u; }
+      for (let v = b; v !== a;) { const ei = prev.get(v); const e = graph.edges[ei]; const u = e.a === v ? e.b : e.a; chain.push({ e, ei, rev: e.a !== u }); v = u; }
       chain.reverse();
       const pts = [];
       for (const { e, rev } of chain) {
         const p = rev ? e.pts.slice().reverse() : e.pts;
         for (const q of p) { const l = pts[pts.length - 1]; if (!l || l[0] !== q[0] || l[1] !== q[1]) pts.push(q); }
       }
-      out = withCum(pts);
+      out = { ...withCum(pts), edges: chain.map((c) => c.ei) };
     }
   }
   // a route more than twice as long as the straight line (+3 km) is a wrong match
   if (out && ends && out.km > 2 * distKm(ends[0], ends[1]) + 3) out = null;
-  if (out && ends) { // start and end on the stations themselves (no zero-length segments)
+  // start and end on the stations themselves (no zero-length segments). In the joined
+  // network the stations already lie on the track: nothing to add
+  if (out && ends && !graph.onTrack) {
     const pts = out.pts.slice();
     const same = (p, q) => Math.abs(p[0] - q[0]) < 1e-6 && Math.abs(p[1] - q[1]) < 1e-6;
     if (!same(pts[0], ends[0])) pts.unshift(ends[0]);
@@ -233,6 +235,230 @@ export function buildNsRailGraph(rail, stations) {
   }
   for (const [uic, code] of uicToNode) if (!adj.has(code)) uicToNode.delete(uic);
   return { adj, edges, uicToNode, paths: new Map() };
+}
+
+// The lines just across the borders (borders.json, shipped with the app): Luxembourg,
+// Lille, Maubeuge, Paris, Aachen and Cologne, which neither national source covers.
+// Every line is a network part of its own, so a station where several lines meet
+// connects them all (joinNetworks finds the stations by their distance to the track).
+export function lineParts({ lines }, cost = 1.5) {
+  return lines.map(([, , pts], i) => {
+    let km = 0; for (let k = 1; k < pts.length; k++) km += distKm(pts[k - 1], pts[k]);
+    return { id: `line${i}`, cost, loose: true, graph: { adj: new Map([['a', [0]], ['b', [0]]]), edges: [{ a: 'a', b: 'b', pts, km }], uicToNode: new Map(), paths: new Map() } };
+  });
+}
+export const borderParts = () => (borders ||= lineParts(JSON.parse(fs.readFileSync(new URL('./borders.json', import.meta.url), 'utf8'))));
+let borders = null;
+
+// ------------------------------------------------------------------ one network
+// Nearest point of the track to pt within maxKm, looking only at `edgeIds` (all
+// edges without it): { e, km (along the edge), dKm, pt }, or null.
+export function nearestOnEdges(graph, pt, maxKm, edgeIds = null) {
+  const kx = 111.32 * Math.cos(pt[0] * Math.PI / 180), ky = 110.57;
+  let best = null;
+  const ids = edgeIds || graph.edges.keys();
+  for (const ei of ids) {
+    const e = graph.edges[ei];
+    const b = (e.box ||= boxOf(e.pts));
+    if (pt[0] < b[0] - maxKm / ky || pt[0] > b[1] + maxKm / ky || pt[1] < b[2] - maxKm / kx || pt[1] > b[3] + maxKm / kx) continue;
+    let km = 0;
+    for (let i = 1; i < e.pts.length; i++) {
+      const A = e.pts[i - 1], B = e.pts[i];
+      const bx = (B[1] - A[1]) * kx, by = (B[0] - A[0]) * ky, px = (pt[1] - A[1]) * kx, py = (pt[0] - A[0]) * ky;
+      const len2 = bx * bx + by * by, seg = Math.sqrt(len2);
+      const t = len2 ? Math.max(0, Math.min(1, (px * bx + py * by) / len2)) : 0;
+      const d = Math.hypot(px - t * bx, py - t * by);
+      if (d <= maxKm && (!best || d < best.dKm)) best = { e: ei, km: km + seg * t, dKm: d, pt: [A[0] + (B[0] - A[0]) * t, A[1] + (B[1] - A[1]) * t] };
+      km += seg;
+    }
+  }
+  return best;
+}
+function boxOf(pts) {
+  let a = 90, b = -90, c = 180, d = -180;
+  for (const p of pts) { if (p[0] < a) a = p[0]; if (p[0] > b) b = p[0]; if (p[1] < c) c = p[1]; if (p[1] > d) d = p[1]; }
+  return [a, b, c, d];
+}
+
+// Several track graphs (Infrabel, NS) as one network, so a cross-border train stays
+// on the track: `parts` is [{ id, graph, cost }], best source first (a cost above 1
+// makes a route prefer the other sources where they overlap). `stations` are
+// [uic, name, lat, lon]. Every station sits exactly on its track: the section it
+// lies along is split there. Stations known in two networks connect them.
+export function joinNetworks(parts, stations) {
+  const edges = [], links = new Map(); // uic → [node]
+  const cuts = new Map(); // edge → [{ km, pt, node }]
+  const nodeOf = [];
+  let base = 0;
+  for (const { id, graph, cost = 1, loose = false } of parts) {
+    for (const e of graph.edges) edges.push({ a: `${id}:${e.a}`, b: `${id}:${e.b}`, pts: e.pts, km: e.km, w: e.km * cost });
+    nodeOf.push({ id, graph, loose, base });
+    base = edges.length;
+  }
+  for (const [uic, , lat, lon] of stations) {
+    if (links.has(uic)) continue;
+    const mine = [];
+    // a foreign station in the Belgian timetable can be up to 800 m off its track
+    const home = nodeOf.some((p) => p.graph.uicToNode.has(String(uic)));
+    for (const { id, graph, loose, base: b0 } of nodeOf) {
+      const n = graph.uicToNode.get(String(uic));
+      // the station's own node knows which lines it is on; without one take the nearest track
+      let hit = n ? nearestOnEdges(graph, [lat, lon], 1.5, graph.adj.get(n)) : nearestOnEdges(graph, [lat, lon], loose ? 0.8 : 0.2);
+      // a home station further off belongs to a border line only at the end of that line
+      if (hit && loose && home && hit.dKm > 0.2 && hit.km > 0.03 && hit.km < graph.edges[hit.e].km - 0.03) hit = null;
+      if (!hit) { if (n) mine.push({ node: `${id}:${n}`, d: 9 }); continue; }
+      const e = graph.edges[hit.e];
+      if (hit.km < 0.03) mine.push({ node: `${id}:${e.a}`, d: hit.dKm });
+      else if (hit.km > e.km - 0.03) mine.push({ node: `${id}:${e.b}`, d: hit.dKm });
+      else {
+        const node = `${id}:st${uic}`, k = b0 + hit.e;
+        if (!cuts.has(k)) cuts.set(k, []);
+        cuts.get(k).push({ km: hit.km, pt: hit.pt, node });
+        mine.push({ node, d: hit.dKm });
+      }
+    }
+    // the first one is where trains start: not a match half a kilometre away when
+    // another line runs right past the station (Hergenrath)
+    if (mine[0]?.d > 0.5) { const i = mine.findIndex((m) => m.d < 0.1); if (i > 0) mine.unshift(...mine.splice(i, 1)); }
+    if (mine.length) links.set(String(uic), mine.map((m) => m.node));
+  }
+  const out = [];
+  const add = (a, b, pts, f) => { let km = 0; for (let i = 1; i < pts.length; i++) km += distKm(pts[i - 1], pts[i]); if (pts.length > 1) out.push({ a, b, pts, km, w: km * f }); };
+  edges.forEach((e, i) => {
+    const cs = (cuts.get(i) || []).sort((x, y) => x.km - y.km);
+    if (!cs.length) { out.push(e); return; }
+    const f = e.km ? e.w / e.km : 1;
+    let from = e.a, pts = [e.pts[0]], at = 0, k = 0;
+    for (let j = 1; j < e.pts.length; j++) {
+      const len = distKm(e.pts[j - 1], e.pts[j]);
+      while (k < cs.length && (cs[k].km <= at + len || j === e.pts.length - 1)) {
+        pts.push(cs[k].pt); add(from, cs[k].node, pts, f);
+        from = cs[k].node; pts = [cs[k].pt]; k++;
+      }
+      pts.push(e.pts[j]); at += len;
+    }
+    add(from, e.b, pts, f);
+  });
+  // where two networks share a station, a short connection between them
+  const pos = new Map();
+  for (const e of out) { pos.set(e.a, e.pts[0]); pos.set(e.b, e.pts[e.pts.length - 1]); }
+  for (const mine of links.values()) {
+    for (let i = 1; i < mine.length; i++) {
+      const p = pos.get(mine[0]), q = pos.get(mine[i]);
+      if (p && q && distKm(p, q) < 1) { const km = distKm(p, q); out.push({ a: mine[0], b: mine[i], pts: [p, q], km, w: km, link: true }); }
+    }
+  }
+  const adj = new Map();
+  out.forEach((e, i) => { for (const n of [e.a, e.b]) { if (!adj.has(n)) adj.set(n, []); adj.get(n).push(i); } });
+  const uicToNode = new Map([...links].map(([uic, m]) => [uic, m[0]]));
+  return { adj, edges: out, uicToNode, pos, paths: new Map(), onTrack: true };
+}
+
+// ------------------------------------------------------------------ GPS → track
+const kmXY = (lat) => [111.32 * Math.cos(lat * Math.PI / 180), 110.57];
+const CELL = 0.02; // degrees; ~1.4 × 2.2 km
+const angle = (a, b) => { const d = Math.abs(a - b) % 360; return d > 180 ? 360 - d : d; };
+
+// Segments of the network by map cell, built once per graph.
+function segIndex(graph) {
+  if (graph.cells) return graph.cells;
+  const cells = new Map();
+  graph.edges.forEach((e, ei) => {
+    if (e.link) return;
+    for (let i = 1; i < e.pts.length; i++) {
+      const A = e.pts[i - 1], B = e.pts[i];
+      const n = Math.ceil(Math.max(Math.abs(B[0] - A[0]), Math.abs(B[1] - A[1])) / (CELL / 2)) || 1;
+      const keys = new Set();
+      for (let k = 0; k <= n; k++) keys.add(`${Math.floor((A[0] + (B[0] - A[0]) * k / n) / CELL)}|${Math.floor((A[1] + (B[1] - A[1]) * k / n) / CELL)}`);
+      for (const k of keys) { if (!cells.has(k)) cells.set(k, []); cells.get(k).push([ei, i]); }
+    }
+  });
+  return (graph.cells = cells);
+}
+
+// Put a GPS fix on the track: the nearest piece of track that also runs in the
+// direction of travel (parallel and crossing lines are common), preferring the
+// edges in `route` (a Set). Returns { e, i, t, lat, lon, dKm, dir } with dir = 1 when the train
+// moves from the edge's a to its b, or null when no track is near.
+export function snapToTrack(graph, { lat, lon, heading = null, speed = 0 }, { maxKm = 0.4, route = null } = {}) {
+  const cells = segIndex(graph);
+  const [kx, ky] = kmXY(lat);
+  const c0 = Math.floor(lat / CELL), c1 = Math.floor(lon / CELL);
+  const moving = heading != null && speed >= 8;
+  let best = null;
+  for (let x = c0 - 1; x <= c0 + 1; x++) for (let y = c1 - 1; y <= c1 + 1; y++) {
+    for (const [ei, i] of cells.get(`${x}|${y}`) || []) {
+      const A = graph.edges[ei].pts[i - 1], B = graph.edges[ei].pts[i];
+      const bx = (B[1] - A[1]) * kx, by = (B[0] - A[0]) * ky, px = (lon - A[1]) * kx, py = (lat - A[0]) * ky;
+      const len2 = bx * bx + by * by;
+      if (!len2) continue;
+      const t = Math.max(0, Math.min(1, (px * bx + py * by) / len2));
+      const d = Math.hypot(px - t * bx, py - t * by);
+      if (d > maxKm) continue;
+      const br = (Math.atan2(bx, by) * 180 / Math.PI + 360) % 360;
+      const off = heading == null ? 0 : angle(br, heading);
+      const wrong = moving ? Math.min(off, 180 - off) : 0; // 0 = along the track, 90 = across it
+      const score = d + (wrong > 35 ? 0.15 : wrong * 0.0005) + (route && !route.has(ei) ? 0.08 : 0);
+      if (!best || score < best.score) best = { e: ei, i, t, lat: A[0] + (B[0] - A[0]) * t, lon: A[1] + (B[1] - A[1]) * t, dKm: d, dir: off <= 90 ? 1 : -1, score };
+    }
+  }
+  return best;
+}
+
+// The points a train reaches along the track after each distance in `kms` (rising),
+// from a snapped position. At a junction it takes the edge in `route`, else the one
+// that bends least. Stops at a dead end.
+export function walkTrack(graph, snap, kms, route = null) {
+  let { e: ei, i, dir } = snap;
+  let cur = [snap.lat, snap.lon], done = 0, k = 0, hops = 0;
+  const out = [];
+  const used = new Set([ei]);
+  while (k < kms.length) {
+    const e = graph.edges[ei];
+    const nextI = dir > 0 ? i : i - 1;
+    const B = e.pts[nextI];
+    const len = B ? distKm(cur, B) : 0;
+    if (B && done + len >= kms[k]) {
+      const f = len ? (kms[k] - done) / len : 0;
+      out.push([cur[0] + (B[0] - cur[0]) * f, cur[1] + (B[1] - cur[1]) * f]);
+      k++;
+      continue;
+    }
+    if (B) {
+      done += len;
+      const came = len > 0 ? bearing(cur, B) : snap.last ?? null;
+      if (came != null) snap = { ...snap, last: came };
+      cur = B; i += dir;
+      if (dir > 0 ? i < e.pts.length : i > 0) continue;
+    }
+    // end of this edge: choose the next one
+    const node = dir > 0 ? e.b : e.a;
+    let pick = null;
+    for (const ni of graph.adj.get(node) || []) {
+      if (used.has(ni)) continue;
+      const n = graph.edges[ni], fwd = n.a === node;
+      const p = fwd ? n.pts : [n.pts[n.pts.length - 1], n.pts[n.pts.length - 2]];
+      const turn = n.link || snap.last == null ? 0 : angle(bearing(p[0], p[1]), snap.last);
+      if (turn > 100 && !n.link) continue; // no U-turns
+      const s = turn + (route && !route.has(ni) ? 200 : 0) + (n.link ? 60 : 0);
+      if (!pick || s < pick.s) pick = { s, ni, fwd };
+    }
+    if (!pick || ++hops > 60) { while (k < kms.length) { out.push(cur.slice()); k++; } break; }
+    ei = pick.ni; used.add(ei);
+    dir = pick.fwd ? 1 : -1;
+    i = pick.fwd ? 1 : graph.edges[ei].pts.length - 1;
+  }
+  return out;
+}
+
+// The edges of the network a train runs over, from the stations it calls at.
+export function routeEdges(graph, uics) {
+  const out = new Set();
+  for (let i = 1; i < uics.length; i++) {
+    const p = railPath(graph, uics[i - 1], uics[i]);
+    for (const e of p?.edges || []) out.add(e);
+  }
+  return out.size ? out : null;
 }
 
 // ------------------------------------------------------------------ download + cache

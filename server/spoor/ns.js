@@ -11,6 +11,7 @@
 // documented with and skip anything that doesn't look like valid data, so a change
 // upstream degrades to "fewer trains" instead of a crash.
 import { getJson } from './http.js';
+import { normalizeNsDay } from './nltrains.js';
 
 export const NS_BASE = 'https://gateway.apiportal.ns.nl';
 
@@ -166,8 +167,8 @@ export function normalizeNsJourney(json, nr = '') {
 }
 
 // ---------------------------------------------------------------- departures board
-export async function fetchNsDepartures(key, uic) {
-  const url = `${NS_BASE}/reisinformatie-api/api/v2/departures?uicCode=${encodeURIComponent(uic)}&maxJourneys=30`;
+export async function fetchNsDepartures(key, uic, max = 30) {
+  const url = `${NS_BASE}/reisinformatie-api/api/v2/departures?uicCode=${encodeURIComponent(uic)}&maxJourneys=${max}`;
   return normalizeNsDepartures(await getJson(url, { headers: nsHeaders(key) }));
 }
 
@@ -199,6 +200,11 @@ export function normalizeNsDepartures(json) {
 export async function fetchNsDisruptions(key) {
   const json = await getJson(`${NS_BASE}/reisinformatie-api/api/v3/disruptions?isActive=true`, { headers: nsHeaders(key) });
   return { items: normalizeNsDisruptions(json), calamities: nsCalamities(json) };
+}
+
+// Engineering works that have not started yet, for the works layer.
+export async function fetchNsPlannedWorks(key) {
+  return normalizeNsDisruptions(await getJson(`${NS_BASE}/reisinformatie-api/api/v3/disruptions?type=MAINTENANCE&isActive=false`, { headers: nsHeaders(key), timeoutMs: 20000 }));
 }
 
 export function normalizeNsDisruptions(json) {
@@ -300,7 +306,7 @@ export function normalizeNsComposition(json) {
     const z = m?.zitplaatsen || {};
     const seat = (k) => num(z[k]) || 0;
     return {
-      id: str(m?.materieelnummer),
+      id: str(m?.materieelnummer).replace(/^0$/, ''), // 0 = planned, unit not known yet
       type: str(m?.type),
       image: httpsUrl(m?.afbeelding),
       cars: Array.isArray(m?.bakken) && m.bakken.length ? m.bakken.length : null,
@@ -328,14 +334,18 @@ export function normalizeNsComposition(json) {
 export async function fetchNsCompositions(key, nrs) {
   const ids = nrs.filter((n) => /^\d{1,6}$/.test(n)).slice(0, 60);
   if (!ids.length) return new Map();
-  const json = await getJson(`${NS_BASE}/virtual-train-api/api/v1/trein?ids=${ids.join(',')}`, { headers: nsHeaders(key), timeoutMs: 20000 });
+  const json = await getJson(`${NS_BASE}/virtual-train-api/api/v1/trein?ids=${ids.join(',')}&features=zitplaats`, { headers: nsHeaders(key), timeoutMs: 20000 });
   const out = new Map();
   for (const x of Array.isArray(json) ? json : []) {
     const c = normalizeNsComposition(x);
-    if (c && x?.ritnummer != null) out.set(str(x.ritnummer), c);
+    // a planned train comes once per station: the real composition (DVS) wins
+    if (c && x?.ritnummer != null && (!out.has(str(x.ritnummer)) || str(x.bron) === 'DVS')) out.set(str(x.ritnummer), { ...c, nsName: str(x.vervoerder).slice(0, 30) });
   }
   return out;
 }
+
+// Every train of today with its operator, rolling stock and stations, in one call.
+export const fetchNsDay = async (key) => normalizeNsDay(await getJson(`${NS_BASE}/virtual-train-api/api/v1/trein`, { headers: nsHeaders(key), timeoutMs: 30000 }));
 
 // The text a rolling-stock watch matches: the family and every trainset type
 // ("VIRM VIRMm1 IV VIRMm2 IV").

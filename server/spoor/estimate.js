@@ -119,9 +119,9 @@ export function positionOf(run, stations, now, rt = null, pathFor = null) {
     if (now <= dep(i)) {
       if (now >= arr(i) || i === 0) {
         // at a station: point onward so the arrow shows where it goes next
-        let heading = null;
-        if (i < n - 1) { const p = pathFor?.(run.stops[i][0], run.stops[i + 1][0]); heading = p ? along(p, 0).heading : bearing(ll(i), ll(i + 1)); }
-        return { lat: ll(i)[0], lon: ll(i)[1], speed: 0, heading, at: i, next: Math.min(i + 1, n - 1), delay: delays[i] };
+        let heading = null, spot = ll(i);
+        if (i < n - 1) { const p = pathFor?.(run.stops[i][0], run.stops[i + 1][0]); heading = p ? along(p, 0).heading : bearing(ll(i), ll(i + 1)); if (p) spot = p.pts[0]; }
+        return { lat: spot[0], lon: spot[1], speed: 0, heading, at: i, next: Math.min(i + 1, n - 1), delay: delays[i] };
       }
       // between stop i-1 and stop i
       const a = ll(i - 1), b = ll(i);
@@ -138,7 +138,21 @@ export function positionOf(run, stations, now, rt = null, pathFor = null) {
       };
     }
   }
-  return { lat: ll(n - 1)[0], lon: ll(n - 1)[1], speed: 0, heading: null, at: n - 1, next: n - 1, delay: delays[n - 1] };
+  const end = n > 1 ? pathFor?.(run.stops[n - 2][0], run.stops[n - 1][0])?.pts.at(-1) : null;
+  return { lat: (end || ll(n - 1))[0], lon: (end || ll(n - 1))[1], speed: 0, heading: null, at: n - 1, next: n - 1, delay: delays[n - 1] };
+}
+
+// The timetable lists border points ("Essen-Grens", "Gouvy-Frontière") as stops, some
+// of them kilometres from the track. No train calls there: leave them out, so the
+// stretch across the border follows the track. Same index object when there are none.
+const BORDER_RE = /(grens|fronti[eè]re)$/i;
+export function withoutBorderPoints(index) {
+  const border = new Set((index?.stations || []).map((s, i) => (BORDER_RE.test(s[1]) ? i : -1)).filter((i) => i >= 0));
+  if (!border.size) return index;
+  return { ...index, runs: index.runs.map((r) => {
+    const stops = r.stops.filter((s) => !border.has(s[0]));
+    return stops.length === r.stops.length || stops.length < 2 ? r : { ...r, stops };
+  }) };
 }
 
 // All Belgian trains running now, in the same shape as the NS GPS trains.

@@ -32,6 +32,7 @@ export function show(tab) {
   if (tab === 'spoor-watch') return watchlist();
   if (tab === 'spoor-stats') return statistics();
   if (tab === 'spoor-commute') return commute();
+  if (tab === 'spoor-depot') return depot();
 }
 export function hide() {
   current = null;
@@ -39,6 +40,14 @@ export function hide() {
   pickMap?.remove(); pickMap = null;
 }
 const every = (ms, fn) => { clearInterval(timer); timer = setInterval(() => { if (!document.hidden) fn(); }, ms); };
+
+// ------------------------------------------------------------------ depot (its own module)
+async function depot() {
+  const m = await import('./depot.js');
+  if (current !== 'spoor-depot') return;
+  m.render($('#tab-spoor-depot'));
+  every(60000, () => { if (current === 'spoor-depot') m.load(); });
+}
 
 // ------------------------------------------------------------------ departures board
 async function board() {
@@ -48,7 +57,7 @@ async function board() {
   try { uic = localStorage.getItem(BOARD_KEY) || ''; } catch { /* */ }
   if (!list.some((s) => s.uic === uic)) uic = list.find((s) => /^Utrecht Centraal|^Antwerpen-Centraal/.test(s.name))?.uic || list[0]?.uic || '';
   const nameOf = (u) => list.find((s) => s.uic === u)?.name || '';
-  let arr = false; // arrivals instead of departures (Dutch stations)
+  let arr = false; // arrivals instead of departures
   root.innerHTML = `
     <div class="page sp-page">
       <div class="sp-board-tools">
@@ -264,11 +273,11 @@ async function statistics() {
         'Achtergrond-tracking staat uit: statistieken groeien alleen als die aan staat (Settings → SpoormasjienPRO).'))}</div>`}
       <h3>${esc(L('Trains per day', 'Treinen per dag'))}</h3>
       ${days.length ? `<table class="sps-table">
-        <thead><tr><th>${esc(L('Day', 'Dag'))}</th><th>🇳🇱 NL</th><th>🇧🇪 BE</th><th></th><th title="${esc(L('Share of Belgian trains with a known delay that stayed under 5 minutes late', 'Aandeel Belgische treinen met bekende vertraging dat minder dan 5 minuten te laat bleef'))}">${esc(L('BE on time', 'BE op tijd'))}</th><th>${esc(L('BE avg delay', 'BE gem. vertraging'))}</th></tr></thead>
+        <thead><tr><th>${esc(L('Day', 'Dag'))}</th><th>🇳🇱 NL</th><th>🇧🇪 BE</th><th></th><th title="${esc(L('Share of the trains with a known delay that stayed under 5 minutes late', 'Aandeel van de treinen met bekende vertraging dat minder dan 5 minuten te laat bleef'))}">${esc(L('NL on time', 'NL op tijd'))}</th><th>${esc(L('NL avg delay', 'NL gem. vertraging'))}</th><th>${esc(L('BE on time', 'BE op tijd'))}</th><th>${esc(L('BE avg delay', 'BE gem. vertraging'))}</th></tr></thead>
         <tbody>${days.map((day) => { const n = get(day, 'NL'), b = get(day, 'BE'); return `<tr>
           <td>${esc(fmtDay(day))}</td><td>${esc(n.trains || 0)}</td><td>${esc(b.trains || 0)}</td>
           <td class="sps-bars">${bar(n.trains, 'nl')}${bar(b.trains, 'be')}</td>
-          <td>${esc(pct(b))}</td><td>${b.avgDelay != null ? `${esc(b.avgDelay)} min` : '—'}</td></tr>`; }).join('')}</tbody></table>`
+          <td>${esc(pct(n))}</td><td>${n.avgDelay != null ? `${esc(n.avgDelay)} min` : '—'}</td><td>${esc(pct(b))}</td><td>${b.avgDelay != null ? `${esc(b.avgDelay)} min` : '—'}</td></tr>`; }).join('')}</tbody></table>`
         : `<p class="muted">${esc(L('No data yet.', 'Nog geen gegevens.'))}</p>`}
       <h3>${esc(L('By category', 'Per categorie'))}</h3>
       <table class="sps-table"><thead><tr><th></th><th>${esc(L('Category', 'Categorie'))}</th><th>${esc(L('Trains', 'Treinen'))}</th><th>${esc(L('Avg delay', 'Gem. vertraging'))}</th></tr></thead>
@@ -277,8 +286,8 @@ async function statistics() {
       ${d.worst.length ? `<table class="sps-table"><tbody>${d.worst.map((r) => `<tr><td>${esc(r.category)} ${esc(r.nr)}</td><td>${esc(r.origin || '')} → ${esc(r.destination || '')}</td><td class="sp-late">+${esc(r.maxDelay)} min</td></tr>`).join('')}</tbody></table>`
         : `<p class="muted">${esc(L('No delays known today.', 'Geen vertragingen bekend vandaag.'))}</p>`}
       <p class="muted">${esc(L(
-        'Dutch trains: counts only (the NS position feed has no delays). Belgian delays are known for trains covered by the NMBS realtime feed, or opened on the map.',
-        'Nederlandse treinen: alleen aantallen (de NS-positiefeed geeft geen vertraging). Belgische vertragingen zijn bekend voor treinen uit de NMBS-realtimefeed, of die op de kaart zijn geopend.'))}</p>`;
+        'Delays are read in turn from the departure boards of the busiest stations (NS and iRail), so a train that calls at none of them has no known delay.',
+        'Vertragingen worden om de beurt gelezen van de vertrekborden van de drukste stations (NS en iRail); van een trein die daar niet stopt, is de vertraging niet bekend.'))}</p>`;
   }
   $('#sps-days').addEventListener('change', load);
   load();
