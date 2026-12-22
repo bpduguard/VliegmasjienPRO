@@ -34,7 +34,8 @@ const STR = {
     crowd: 'Expected crowding', LOW: 'quiet', MEDIUM: 'busy', HIGH: 'very busy',
     fac: { WIFI: 'Wi-Fi', TOILET: 'toilet', STILTE: 'quiet zone', FIETS: 'bicycles', STROOM: 'power sockets', TOEGANKELIJK: 'step-free', BISTRO: 'bistro', AIRCO: 'air conditioning' },
     grpIc: 'Intercity', grpLocal: 'Sprinter / stopping train', grpPeak: 'Peak-hour (P) and extra trains', grpIntl: 'International / high speed', grpLate: 'Delayed 5+ min',
-    collapse: 'Hide search & map tools', layers: 'Layers', lyBase: 'Map', lyNow: 'Live', lyInfra: 'Infrastructure', lyTools: 'Tools',
+    collapse: 'Hide search & map tools', layers: 'Layers', lyBase: 'Map', lyNow: 'Live', lyInfra: 'Infrastructure', lyTools: 'Tools', replay: 'Replay', rsDelays: 'Delays: where trains lose time',
+    dmHours: 'Time of day', dmall: 'whole day', dmam: 'morning peak (6–9)', dmmid: 'daytime (9–16)', dmpm: 'evening peak (16–19)', dmeve: 'evening and night', dmShow: 'Show', dmavg: 'average delay', dmadded: 'delay added here (BE)', dmLate: '{p}% 6+ min late', dmAdd: '{s} s added on this stretch', dmN: '{n} trains', dmDays: 'Days collected: BE {be}, NL {nl}.', dmNote: 'Belgium: measured by Infrabel, one day at a time. The Netherlands: only trains with a known delay, with background tracking on.', dmEmpty: 'No delays collected yet.',
     listShow: 'Show the list', listHide: 'Hide the list', delays: 'Delays (halo around late trains)', worksDays: 'Period', today: 'today', days: '{n} days',
     ovfiets: 'OV-fiets (NL)', crossings: 'Level crossings', logos: 'Operator logos', labels: 'Train numbers',
     railColours: 'Track colours', rsStandard: 'Type of line (default)', rsMaxspeed: 'Maximum speed', rsElectrification: 'Electrification', rsSignals: 'Signals & train protection', rsTracks: 'Power & number of tracks (BE, Infrabel)', rsEtcs: 'ETCS safety system (BE, Infrabel)',
@@ -66,7 +67,8 @@ const STR = {
     crowd: 'Verwachte drukte', LOW: 'rustig', MEDIUM: 'druk', HIGH: 'erg druk',
     fac: { WIFI: 'wifi', TOILET: 'toilet', STILTE: 'stiltecoupé', FIETS: 'fietsen', STROOM: 'stopcontacten', TOEGANKELIJK: 'gelijkvloers instappen', BISTRO: 'bistro', AIRCO: 'airco' },
     grpIc: 'Intercity', grpLocal: 'Sprinter / stoptrein', grpPeak: 'Piekuurtreinen (P) en extra treinen', grpIntl: 'Internationaal / hogesnelheid', grpLate: 'Vertraagd 5+ min',
-    collapse: 'Zoeken en kaartopties verbergen', layers: 'Lagen', lyBase: 'Kaart', lyNow: 'Actueel', lyInfra: 'Infrastructuur', lyTools: 'Hulpmiddelen',
+    collapse: 'Zoeken en kaartopties verbergen', layers: 'Lagen', lyBase: 'Kaart', lyNow: 'Actueel', lyInfra: 'Infrastructuur', lyTools: 'Hulpmiddelen', replay: 'Terugspelen', rsDelays: 'Vertraging: waar treinen tijd verliezen',
+    dmHours: 'Tijdstip', dmall: 'hele dag', dmam: 'ochtendspits (6–9)', dmmid: 'overdag (9–16)', dmpm: 'avondspits (16–19)', dmeve: 'avond en nacht', dmShow: 'Toon', dmavg: 'gemiddelde vertraging', dmadded: 'hier opgelopen (BE)', dmLate: '{p}% 6+ min te laat', dmAdd: '{s} s erbij op dit stuk', dmN: '{n} treinen', dmDays: 'Dagen verzameld: BE {be}, NL {nl}.', dmNote: 'België: gemeten door Infrabel, dag per dag. Nederland: alleen treinen met een bekende vertraging, met achtergrond-tracking aan.', dmEmpty: 'Nog geen vertragingen verzameld.',
     listShow: 'Lijst tonen', listHide: 'Lijst inklappen', delays: 'Vertragingen (gloed rond late treinen)', worksDays: 'Periode', today: 'vandaag', days: '{n} dagen',
     ovfiets: 'OV-fiets (NL)', crossings: 'Overwegen', logos: 'Logo’s van vervoerders', labels: 'Treinnummers',
     railColours: 'Kleuren van het spoor', rsStandard: 'Soort lijn (standaard)', rsMaxspeed: 'Maximumsnelheid', rsElectrification: 'Elektrificatie', rsSignals: 'Seinen en treinbeveiliging', rsTracks: 'Spanning en aantal sporen (BE, Infrabel)', rsEtcs: 'Beveiliging ETCS (BE, Infrabel)',
@@ -137,11 +139,14 @@ const LAYER_DEFAULTS = {
 // What the colours of the track mean: one choice, so two meanings never mix. The
 // OpenRailwayMap styles are drawn on the track itself, in both countries; the two
 // Infrabel ones colour the lines themselves, over a greyed railway map.
-const RAIL_STYLES = ['standard', 'maxspeed', 'electrification', 'signals', 'be-tracks', 'be-etcs'];
+const RAIL_STYLES = ['standard', 'maxspeed', 'electrification', 'signals', 'be-tracks', 'be-etcs', 'delays'];
 const RAIL_KEY = 'vmp-spoor-rail-style', BASE_KEY = 'vmp-spoor-base', LIST_KEY = 'vmp-spoor-list';
+const OWN_STYLES = { 'be-tracks': 'elec', 'be-etcs': 'etcs', delays: 'delaymap' }; // coloured by our own lines (layer), not by OpenRailwayMap
 const stored = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
 const store = (k, v) => { try { localStorage.setItem(k, v); } catch { /* private mode */ } };
 let railStyle = RAIL_STYLES.includes(stored(RAIL_KEY)) ? stored(RAIL_KEY) : 'standard';
+if (railStyle === 'delays' && document.body.classList.contains('mode-public')) railStyle = 'standard'; // for the owner only
+const delayView = { hours: 'all', show: 'avg', days: {} };
 const layerOn = (() => {
   let saved = {};
   try { saved = JSON.parse(localStorage.getItem(LAYER_KEY) || '{}') || {}; } catch { /* */ }
@@ -161,6 +166,12 @@ const ELEC_COLOR = { '3kV': '#38bdf8', '25kV': '#f43f5e', '15kV': '#a78bfa', '1.
 const ETCS_COLOR = (lvl) => (/L2|1\+2/.test(lvl) ? '#e879f9' : /TVM/.test(lvl) ? '#fb923c' : /LS/.test(lvl) ? '#5eead4' : '#14b8a6');
 const legend = (pairs) => `<div class="sp-legend">${pairs.map(([c, l]) => `<span><i style="--c:${c}"></i>${esc(l)}</span>`).join('')}</div>`;
 
+// Delay map: up to this value, colour, legend (minutes of delay; seconds added)
+const DELAY_STEPS = {
+  avg: [[1, '#22c55e', '< 1 min'], [2, '#a3e635', '1–2'], [3, '#eab308', '2–3'], [5, '#f97316', '3–5'], [Infinity, '#ef4444', '5+']],
+  added: [[0, '#22c55e', '≤ 0 s'], [10, '#a3e635', '1–10'], [20, '#eab308', '11–20'], [40, '#f97316', '21–40'], [Infinity, '#ef4444', '40+']]
+};
+
 // What the colours of the chosen track style mean.
 function railLegend() {
   const note = (x) => `<div class="muted">${esc(t(x))}</div>`;
@@ -170,6 +181,12 @@ function railLegend() {
     case 'signals': return note('signalNote');
     case 'be-tracks': return legend([[ELEC_COLOR['3kV'], '3 kV DC'], [ELEC_COLOR['25kV'], '25 kV AC'], [ELEC_COLOR['15kV'], '15 kV AC'], [ELEC_COLOR.none, t('noElec')]]);
     case 'be-etcs': return legend([['#14b8a6', 'L1 FS'], ['#5eead4', 'L1 LS'], ['#e879f9', 'L2'], ['#fb923c', 'TVM-430']]);
+    case 'delays': {
+      const pick = (id, label, keys, now) => `<label>${esc(t(label))} <select id="${id}">${keys.map((k) => `<option value="${k}"${now === k ? ' selected' : ''}>${esc(t(`dm${k}`))}</option>`).join('')}</select></label>`;
+      const d = delayView.days;
+      return `${pick('sp-dm-hours', 'dmHours', ['all', 'am', 'mid', 'pm', 'eve'], delayView.hours)}${pick('sp-dm-show', 'dmShow', ['avg', 'added'], delayView.show)}
+        ${legend(DELAY_STEPS[delayView.show].map(([, c, l]) => [c, l]))}<div class="muted">${esc(t('dmDays', { be: d.BE?.days || 0, nl: d.NL?.days || 0 }))}</div>${note('dmNote')}`;
+    }
     default: return legend([['#ff0c00', t('lgHsl')], ['#ff8100', t('lgMain')], ['#c4b600', t('lgBranch')]]);
   }
 }
@@ -178,8 +195,8 @@ function layersMenu() {
   const item = (k, icon, label, extra = '', cls = '') => `<label class="menu-item${cls}"><input type="checkbox" data-ly="${k}"${layerOn[k] ? ' checked' : ''}/> <span class="menu-ico" aria-hidden="true">${icon}</span><span>${esc(label)}</span></label>${extra}`;
   const sub = (k, html) => `<div class="menu-sub sp-sub${layerOn[k] ? '' : ' hidden'}" data-sub="${k}">${html}</div>`;
   const worksSel = `<label>${esc(t('worksDays'))} <select id="sp-works-days">${[1, 7, 30, 90].map((d) => `<option value="${d}"${st.worksDays === d ? ' selected' : ''}>${esc(d === 1 ? t('today') : t('days', { n: d }))}</option>`).join('')}</select></label>`;
-  const styleName = { standard: 'rsStandard', maxspeed: 'rsMaxspeed', electrification: 'rsElectrification', signals: 'rsSignals', 'be-tracks': 'rsTracks', 'be-etcs': 'rsEtcs' };
-  const railSel = `<label>${esc(t('railColours'))} <select id="sp-rail-style">${RAIL_STYLES.map((k) => `<option value="${k}"${railStyle === k ? ' selected' : ''}>${esc(t(styleName[k]))}</option>`).join('')}</select></label><div id="sp-rail-legend">${railLegend()}</div>`;
+  const styleName = { standard: 'rsStandard', maxspeed: 'rsMaxspeed', electrification: 'rsElectrification', signals: 'rsSignals', 'be-tracks': 'rsTracks', 'be-etcs': 'rsEtcs', delays: 'rsDelays' };
+  const railSel = `<label>${esc(t('railColours'))} <select id="sp-rail-style">${RAIL_STYLES.filter((k) => k !== 'delays' || !isPublic()).map((k) => `<option value="${k}"${railStyle === k ? ' selected' : ''}>${esc(t(styleName[k]))}</option>`).join('')}</select></label><div id="sp-rail-legend">${railLegend()}</div>`;
   return `
     <div class="menu-head">${esc(t('trainsLayer'))}</div>
     ${item('trains', '🚆', t('trainsLayer'))}
@@ -230,6 +247,7 @@ function build() {
         <button class="filt${st.colour === 'delay' ? ' active' : ''}" data-k="delay" title="${esc(t('colour'))}: ${esc(t('byDelay'))}">⏱</button>
       </div>
       <div class="bar-sep"></div>
+      <button id="sp-replay-btn" class="toolbtn auth-only" aria-pressed="false" title="${esc(t('replay'))}">⏮ ${esc(t('replay'))}</button>
       <div class="menu">
         <button id="sp-layers-btn" class="toolbtn" aria-haspopup="true" aria-expanded="false">⧉ ${esc(t('layers'))} ▾</button>
         <div id="sp-layers-menu" class="menu-pop hidden">${layersMenu()}</div>
@@ -249,6 +267,7 @@ function build() {
       <div id="sp-list" class="sp-list"></div>
       <div class="sp-foot muted"><span class="sp-pill sp-est" style="--c:#94a3b8">BE</span> ${esc(t('estNote'))}</div>
     </div>
+    <div id="sp-replay" class="sp-replay hidden" role="group" aria-label="${esc(t('replay'))}"></div>
     <aside id="sp-detail" class="sp-detail hidden" aria-live="polite"></aside>`;
 
   const map = st.map = L.map('sp-map', { center: [51.6, 4.9], zoom: 8, zoomControl: false });
@@ -275,6 +294,8 @@ function build() {
   map.createPane('sp-route').style.zIndex = 425;
   map.createPane('sp-stations').style.zIndex = 435;
   map.createPane('sp-points').style.zIndex = 440;
+  map.createPane('sp-leads').style.zIndex = 590; // lines from moved labels, below every label
+  map.createPane('sp-station-dots').style.zIndex = 610; // above the trains (600)
   st.infraCanvas = L.canvas({ pane: 'sp-infra', padding: 0.2 });
   st.rails = L.tileLayer('https://tiles.openrailwaymap.org/{style}/{z}/{x}/{y}.png', {
     style: ormStyle(), className: 'sp-rails',
@@ -287,12 +308,14 @@ function build() {
   });
   st.stationsLayer = L.layerGroup();
   st.trainsLayer = L.layerGroup();
+  st.leadsLayer = L.layerGroup().addTo(st.trainsLayer);
   st.routeLayer = L.layerGroup().addTo(map);
+  st.unitLayer = L.layerGroup().addTo(map);
   st.disrLayer = L.layerGroup();
   st.worksLayer = L.layerGroup();
   st.spotsLayer = L.layerGroup();
   st.delayLayer = L.layerGroup();
-  st.infra = Object.fromEntries(['ovfiets', 'crossings', 'elec', 'etcs', 'kmposts'].map((k) => [k, L.layerGroup([], k === 'crossings' || k === 'kmposts' ? { attribution: '&copy; <a href="https://maps.prorail.nl/" target="_blank" rel="noopener">ProRail</a> (CC BY 4.0), Infrabel' } : {})]));
+  st.infra = Object.fromEntries(['ovfiets', 'crossings', 'elec', 'etcs', 'delaymap', 'kmposts'].map((k) => [k, L.layerGroup([], k === 'crossings' || k === 'kmposts' ? { attribution: '&copy; <a href="https://maps.prorail.nl/" target="_blank" rel="noopener">ProRail</a> (CC BY 4.0), Infrabel' } : {})]));
   st.groups = {
     rails: st.rails, stations: st.stationsLayer, trains: st.trainsLayer, disruptions: st.disrLayer, works: st.worksLayer,
     spots: st.spotsLayer, delays: st.delayLayer, ...st.infra
@@ -302,8 +325,8 @@ function build() {
   // zoomed out, hundreds of trains overlap: with logos on, the number waits until zoom 9
   const far = () => map.getContainer().classList.toggle('sp-far', map.getZoom() < 9);
   far();
-  map.on('zoomend', () => { far(); for (const m of st.markers.values()) m.labelSize = m.labelAt = m.labelStyle = null; layoutLabels(); updateStationVisibility(); if (layerOn.kmposts) drawKmPosts(); });
-  map.on('moveend', () => { renderList(); layoutLabels(); updateStationVisibility(); if (layerOn.kmposts) drawKmPosts(); });
+  map.on('zoomend', () => { far(); for (const m of st.markers.values()) m.labelSize = m.labelAt = m.labelStyle = null; updateStationVisibility(); if (layerOn.kmposts) drawKmPosts(); });
+  map.on('moveend', () => { renderList(); updateStationVisibility(); if (layerOn.kmposts) drawKmPosts(); });
   map.on('dragstart', () => { st.follow = false; renderFollow(); });
 
   $('#sp-search').addEventListener('input', (e) => { st.query = e.target.value.trim().toLowerCase(); renderAll(); });
@@ -351,12 +374,15 @@ function build() {
       $('#sp-rail-legend').innerHTML = railLegend();
       applyLayer('rails');
     }
+    if (e.target.id === 'sp-dm-hours') { delayView.hours = e.target.value; infraData.delaymap = null; loadInfra('delaymap'); }
+    if (e.target.id === 'sp-dm-show') { delayView.show = e.target.value; $('#sp-rail-legend').innerHTML = railLegend(); draw('delaymap'); }
     if (e.target.id === 'sp-works-days') {
       st.worksDays = Number(e.target.value) || 7;
       try { localStorage.setItem(WORKS_KEY, String(st.worksDays)); } catch { /* */ }
       loadWorks();
     }
   });
+  $('#sp-replay-btn').addEventListener('click', toggleReplay);
   refreshLayersBtn();
 
   const setList = (hidden) => {
@@ -419,13 +445,13 @@ function applyLayer(k) {
   else if (k === 'delays') drawDelays();
   else if (st.infra[k]) loadInfra(k);
 }
-const ormStyle = () => (railStyle.startsWith('be-') ? 'standard' : railStyle);
+const ormStyle = () => (OWN_STYLES[railStyle] ? 'standard' : railStyle);
 function applyRailStyle() {
-  const be = railStyle.startsWith('be-');
+  const own = !!OWN_STYLES[railStyle];
   if (st.rails.options.style !== ormStyle()) { st.rails.options.style = ormStyle(); st.rails.redraw(); }
-  st.rails.setOpacity(be ? 0.35 : 0.85);
-  $('#sp-map').classList.toggle('rails-grey', be);
-  for (const [k, style] of [['elec', 'be-tracks'], ['etcs', 'be-etcs']]) {
+  st.rails.setOpacity(own ? 0.35 : 0.85);
+  $('#sp-map').classList.toggle('rails-grey', own);
+  for (const [style, k] of Object.entries(OWN_STYLES)) {
     if (layerOn.rails && railStyle === style) { st.infra[k].addTo(st.map); loadInfra(k); } else st.map.removeLayer(st.infra[k]);
   }
 }
@@ -435,8 +461,8 @@ let toolsP = null;
 const tools = () => (toolsP ||= import('../shared/maptools.js'));
 
 // ------------------------------------------------------------------ stations
-// A dot per station with an invisible, larger circle around it to click on, in a
-// pane above the disruption lines. Only the stations in view are on the map.
+// A dot per station, above the trains (their labels keep clear of it: layoutLabels),
+// with an invisible, larger circle around it to click on, below the trains. Only the stations in view are on the map.
 let stationList = [];
 const stationLayers = new Map(); // uic → layer group
 async function loadStations() {
@@ -450,11 +476,10 @@ async function loadStations() {
 function stationLayer(s) {
   const at = [s.lat, s.lon];
   return L.layerGroup([
-    L.circleMarker(at, { pane: 'sp-stations', radius: 4, weight: 1.5, color: '#e2e8f0', fillColor: '#0b1220', fillOpacity: 1, interactive: false }),
+    L.circleMarker(at, { pane: 'sp-station-dots', className: 'sp-station-dot', radius: 4, weight: 1.5, color: '#e2e8f0', fillColor: '#0b1220', fillOpacity: 1, bubblingMouseEvents: false }),
     L.circleMarker(at, { pane: 'sp-stations', className: 'sp-station-hit', radius: 12, stroke: false, fillColor: '#fff', fillOpacity: 0, bubblingMouseEvents: false })
-      .bindTooltip(`${esc(s.name)}${s.code ? ` <span class="muted">${esc(s.code)}</span>` : ''}<br><span class="muted">🚉 ${esc(t('board'))}</span>`, { direction: 'top', offset: [0, -4] })
-      .on('click', () => { if (!layerOn.measure) openBoard(s.uic); })
-  ]);
+  ].map((c) => c.bindTooltip(`${esc(s.name)}${s.code ? ` <span class="muted">${esc(s.code)}</span>` : ''}<br><span class="muted">🚉 ${esc(t('board'))}</span>`, { direction: 'top', offset: [0, -4] })
+    .on('click', () => { if (!layerOn.measure) openStation(s); })));
 }
 function updateStationVisibility() {
   const show = st.map.getZoom() >= STATION_MIN_ZOOM;
@@ -466,6 +491,7 @@ function updateStationVisibility() {
     if (!stationLayers.has(s.uic)) { const l = stationLayer(s); stationLayers.set(s.uic, l); l.addTo(st.stationsLayer); }
   }
   for (const [uic, l] of stationLayers) if (!want.has(uic)) { st.stationsLayer.removeLayer(l); stationLayers.delete(uic); }
+  layoutLabels();
 }
 
 // ------------------------------------------------------------------ trains
@@ -508,19 +534,20 @@ function trainIcon(tr) {
   const text = layerOn.labels || sel ? `${logo ? '' : `${esc(tr.category || '')} `}<span class="sp-num">${esc(tr.nr)}</span>` : logo ? '' : esc(tr.category || '🚆');
   return L.divIcon({
     className: 'sp-train-icon',
-    html: `<div class="sp-train${sel ? ' sel' : ''}${st.colour === 'delay' ? ' by-delay' : ''}" style="--c:${st.colour === 'delay' ? delayColor(tr) : catColor(tr.category)}"><i class="sp-lead"></i><i class="sp-at"></i>${arrow}<span class="sp-pill${tr.source === 'estimated' ? ' sp-est' : ''}${logo ? ' has-logo' : ''}">${logo}${text}${tr.delayMin > 0 ? ` <b class="sp-plus">+${esc(tr.delayMin)}</b>` : ''}</span></div>`,
+    html: `<div class="sp-train${sel ? ' sel' : ''}${st.colour === 'delay' ? ' by-delay' : ''}" style="--c:${st.colour === 'delay' ? delayColor(tr) : catColor(tr.category)}"><i class="sp-at"></i>${arrow}<span class="sp-pill${tr.source === 'estimated' ? ' sp-est' : ''}${logo ? ' has-logo' : ''}">${logo}${text}${tr.delayMin > 0 ? ` <b class="sp-plus">+${esc(tr.delayMin)}</b>` : ''}</span></div>`,
     iconSize: [0, 0]
   });
 }
 
 async function poll() {
   clearTimeout(st.timer);
-  if (!st.visible) return;
+  if (!st.visible || st.replay) return;
   if (document.hidden) { st.timer = setTimeout(poll, 3000); return; }
   let pollSec = st.status?.pollSec || 15;
   try {
     const r = await fetch('/api/spoor/trains', { cache: 'no-store' });
     const d = await r.json();
+    if (st.replay) return; // switched while it was loading
     pollSec = d.pollSec || pollSec;
     const now = Date.now();
     const seen = new Set();
@@ -557,7 +584,7 @@ function showBanner(errors = {}) {
 // Reset by every new fix.
 const AHEAD_STEP_S = 5;
 function glide() {
-  if (!st.visible || document.hidden) return;
+  if (!st.visible || document.hidden || st.replay) return;
   const now = Date.now();
   for (const tr of st.trains.values()) {
     const dt = Math.min((now - tr.fixAt) / 1000, MAX_GLIDE_S);
@@ -585,7 +612,7 @@ function glide() {
 function renderMarkers() {
   for (const [id, m] of st.markers) {
     const tr = st.trains.get(id);
-    if (!tr || !matches(tr)) { st.trainsLayer.removeLayer(m); st.markers.delete(id); }
+    if (!tr || !matches(tr)) { drawLead(m, null); st.trainsLayer.removeLayer(m); st.markers.delete(id); }
   }
   for (const tr of st.trains.values()) {
     if (!matches(tr)) continue;
@@ -607,6 +634,11 @@ function renderMarkers() {
 // Labels never lie on top of each other (labels.js): a label that is in the way moves
 // aside, tied to its train by a line, or shrinks to a dot while there is no room.
 const LABEL_REACH = 110, LABEL_REACH_FAR = 24; // px; zoomed out a label stays near its train
+function drawLead(m, ends, color) {
+  if (!ends) { if (m.lead) { st.leadsLayer.removeLayer(m.lead); m.lead = null; } return; }
+  if (m.lead) m.lead.setLatLngs(ends).setStyle({ color });
+  else m.lead = L.polyline(ends, { pane: 'sp-leads', weight: 2, color, interactive: false }).addTo(st.leadsLayer);
+}
 function layoutLabels() {
   const map = st.map;
   if (!map || !st.visible || !layerOn.trains || map._animatingZoom) return;
@@ -615,7 +647,7 @@ function layoutLabels() {
     const el = m.getElement()?.firstElementChild, tr = st.trains.get(id);
     if (!el || !tr) continue;
     const p = map.latLngToContainerPoint(m.getLatLng());
-    if (p.x < -150 || p.y < -150 || p.x > size.x + 150 || p.y > size.y + 150) continue;
+    if (p.x < -150 || p.y < -150 || p.x > size.x + 150 || p.y > size.y + 150) { drawLead(m, null); continue; }
     if (!m.labelSize) { // measured once per icon
       const pill = el.lastElementChild;
       const w = pill.offsetWidth, h = pill.offsetHeight;
@@ -624,27 +656,27 @@ function layoutLabels() {
     }
     items.push({ id, m, el, x: p.x, y: p.y, w: m.labelSize[0], h: m.labelSize[1], heading: el.querySelector('.sp-arrow') ? tr.heading : null, first: id === st.selected, prev: m.labelAt });
   }
-  const placed = placeLabels(items, { max: map.getZoom() < 9 ? LABEL_REACH_FAR : LABEL_REACH });
-  for (const { id, m, el, w, h, heading } of items) {
+  // close in, the whole clickable circle of a station stays free; further out its dot
+  const r = map.getZoom() >= 11 ? 11 : 6, keepClear = [];
+  if (map.hasLayer(st.stationsLayer) && stationLayers.size) {
+    for (const s of stationList) if (stationLayers.has(s.uic)) keepClear.push({ ...map.latLngToContainerPoint([s.lat, s.lon]), r });
+  }
+  const placed = placeLabels(items, { keepClear, max: map.getZoom() < 9 ? LABEL_REACH_FAR : LABEL_REACH });
+  for (const { id, m, el, x, y, w, h, heading } of items) {
     const at = placed.get(id);
     m.labelAt = at;
+    const moved = !at.dot && !!(at.dx || at.dy);
+    drawLead(m, moved ? [m.getLatLng(), map.containerPointToLatLng([x + at.dx, y + at.dy])] : null, el.style.getPropertyValue('--c'));
     const key = JSON.stringify(at);
     if (m.labelStyle === key) continue;
     m.labelStyle = key;
-    const moved = !at.dot && !!(at.dx || at.dy), len = moved ? Math.hypot(at.dx, at.dy) : 0;
     m.setZIndexOffset(at.dot ? -2000 : 0); // a dot never covers a label
     el.classList.toggle('dot', !!at.dot);
     el.classList.toggle('moved', moved);
-    el.classList.toggle('under', moved && at.from > 0);
+    el.classList.toggle('under', moved && at.under);
     el.style.setProperty('--dx', `${at.dx || 0}px`);
     el.style.setProperty('--dy', `${at.dy || 0}px`);
     if (heading != null) el.style.setProperty('--r', `${at.dot ? 16 : arrowRadius(w, h, heading)}px`);
-    if (moved) {
-      el.style.setProperty('--len', `${len * (1 - at.from)}px`);
-      el.style.setProperty('--fx', `${at.dx * at.from}px`);
-      el.style.setProperty('--fy', `${at.dy * at.from}px`);
-      el.style.setProperty('--turn', `${Math.atan2(at.dy, at.dx)}rad`);
-    }
   }
 }
 
@@ -663,18 +695,20 @@ function renderList() {
     </div>`).join('') : `<div class="sp-empty muted">${esc(t('none'))}</div>`;
 }
 
-function renderAll() { renderMarkers(); renderList(); drawDelays(); if (st.selected) renderDetailLive(); }
+function renderAll() { renderMarkers(); renderList(); drawDelays(); if (st.selected) renderDetailLive(); else stationPanel?.draw(); }
 
 // ------------------------------------------------------------------ detail
 async function select(id, { pan = false, zoom = 0 } = {}) {
   const tr = st.trains.get(id);
   if (!tr) return;
+  closePanels();
   st.selected = id;
-  st.journey = { loading: true };
+  st.journey = st.replay ? { replay: true } : { loading: true };
   renderAll();
   if (pan && zoom > st.map.getZoom()) st.map.setView([tr.glideLat, tr.glideLon], zoom);
   else if (pan) st.map.panTo([tr.glideLat, tr.glideLon]);
   renderDetail();
+  if (st.replay) return; // the journey service only knows today's trains
   try {
     const r = await fetch(`/api/spoor/train/${encodeURIComponent(tr.country.toLowerCase())}/${encodeURIComponent(tr.nr)}`);
     const d = await r.json();
@@ -688,10 +722,71 @@ async function select(id, { pan = false, zoom = 0 } = {}) {
 }
 function deselect() {
   st.selected = null; st.journey = null; st.follow = false;
+  closePanels();
   st.routeLayer.clearLayers();
   $('#sp-detail').classList.add('hidden');
   $('#tab-spoor').classList.remove('has-detail');
   renderAll();
+}
+// The other uses of the side panel: a station, or a day of one unit (from the Depot)
+let stationPanel = null, panelSeq = 0;
+function closePanels() { panelSeq++; $('#sp-map').classList.remove('unit-day'); stationPanel?.close(); st.unitLayer.clearLayers(); st.routeLayer.clearLayers(); }
+function openPanel() {
+  if (st.selected) deselect(); else closePanels();
+  $('#sp-detail').classList.remove('hidden');
+  $('#tab-spoor').classList.add('has-detail');
+  return panelSeq;
+}
+async function openStation(s) {
+  const m = await import('./station.js');
+  stationPanel ||= m.createStationPanel({
+    el: $('#sp-detail'), trains: () => st.trains,
+    badge: (tr) => `<span class="sp-badge" style="--c:${catColor(tr.category)}">${esc(tr.category || '?')}</span> <span class="sp-st-nr">${esc(tr.nr)}</span>`,
+    onTrain: (id) => select(id, { pan: true, zoom: 11 }), onBoard: openBoard, onClose: deselect
+  });
+  openPanel();
+  L.circleMarker([s.lat, s.lon], { pane: 'sp-route', radius: 13, weight: 3, color: '#38bdf8', fill: false, interactive: false }).addTo(st.routeLayer);
+  stationPanel.open(s);
+}
+document.addEventListener('vmp:spoor-unit-day', async (e) => {
+  for (let i = 0; i < 40 && !(st.built && st.visible); i++) await new Promise((r) => setTimeout(r, 100)); // the map tab is opening
+  if (!st.visible || !e.detail?.key) return;
+  st.replayer?.stop();
+  const m = await import('./unitday.js');
+  const seq = openPanel();
+  const drawDay = await m.showUnitDay({ map: st.map, layer: st.unitLayer, el: $('#sp-detail'), key: e.detail.key, day: e.detail.day });
+  if (seq !== panelSeq) return;
+  $('#sp-map').classList.add('unit-day'); // the other trains step back
+  st.map.invalidateSize();
+  drawDay();
+});
+
+// Replay (replay.js) takes the place of the live trains until it is closed.
+async function toggleReplay() {
+  if (st.replay) { st.replayer?.stop(); return; }
+  st.replay = true;
+  clearTimeout(st.timer);
+  deselect();
+  $('#sp-replay-btn').classList.add('active'); $('#sp-replay-btn').setAttribute('aria-pressed', 'true');
+  $('#tab-spoor').classList.add('replaying');
+  st.trains.clear(); renderAll();
+  const m = await import('./replay.js');
+  st.replayer = await m.startReplay({
+    bar: $('#sp-replay'),
+    show(list, full) {
+      if (!st.visible) return;
+      st.trains = new Map(list.map((tr) => [tr.id, tr]));
+      if (full) renderAll();
+      else { for (const [id, k] of st.markers) { const tr = st.trains.get(id); if (tr) k.setLatLng([tr.glideLat, tr.glideLon]); } layoutLabels(); }
+      if (st.follow) panToSelected();
+    },
+    exit() {
+      st.replay = false; st.replayer = null;
+      $('#sp-replay-btn').classList.remove('active'); $('#sp-replay-btn').setAttribute('aria-pressed', 'false');
+      $('#tab-spoor').classList.remove('replaying');
+      deselect(); st.trains.clear(); renderAll(); poll();
+    }
+  });
 }
 function panToSelected() {
   const tr = st.trains.get(st.selected);
@@ -888,7 +983,8 @@ function renderDetail() {
   const cat = j.product?.category || tr.category || '';
   const from = j.origin || tr.origin, to = j.destination || tr.destination;
   let body;
-  if (j.loading) body = `<div class="muted">${esc(t('loading'))}</div>`;
+  if (j.replay) body = '';
+  else if (j.loading) body = `<div class="muted">${esc(t('loading'))}</div>`;
   else if (j.error || !j.stops?.length) body = `<div class="muted">${esc(t('noDetail'))}</div>`;
   else {
     const stops = j.stops.filter((s) => st.showPassing || !s.passing);
@@ -956,6 +1052,7 @@ const OVERLAY_EVERY_MS = 5 * 60000;
 const getJson = (u) => fetch(u, { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
 async function loadOverlays(force = false) {
   if (!st.visible) return;
+  stationPanel?.refresh();
   if (layerOn.ovfiets && Date.now() - (st.lastFiets || 0) > 2 * 60000) loadInfra('ovfiets');
   if (!force && Date.now() - st.lastOverlay < OVERLAY_EVERY_MS - 1000) return;
   st.lastOverlay = Date.now();
@@ -1021,9 +1118,15 @@ const infraData = {};
 async function loadInfra(k) {
   if (k === 'ovfiets') st.lastFiets = Date.now();
   else if (infraData[k]) return draw(k);
-  const d = await getJson(`/api/spoor/layer/${k === 'elec' ? 'sections' : k}`);
+  const hours = delayView.hours;
+  const d = await getJson(k === 'delaymap' ? `/api/spoor/delaymap?hours=${hours}` : `/api/spoor/layer/${k === 'elec' ? 'sections' : k}`);
+  if (k === 'delaymap') {
+    if (hours !== delayView.hours) return; // another choice in the meantime
+    delayView.days = d?.days || {};
+    if (railStyle === 'delays') $('#sp-rail-legend').innerHTML = railLegend() + (d && d.items.length ? '' : `<div class="muted">${esc(t(d ? 'dmEmpty' : 'layerErr'))}</div>`);
+  }
   if (!d?.items) { notAvailable(k); return; }
-  infraData[k] = d.items;
+  if (k !== 'delaymap' || d.items.length) infraData[k] = d.items;
   draw(k);
 }
 function notAvailable(k) {
@@ -1050,6 +1153,14 @@ function draw(k) {
     for (const x of items) {
       const pop = `<b>📡 ${esc(x.level)}</b><div>${esc(t('line'))} ${esc(x.line)}${x.track ? ` · ${esc(t('track'))} ${esc(x.track)}` : ''}</div>`;
       for (const line of x.lines) L.polyline(line, { ...lineOpts, color: ETCS_COLOR(x.level), weight: 3 }).bindPopup(pop).addTo(g);
+    }
+  } else if (k === 'delaymap') {
+    const show = delayView.show;
+    // the worst stretches last, so they are drawn on top
+    for (const x of [...items].sort((a, b) => (a[show] ?? -1e9) - (b[show] ?? -1e9))) {
+      if (x[show] == null) continue;
+      const c = DELAY_STEPS[show].find(([max]) => (show === 'avg' ? x.avg < max : x.added <= max))?.[1] || '#ef4444';
+      L.polyline(x.pts, { ...lineOpts, color: c, weight: 5 }).bindPopup(`<b>⏱ ${esc(t('dmavg'))}: ${esc(x.avg)} min</b><div>${esc(t('dmLate', { p: x.late }))} · ${esc(t('dmN', { n: x.n }))}</div>${x.added != null ? `<div>${esc(t('dmAdd', { s: x.added > 0 ? `+${x.added}` : x.added }))}</div>` : ''}`).addTo(g);
     }
   } else if (k === 'ovfiets') {
     for (const x of items) {

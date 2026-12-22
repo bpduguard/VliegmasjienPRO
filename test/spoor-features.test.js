@@ -88,7 +88,7 @@ test('normalizeIrailConnections: times, delays, tracks, transfers, cancellations
   assert.equal(b.cancelled, true);
   assert.equal(b.dep.track, null, '"?" means unknown');
   assert.deepEqual(b.trains.map((x) => x.nr), ['2810', '2310']);
-  assert.deepEqual(b.transfers, [{ station: 'Mechelen', arrTrack: '4', depTrack: '7' }]);
+  assert.partialDeepStrictEqual(b.transfers, [{ station: 'Mechelen', arrTrack: '4', depTrack: '7', from: { category: 'L', nr: '2810' }, to: { category: 'IC', nr: '2310' } }]);
   assert.deepEqual(normalizeIrailConnections({}), []);
 });
 

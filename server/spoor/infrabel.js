@@ -58,10 +58,8 @@ export function normalizeWorks(geo) {
 }
 
 // ------------------------------------------------------------------ punctuality
-export const PUNCTUALITY_URL = `${API}/ruwe-gegevens-van-stiptheid-d-1/exports/json?select=${encodeURIComponent('datdep,train_no,relation,planned_date_arr,planned_time_arr,delay_arr,delay_dep')}`;
-export async function fetchPunctuality(fetchImpl) {
-  return aggregatePunctuality(await getJsonLong(PUNCTUALITY_URL, fetchImpl));
-}
+export const PUNCTUALITY_URL = `${API}/ruwe-gegevens-van-stiptheid-d-1/exports/json?select=${encodeURIComponent('datdep,train_no,relation,ptcar_lg_nm_nl,planned_date_arr,planned_time_arr,planned_date_dep,planned_time_dep,delay_arr,delay_dep')}`;
+export const fetchPunctuality = (fetchImpl) => getJsonLong(PUNCTUALITY_URL, fetchImpl);
 // One row per train per stop → per train: its delay at the last stop and its worst
 // delay on the way (seconds).
 export function aggregatePunctuality(rows) {

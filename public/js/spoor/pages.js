@@ -312,7 +312,14 @@ function connRow(c) {
     <td>→ ${esc(hm(arr.time))}${late(arr.delayMin)}</td>
     <td class="muted">${esc(c.durationMin)} min${tr ? ` · ${esc(tr)}× ${esc(L('change', 'overstap'))}` : ''}</td>
     <td>${trains}${c.cancelled || dep.cancelled ? ` <span class="sp-late">${esc(L('cancelled', 'vervallen'))}</span>` : ''}${dep.trackChanged ? ` <span class="sp-late">${esc(L('track changed', 'spoorwijziging'))}</span>` : ''}</td>
-  </tr>`;
+  </tr>${tr ? `<tr class="spc-change"><td colspan="5">${c.transfers.map(changeText).join('<br>')}</td></tr>` : ''}`;
+}
+// One change of trains: how long it takes now, and whether a delay puts it at risk
+function changeText(x) {
+  const e = (p) => hm(new Date(Date.parse(p.time) + (p.delayMin || 0) * 60000).toISOString());
+  if (!x.state) return `🔁 ${esc(x.station)}`;
+  const label = x.state === 'missed' ? ` <b class="sp-late">${esc(L('connection missed', 'aansluiting gemist'))}</b>` : x.state === 'tight' ? ` <b class="spc-tight">${esc(L(`tight (planned ${x.planned} min)`, `krap (gepland ${x.planned} min)`))}</b>` : '';
+  return `🔁 ${esc(x.station)}: ${esc(e(x.arr))}${x.arrTrack ? ` <span class="muted">${esc(L('track', 'spoor'))} ${esc(x.arrTrack)}</span>` : ''} → ${esc(e(x.dep))}${x.depTrack ? ` <span class="muted">${esc(L('track', 'spoor'))} ${esc(x.depTrack)}</span>` : ''} · ${esc(x.slack)} min${label}`;
 }
 
 async function commute() {
@@ -323,8 +330,8 @@ async function commute() {
   root.innerHTML = `<div class="page sp-page">
     <h2>🧭 ${esc(L('My journeys', 'Mijn traject'))}</h2>
     <p class="muted">${esc(L(
-      'Your regular journeys with the next connections. Within the days and hours you set, you get a notification (through your channels in Settings) when your train is cancelled, late or changes track.',
-      'Je vaste ritten met de eerstvolgende verbindingen. Binnen de dagen en uren die je kiest, krijg je een melding (via je kanalen in Settings) als je trein vervalt, vertraging heeft of van spoor wisselt.'))}</p>
+      'Your regular journeys with the next connections. Within the days and hours you set, you get a notification (through your channels in Settings) when your train is cancelled, late or changes track, or when a delay puts a change of trains at risk, also once you are on your way.',
+      'Je vaste ritten met de eerstvolgende verbindingen. Binnen de dagen en uren die je kiest, krijg je een melding (via je kanalen in Settings) als je trein vervalt, vertraging heeft of van spoor wisselt, of als je door een vertraging een overstap dreigt te missen, ook als je al onderweg bent.'))}</p>
     <div id="spc-list"></div>
     <details class="sp-card"><summary><b>＋ ${esc(L('Add a journey', 'Traject toevoegen'))}</b></summary>
       <form id="spc-form" class="sp-form">
@@ -335,6 +342,7 @@ async function commute() {
         <div class="spc-days">${DAYS().map((d, i) => `<label><input type="checkbox" data-day="${i}" ${i < 5 ? 'checked' : ''}/> ${esc(d)}</label>`).join('')}</div>
         <label>${esc(L('Between', 'Tussen'))} <input id="spc-start" type="time" value="06:30" required /> ${esc(L('and', 'en'))} <input id="spc-end" type="time" value="09:30" required /></label>
         <label>${esc(L('Late alert from', 'Vertragingsmelding vanaf'))} <input id="spc-delay" type="number" min="1" max="120" value="5" style="width:4.5em" /> min</label>
+        <label>${esc(L('Warn when a change gets shorter than', 'Waarschuw als een overstap korter wordt dan'))} <input id="spc-transfer" type="number" min="1" max="30" value="4" style="width:4em" /> min</label>
         <label><input id="spc-notify" type="checkbox" checked /> ${esc(L('Notifications', 'Meldingen'))}</label>
         <button type="submit">${esc(L('Add', 'Toevoegen'))}</button> <span id="spc-msg" class="muted"></span>
       </form></details>
@@ -371,7 +379,7 @@ async function commute() {
       const conns = (n.connections || []).slice(0, 5);
       return `<div class="sp-card spc-card">
         <div class="sp-card-h"><b>${esc(c.label || `${c.from_name} → ${c.to_name}`)}</b>
-          <span class="muted">${c.label ? `${esc(c.from_name)} → ${esc(c.to_name)} · ` : ''}${esc(daysText(c.days))} ${esc(c.start_time)}–${esc(c.end_time)}${c.notify ? ` · 🔔 +${esc(c.min_delay)} min` : ''}</span>
+          <span class="muted">${c.label ? `${esc(c.from_name)} → ${esc(c.to_name)} · ` : ''}${esc(daysText(c.days))} ${esc(c.start_time)}–${esc(c.end_time)}${c.notify ? ` · 🔔 +${esc(c.min_delay)} min, 🔁 < ${esc(c.min_transfer)} min` : ''}</span>
           <button type="button" data-delc="${esc(c.id)}" title="${esc(L('Remove', 'Verwijderen'))}">✕</button></div>
         ${n.error ? `<div class="sp-banner-inline">${esc(n.error)}</div>` : ''}
         ${conns.length ? `<table class="spb-table spc-table"><tbody>${conns.map(connRow).join('')}</tbody></table>` : n.error ? '' : `<p class="muted">${esc(L('No connections found.', 'Geen verbindingen gevonden.'))}</p>`}
@@ -385,7 +393,7 @@ async function commute() {
     let days = 0;
     for (const x of root.querySelectorAll('[data-day]')) if (x.checked) days |= 1 << Number(x.dataset.day);
     const body = { fromUic: from.uic, toUic: to.uic, label: $('#spc-label').value.trim(), days: days || 127,
-      startTime: $('#spc-start').value, endTime: $('#spc-end').value, minDelay: $('#spc-delay').value, notify: $('#spc-notify').checked };
+      startTime: $('#spc-start').value, endTime: $('#spc-end').value, minDelay: $('#spc-delay').value, minTransfer: $('#spc-transfer').value, notify: $('#spc-notify').checked };
     const r = await fetch('/api/spoor/commutes', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }).catch(() => null);
     const d = r ? await r.json().catch(() => ({})) : {};
     $('#spc-msg').textContent = r?.ok ? '✓' : (d.error || L('Could not add.', 'Toevoegen mislukt.'));

@@ -37,6 +37,8 @@ export function filterUnits(items, { type, only, q, sort, dir }) {
 }
 
 const seats = (x) => (x.seats1 == null && x.seats2 == null ? '—' : `${(x.seats1 || 0) + (x.seats2 || 0)}`);
+// how much of the fleet is spotted: a bar, or nothing when the fleet is not known
+const dex = (n, fleet) => (fleet ? `<span class="spd-dex" title="${esc(L(`${n} of the ${fleet} built or ordered`, `${n} van de ${fleet} gebouwd of besteld`))}"><i style="width:${Math.min(100, n / fleet * 100).toFixed(1)}%"></i></span>` : '');
 const opName = (k) => st.ops[k]?.name || '';
 const fresh = () => `<span class="spd-new">${esc(L('NEW', 'NIEUW'))}</span>`;
 // a simple side view for stock without a drawing: a block per car
@@ -53,7 +55,19 @@ function typeCard(t) {
     ${img}
     <span class="spd-type-b"><b><span class="fi fi-${t.country === 'NL' ? 'nl' : 'be'}"></span> ${esc(t.name)}${t.fresh ? ` ${fresh()}` : ''}</b>
       <span class="muted">${esc([...t.ops.map(opName), ...facts].filter(Boolean).join(' · '))}</span>
-      <span>${esc(L(`${t.units} spotted`, `${t.units} gespot`))}${t.running ? ` · <span class="sp-ok">${esc(L(`${t.running} running`, `${t.running} rijden nu`))}</span>` : ''}</span></span></button>`;
+      <span>${esc(t.fleet ? L(`${t.numbered} of ${t.fleet} spotted`, `${t.numbered} van ${t.fleet} gespot`) : L(`${t.units} spotted`, `${t.units} gespot`))}${t.running ? ` · <span class="sp-ok">${esc(L(`${t.running} running`, `${t.running} rijden nu`))}</span>` : ''}</span>${dex(t.numbered, t.fleet)}</span></button>`;
+}
+const missingCard = (m) => `<div class="spd-type missing">
+    ${m.photo?.image ? `<img class="spd-photo" src="${esc(m.photo.image)}" alt="" loading="lazy" referrerpolicy="no-referrer" />` : `<span class="spd-photo draw">${plan(3, m.family)}</span>`}
+    <span class="spd-type-b"><b><span class="fi fi-${m.country === 'NL' ? 'nl' : 'be'}"></span> ${esc(m.name)}</b><span class="muted">${esc(L(`Not spotted yet · ${m.fleet} built or ordered`, `Nog niet gespot · ${m.fleet} gebouwd of besteld`))}</span>${dex(0, m.fleet)}</span></div>`;
+
+// The last units never seen before, and stock on a line it does not normally run
+function eventsBlock(events) {
+  if (!events?.length) return '';
+  const what = { type: ['🆕', L('new type', 'nieuw type')], unit: ['🆕', L('first time seen', 'voor het eerst gezien')], odd: ['🔀', L('unusual line', 'ongewone lijn')] };
+  return `<details class="sp-card spd-events"${st.events ? ' open' : ''}><summary><b>✨ ${esc(L('Special sightings', 'Bijzondere waarnemingen'))}</b> <span class="muted">${events.length}</span></summary>
+    <table class="sps-table"><tbody>${events.map((e) => `<tr><td class="sps-nowrap">${esc(dt(e.ts))}</td><td class="sps-nowrap">${what[e.kind]?.[0] || ''} ${esc(what[e.kind]?.[1] || e.kind)}</td>
+      <td><button type="button" class="spd-go" data-find="${esc(e.unit || e.type)}">${esc(e.name)} ${esc(e.unit || '')}</button></td><td>${esc(e.category)} ${esc(e.nr)}${e.origin || e.destination ? ` · ${esc(e.origin || '?')} → ${esc(e.destination || '?')}` : ''}</td></tr>`).join('')}</tbody></table></details>`;
 }
 
 function row(x) {
@@ -89,7 +103,9 @@ async function loadRuns(key) {
   const el = $('#spd-runs');
   if (!el || st.open !== key) return;
   el.classList.toggle('muted', !d?.items?.length);
-  el.innerHTML = d?.items?.length ? `<table class="sps-table"><tbody>${d.items.map((r) => `<tr><td class="sps-nowrap">${esc(dt(r.ts))}</td><td>${esc(r.category)} ${esc(r.nr)}</td><td>${esc(r.origin || '?')} → ${esc(r.destination || '?')}</td></tr>`).join('')}</tbody></table>` : '—';
+  const numbered = !!st.data.items.find((x) => x.key === key)?.unit; // without a number it is many units together
+  // the first run of each day gets a button that shows that day on the map
+  el.innerHTML = d?.items?.length ? `<table class="sps-table"><tbody>${d.items.map((r, i) => `${d.items[i - 1]?.day === r.day ? '' : `<tr class="spd-day"><td colspan="3"><b>${esc(new Date(+r.day.slice(0, 4), +r.day.slice(4, 6) - 1, +r.day.slice(6, 8)).toLocaleDateString(nl() ? 'nl-NL' : undefined, { weekday: 'short', day: 'numeric', month: 'short' }))}</b>${numbered ? ` <button type="button" class="spd-go" data-unitday="${esc(r.day)}" data-key="${esc(key)}">🗺 ${esc(L('day on the map', 'dag op de kaart'))}</button>` : ''}</td></tr>`}<tr><td class="sps-nowrap">${esc(dt(r.ts))}</td><td>${esc(r.category)} ${esc(r.nr)}</td><td>${esc(r.origin || '?')} → ${esc(r.destination || '?')}</td></tr>`).join('')}</tbody></table>` : '—';
 }
 
 function draw() {
@@ -100,7 +116,10 @@ function draw() {
     return;
   }
   const list = filterUnits(d.items, st);
-  $('#spd-types').innerHTML = d.types.map(typeCard).join('');
+  $('#spd-types').innerHTML = d.types.map(typeCard).join('') + (st.only === 'all' && !st.q ? (d.missing || []).map(missingCard).join('') : '');
+  const known = d.types.filter((t) => t.fleet), have = known.reduce((s, t) => s + Math.min(t.numbered, t.fleet), 0), all = [...known, ...(d.missing || [])].reduce((s, t) => s + t.fleet, 0);
+  $('#spd-dex').innerHTML = `<b>${esc(L(`${have} of ${all} spotted`, `${have} van ${all} gespot`))}</b> (${(have / all * 100).toFixed(1)}%) · ${esc(L(`${d.types.length} types found, ${(d.missing || []).length} to go`, `${d.types.length} types gevonden, nog ${(d.missing || []).length} te gaan`))}${dex(have, all)}`;
+  $('#spd-events').innerHTML = eventsBlock(d.events);
   $('#spd-count').textContent = L(`${list.length} of ${d.items.length} units`, `${list.length} van ${d.items.length} stuks`);
   $('#spd-table').innerHTML = `<table class="sps-table spd-table"><thead><tr>${COLS.map(([k, en, n]) => `<th data-sort="${k}" aria-sort="${st.sort === k ? (st.dir > 0 ? 'ascending' : 'descending') : 'none'}">${esc(L(en, n))}${st.sort === k ? (st.dir > 0 ? ' ▲' : ' ▼') : ''}</th>`).join('')}</tr></thead>
     <tbody>${list.slice(0, st.max).map(row).join('')}</tbody></table>
@@ -124,7 +143,7 @@ export async function load() {
   $('#spd-note').classList.toggle('hidden', !$('#spd-note').innerHTML);
   if (!$('#spd-types')) {
     $('#spd-body').classList.remove('muted');
-    $('#spd-body').innerHTML = d.items.length ? `<div id="spd-types" class="spd-types"></div>
+    $('#spd-body').innerHTML = d.items.length ? `<div id="spd-dex" class="spd-total"></div><div id="spd-types" class="spd-types"></div><div id="spd-events"></div>
       <div class="spd-tools"><input id="spd-q" type="search" placeholder="${esc(L('Number, type, station…', 'Nummer, type, station…'))}" value="${esc(st.q)}" />
         <select id="spd-only"><option value="all">${esc(L('All stock', 'Al het materieel'))}</option><option value="running">${esc(L('Running now', 'Rijdt nu'))}</option><option value="new">${esc(L('New', 'Nieuw'))}</option></select>
         <span id="spd-count" class="muted"></span></div>
@@ -149,6 +168,14 @@ export function render(root) {
       document.dispatchEvent(new CustomEvent('vmp:spoor-select', { detail: { id: go.dataset.go } }));
       return;
     }
+    const dayBtn = e.target.closest('[data-unitday]');
+    if (dayBtn) {
+      document.querySelector('#tabs button[data-tab="spoor"]')?.click();
+      document.dispatchEvent(new CustomEvent('vmp:spoor-unit-day', { detail: { key: dayBtn.dataset.key, day: dayBtn.dataset.unitday } }));
+      return;
+    }
+    const find = e.target.closest('[data-find]');
+    if (find) { Object.assign(st, { q: find.dataset.find, type: null, only: 'all', max: PAGE }); $('#spd-q').value = st.q; return draw(); }
     const t = e.target.closest('[data-type]');
     if (t) { st.type = st.type === t.dataset.type ? null : t.dataset.type; st.max = PAGE; return draw(); }
     const s = e.target.closest('[data-sort]');
@@ -165,6 +192,7 @@ export function render(root) {
     else e.target.remove();
   }, true);
   page.addEventListener('click', act);
+  page.addEventListener('toggle', (e) => { if (e.target.matches('.spd-events')) st.events = e.target.open; }, true);
   page.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.matches('tr[data-key]')) act(e); });
   return load();
 }

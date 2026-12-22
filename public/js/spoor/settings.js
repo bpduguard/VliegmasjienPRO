@@ -68,6 +68,12 @@ export async function render() {
         <label>${L('every', 'elke')} <input id="sp-s-tracksec" type="number" min="30" max="600" value="${esc(s.trackSec)}" style="width:5em" /> ${L('seconds', 'seconden')}</label>
         <label>${L('keep', 'bewaar')} <input id="sp-s-keep" type="number" min="1" max="730" value="${esc(s.keepDays)}" style="width:5em" /> ${L('days', 'dagen')}</label>
       </div>
+      <div class="row wrap"><label>⏮ ${L('Keep train positions for the replay', 'Treinposities bewaren om terug te spelen')} <input id="sp-s-replay" type="number" min="0" max="31" value="${esc(s.replayDays)}" style="width:5em" /> ${L('days (0 = off; up to about 5 MB per day, not in backups)', 'dagen (0 = uit; tot ongeveer 5 MB per dag, niet in back-ups)')}</label></div>
+      <div class="row wrap">
+        <label><input type="checkbox" id="sp-s-stocknew" ${s.stockNew ? 'checked' : ''} /> ${L('Notify me about rolling stock never seen before', 'Melding bij materieel dat nog nooit gezien is')}</label>
+        <label><input type="checkbox" id="sp-s-stockodd" ${s.stockOdd ? 'checked' : ''} /> ${L('Notify me about a type on an unusual line', 'Melding bij een type op een ongewone lijn')}</label>
+      </div>
+      <p class="muted">${L('In the first week everything is new, so nothing is reported then. A line needs at least 20 trains on 5 earlier days before a type can be unusual on it.', 'In de eerste week is alles nieuw, dus dan komen er geen meldingen. Van een lijn moeten eerst minstens 20 treinen op 5 eerdere dagen bekend zijn voordat een type er ongewoon kan zijn.')}</p>
       <p class="muted">${L('With background tracking on, the NS API is called every interval, also when nobody looks at the map. It also keeps filling the Depot (all rolling stock seen, with composition and latest runs).', 'Met achtergrond-tracking aan wordt de NS API elke interval aangeroepen, ook als niemand naar de kaart kijkt. Zo vult ook het Depot zich de hele dag door (al het geziene materieel, met samenstelling en laatste ritten).')}</p>
       <ul class="sp-sources">${sourceLine('NS', s.sources?.ns)}${sourceLine('iRail', s.sources?.irail)}${sourceLine(L('BE timetable', 'BE dienstregeling'), s.sources?.be)}${s.hasBeRt ? sourceLine('NMBS realtime', s.sources?.beRt) : ''}${s.track ? sourceLine(L('Infrabel tracks', 'Infrabel-sporen'), { lastOk: s.track.fetchedAt, lastError: s.track.lastError, count: s.track.sections ? `${s.track.sections} ${L('sections', 'secties')}, ${s.track.linked} ${L('stations linked', 'stations gekoppeld')}` : 0 }) : ''}${s.trackNl ? sourceLine(L('NS track map', 'NS-spoorkaart'), { lastOk: s.trackNl.fetchedAt, lastError: s.trackNl.lastError, count: s.trackNl.sections ? `${s.trackNl.sections} ${L('sections', 'secties')}, ${s.trackNl.linked} ${L('stations linked', 'stations gekoppeld')}` : 0 }) : ''}${s.sources?.harvest?.lastOk ? sourceLine(L('Delays from departure boards', 'Vertragingen uit vertrekborden'), { ...s.sources.harvest, count: `${s.sources.harvest.count} ${L('trains', 'treinen')}` }) : ''}${s.sources?.punctuality?.lastOk || s.sources?.punctuality?.lastError ? sourceLine(L('Infrabel punctuality (yesterday)', 'Infrabel-stiptheid (gisteren)'), { ...s.sources.punctuality, count: `${s.sources.punctuality.count} ${L('trains', 'treinen')}` }) : ''}</ul>
       <p class="muted">${L(
@@ -88,6 +94,9 @@ export async function render() {
       track: $('#sp-s-track').checked,
       trackSec: parseInt($('#sp-s-tracksec').value, 10) || 60,
       keepDays: parseInt($('#sp-s-keep').value, 10) || 90,
+      replayDays: Math.max(0, parseInt($('#sp-s-replay').value, 10) || 0),
+      stockNew: $('#sp-s-stocknew').checked,
+      stockOdd: $('#sp-s-stockodd').checked,
       ...extra
     };
     const r = await fetch('/api/spoor/settings', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }).catch(() => null);

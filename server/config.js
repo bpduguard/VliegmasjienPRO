@@ -111,7 +111,9 @@ const DEFAULTS = {
     enabled: false, nsKey: process.env.NS_API_KEY || '', pollSec: 15,
     beEnabled: true, beGtfsUrl: 'https://gtfs.flatturtle.cloud/sncb-nmbs/_latest/sncb-nmbs-gtfs.zip',
     beRtUrl: '', beRtKey: '',
-    track: false, trackSec: 60, keepDays: 90
+    track: false, trackSec: 60, keepDays: 90,
+    replayDays: 3, // days of train positions kept for the replay (0 = off)
+    stockNew: false, stockOdd: false // notify about units never seen before / stock on an unusual line
   },
   // Sky Watch: light-pollution level at the receiver on the Bortle scale (1 = pristine
   // dark sky … 9 = inner city). Used to estimate what's visible for stargazing.
