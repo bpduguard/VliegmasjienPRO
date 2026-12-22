@@ -6,7 +6,7 @@ import path from 'node:path';
 import {
   crossingKind, normalizeCrossings, electrification, normalizeLineSections, normalizeEtcs, normalizeKmPosts,
   normalizePlatforms, normalizeTodayPunctuality, normalizeIncidents, normalizeCauses,
-  parseWktLine, eraNlCodes, normalizeEraSpeed, createLayerStore, geoLines
+  createLayerStore, geoLines
 } from '../server/spoor/infra.js';
 import { normalizeTransitous, planUrl } from '../server/spoor/transitous.js';
 import { nodePath, normName } from '../server/spoor/railgeo.js';
@@ -78,21 +78,6 @@ test('incidents newest first; causes grouped by month, biggest share first', () 
   ]);
   assert.equal(c[0].month, '2026-11');
   assert.deepEqual(c[0].causes.map((x) => x.nl), ['NMBS', 'Derden']);
-});
-
-test('ERA RINF: WKT lines, Dutch station codes, max speed per section', () => {
-  assert.deepEqual(parseWktLine('LINESTRING (5.9393 51.6444, 5.9971 51.5921)'), [[51.6444, 5.9393], [51.5921, 5.9971]]);
-  assert.equal(parseWktLine('POINT(4 50)'), null);
-  assert.deepEqual(eraNlCodes('Ah-Vl_NLBmr_NLVlb_2026-05-29_2099-12-31'), ['bmr', 'vlb']);
-  assert.equal(eraNlCodes('8d910213e9'), null);
-  const out = normalizeEraSpeed({ results: { bindings: [
-    { sol: { value: 'http://data.europa.eu/949/sectionOfLine/Ah-Vl_NLBmr_NLVlb_x' }, c: { value: 'http://publications.europa.eu/resource/authority/country/NLD' }, vmax: { value: '125' }, wkt: { value: 'LINESTRING (5.9393 51.6444, 5.9971 51.5921)' }, line: { value: 'Ah-Vl' } },
-    { sol: { value: 'http://data.europa.eu/949/sectionOfLine/abc' }, c: { value: 'http://publications.europa.eu/resource/authority/country/BEL' }, wkt: { value: 'LINESTRING (4.69 50.57, 4.70 50.56)' } },
-    { sol: { value: 'x' }, c: { value: 'BEL' }, wkt: { value: 'garbage' } }
-  ] } });
-  assert.equal(out.length, 2);
-  assert.deepEqual([out[0].country, out[0].v, out[0].line], ['NL', 125, 'Ah-Vl']);
-  assert.deepEqual([out[1].country, out[1].v], ['BE', null]);
 });
 
 test('nodePath: route between two graph nodes along the edges', () => {

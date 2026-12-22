@@ -2,6 +2,30 @@
 
 The app version is shown in **Settings** and reported by `GET /api/status`.
 
+## 1.103.0
+- **New tab: Depot** (train mode). Every trainset, coach and locomotive seen so far: type, builder, year,
+  top speed, number of cars, seats, facilities, its latest runs, and a photo or drawing. Click one that is
+  running to see it on the map. Rolling stock never seen before is marked **NEW** for a week (from a week
+  after the first use, because at first everything is new). The Depot grows while the train map is open, or
+  all day with background tracking on (Settings → SpoormasjienPRO).
+- **Operator logos on the trains** (NS, NMBS/SNCB, Arriva, Keolis, Qbuzz, Eurostar, DB…), on the map, in the
+  list and in the details. The logo replaces the category text, so the label stays small; zoomed out only
+  the logo shows. Logos and train numbers can each be turned off under **Layers**.
+- **Trains stay on the track.** Dutch GPS positions (sometimes more than 100 m off) are put on the nearest
+  track and follow it between updates, and Belgian trains stay on it across the border too: to Luxembourg,
+  Lille, Paris, Aachen and Cologne.
+- **Maximum speed is now a colour scheme for the track itself**, instead of extra lines beside it. Under
+  Layers → track colours choose type of line, maximum speed, electrification or signalling (OpenRailwayMap,
+  both countries), or Infrabel's number of tracks and ETCS. One at a time, each with its own legend.
+- **More about the journey**: distance covered, travel time, speed, delay, operator, rolling stock with its
+  year, top speed and seats, and earlier punctuality. The list on the left folds away, like on the flight map.
+- **The Netherlands and Belgium are more alike**: level crossings and kilometre posts now also in the
+  Netherlands (ProRail), planned works too; Dutch trains now have delays, a destination and rolling stock on
+  the map; Belgian trains have expected crowding, facilities per trainset, and an arrivals board.
+- **Dark and light map** are chosen at the bottom right, like on the flight map.
+- **The Layers menu of the flight map is grouped** the same way as the one of the train map.
+- **Fixed:** stations on the train map could not be clicked once a layer had been drawn over them.
+
 ## 1.102.0
 - **Filter bar and Layers menu on the train map**, like on the flight map: filter on intercity,
   sprinter/stopping trains (incl. Arriva and other regional operators), peak-hour, international or delayed

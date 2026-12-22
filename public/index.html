@@ -81,6 +81,7 @@
       <button data-tab="spoor" data-mode="spoor" data-i18n="nav.spoorMap">🚆 Train map</button>
       <button data-tab="spoor-board" data-mode="spoor" data-i18n="nav.spoorBoard">🚉 Departures</button>
       <button data-tab="spoor-disruptions" data-mode="spoor" data-i18n="nav.spoorDisruptions">⚠️ Disruptions</button>
+      <button data-tab="spoor-depot" data-mode="spoor" class="auth-only" data-i18n="nav.spoorDepot">🏭 Depot</button>
       <button data-tab="spoor-commute" data-mode="spoor" class="auth-only" data-i18n="nav.spoorCommute">🧭 My journeys</button>
       <button data-tab="spoor-watch" data-mode="spoor" class="auth-only" data-i18n="nav.spoorWatch">⭐ Watchlist</button>
       <button data-tab="spoor-stats" data-mode="spoor" class="auth-only" data-i18n="nav.spoorStats">📊 Statistics</button>
@@ -130,21 +131,10 @@
       <div class="menu">
         <button id="layers-btn" class="toolbtn" title="Map layers" data-i18n="tb.layers">⧉ Layers ▾</button>
         <div id="layers-menu" class="menu-pop hidden">
-          <label class="menu-item"><input type="checkbox" id="weather-toggle" /> <span data-i18n="layer.weather">🌦 Weather radar</span></label>
-          <label class="menu-item"><input type="checkbox" id="freq-toggle" /> <span data-i18n="layer.freq">📻 Frequencies</span></label>
-          <label class="menu-item auth-only"><input type="checkbox" id="rings-toggle" /> <span data-i18n="layer.rings">⊚ Distance rings</span></label>
-          <label class="menu-item auth-only"><input type="checkbox" id="range-toggle" /> <span data-i18n="layer.range">📡 Range outline</span></label>
+          <div class="menu-head" data-i18n="layergrp.aircraft">Aircraft</div>
+          <label class="menu-item"><input type="checkbox" id="labels-toggle" checked /> <span data-i18n="layer.labels">🏷 Aircraft labels</span></label>
+          <label class="menu-item"><input type="checkbox" id="trails-toggle" /> <span data-i18n="layer.trails">〰 Trails for all aircraft</span></label>
           <label class="menu-item"><input type="checkbox" id="arrivals-toggle" /> <span data-i18n="layer.arrivals">🛬 Arrivals</span></label>
-          <label class="menu-item"><input type="checkbox" id="webcam-toggle" /> <span data-i18n="layer.webcams">📷 Webcams</span></label>
-          <div id="webcam-opts" class="menu-sub hidden">
-            <label><input type="checkbox" id="webcam-airports-only" /> <span data-i18n="layer.airportsOnly">Airports only</span></label>
-          </div>
-          <label class="menu-item"><input type="checkbox" id="airspace-toggle" /> <span data-i18n="layer.airspace">🛫 Airspace (OpenAIP)</span></label>
-          <label class="menu-item"><input type="checkbox" id="metar-toggle" /> <span data-i18n="layer.metar">🌬 Aviation weather (METAR)</span></label>
-          <label class="menu-item"><input type="checkbox" id="tz-toggle" /> <span data-i18n="layer.tz">🕑 Time zones (UTC)</span></label>
-          <label class="menu-item"><input type="checkbox" id="terminator-toggle" /> <span data-i18n="layer.terminator">🌓 Day / night</span></label>
-          <label class="menu-item"><input type="checkbox" id="measure-toggle" /> <span data-i18n="layer.measure">📏 Measure distance</span></label>
-          <label class="menu-item"><input type="checkbox" id="space-toggle" /> <span data-i18n="layer.space">🛰 Aerospace (ISS, Hubble)</span></label>
           <label class="menu-item auth-only"><input type="checkbox" id="heatmap-toggle" /> <span data-i18n="layer.heatmap">🔥 Heatmap</span></label>
           <div id="heatmap-opts" class="menu-sub hidden auth-only">
             <label>Last
@@ -162,8 +152,25 @@
             <div class="hm-grad" title="position density: low → high"></div>
             <div id="hm-info" class="muted"></div>
           </div>
-          <label class="menu-item"><input type="checkbox" id="labels-toggle" checked /> <span data-i18n="layer.labels">🏷 Aircraft labels</span></label>
-          <label class="menu-item"><input type="checkbox" id="trails-toggle" /> <span data-i18n="layer.trails">〰 Trails for all aircraft</span></label>
+          <div class="menu-head auth-only" data-i18n="layergrp.receiver">My receiver</div>
+          <label class="menu-item auth-only"><input type="checkbox" id="rings-toggle" /> <span data-i18n="layer.rings">⊚ Distance rings</span></label>
+          <label class="menu-item auth-only"><input type="checkbox" id="range-toggle" /> <span data-i18n="layer.range">📡 Range outline</span></label>
+          <div class="menu-head" data-i18n="layergrp.airspace">Airspace &amp; airports</div>
+          <label class="menu-item"><input type="checkbox" id="airspace-toggle" /> <span data-i18n="layer.airspace">🛫 Airspace (OpenAIP)</span></label>
+          <label class="menu-item"><input type="checkbox" id="freq-toggle" /> <span data-i18n="layer.freq">📻 Frequencies</span></label>
+          <label class="menu-item"><input type="checkbox" id="webcam-toggle" /> <span data-i18n="layer.webcams">📷 Webcams</span></label>
+          <div id="webcam-opts" class="menu-sub hidden">
+            <label><input type="checkbox" id="webcam-airports-only" /> <span data-i18n="layer.airportsOnly">Airports only</span></label>
+          </div>
+          <div class="menu-head" data-i18n="layergrp.weather">Weather</div>
+          <label class="menu-item"><input type="checkbox" id="weather-toggle" /> <span data-i18n="layer.weather">🌦 Weather radar</span></label>
+          <label class="menu-item"><input type="checkbox" id="metar-toggle" /> <span data-i18n="layer.metar">🌬 Aviation weather (METAR)</span></label>
+          <div class="menu-head" data-i18n="layergrp.sky">Sky &amp; space</div>
+          <label class="menu-item"><input type="checkbox" id="terminator-toggle" /> <span data-i18n="layer.terminator">🌓 Day / night</span></label>
+          <label class="menu-item"><input type="checkbox" id="space-toggle" /> <span data-i18n="layer.space">🛰 Aerospace (ISS, Hubble)</span></label>
+          <label class="menu-item"><input type="checkbox" id="tz-toggle" /> <span data-i18n="layer.tz">🕑 Time zones (UTC)</span></label>
+          <div class="menu-head" data-i18n="layergrp.tools">Tools</div>
+          <label class="menu-item"><input type="checkbox" id="measure-toggle" /> <span data-i18n="layer.measure">📏 Measure distance</span></label>
           <label class="menu-item auth-only"><input type="checkbox" id="ticker-toggle" /> <span data-i18n="layer.ticker">📰 News ticker</span></label>
         </div>
       </div>
@@ -324,6 +331,7 @@
   <main id="tab-spoor" class="tab" data-mode="spoor"></main>
   <main id="tab-spoor-board" class="tab" data-mode="spoor"></main>
   <main id="tab-spoor-disruptions" class="tab" data-mode="spoor"></main>
+  <main id="tab-spoor-depot" class="tab auth-only" data-mode="spoor"></main>
   <main id="tab-spoor-commute" class="tab auth-only" data-mode="spoor"></main>
   <main id="tab-spoor-watch" class="tab auth-only" data-mode="spoor"></main>
   <main id="tab-spoor-stats" class="tab auth-only" data-mode="spoor"></main>

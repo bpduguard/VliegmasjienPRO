@@ -23,21 +23,26 @@ const STR = {
     loadingBe: 'Loading the Belgian timetable…', estNote: 'Hollow = estimated from the timetable', photoBy: 'Photo', board: 'Departures',
     next: 'next', at: 'at',
     colour: 'Colour', byType: 'type', byDelay: 'delay', onTime: 'on time', noDelayInfo: 'unknown',
-    disruptions: 'Disruptions', works: 'Works (Infrabel)', spots: 'My passing points',
+    disruptions: 'Disruptions', works: 'Works (NL + BE)', spots: 'My passing points',
     progress: 'Progress', stopOf: 'stop {k} of {n}', nextStop: 'Next', inMin: 'in {m} min', now: 'now', atStation: 'At', between: 'Between {a} and {b}',
     notDeparted: 'Not departed yet', departsIn: 'departs in {m} min', arrived: 'Arrived at the terminus', passed: 'passed',
-    history: 'Punctuality (Infrabel, last {n} days)', onTimeShare: '{p}% on time (< 6 min)', avg: 'avg', worst: 'worst', historyNote: 'Delay at the last stop, per day',
+    history: 'Punctuality (last {n} days seen)', onTimeShare: '{p}% on time (< 6 min)', avg: 'avg', worst: 'worst', historyNote: 'Delay at the last stop, per day',
     worksWhen: 'Works', allDay: 'all day', impact: 'Impact',
     composition: 'Composition', cars: '{n} cars', first: '1st', second: '2nd', bikes: 'bikes', shortened: 'shortened',
-    crowd: 'Expected crowding (NS)', LOW: 'quiet', MEDIUM: 'busy', HIGH: 'very busy',
-    fac: { WIFI: 'Wi-Fi', TOILET: 'toilet', STILTE: 'quiet zone', FIETS: 'bicycles', STROOM: 'power sockets', TOEGANKELIJK: 'step-free', BISTRO: 'bistro' },
+    crowd: 'Expected crowding', LOW: 'quiet', MEDIUM: 'busy', HIGH: 'very busy',
+    fac: { WIFI: 'Wi-Fi', TOILET: 'toilet', STILTE: 'quiet zone', FIETS: 'bicycles', STROOM: 'power sockets', TOEGANKELIJK: 'step-free', BISTRO: 'bistro', AIRCO: 'air conditioning' },
     grpIc: 'Intercity', grpLocal: 'Sprinter / stopping train', grpPeak: 'Peak-hour (P) and extra trains', grpIntl: 'International / high speed', grpLate: 'Delayed 5+ min',
     collapse: 'Hide search & map tools', layers: 'Layers', lyBase: 'Map', lyNow: 'Live', lyInfra: 'Infrastructure', lyTools: 'Tools',
-    lightMap: 'Light map', delays: 'Delays (halo around late trains)', worksDays: 'Period', today: 'today', days: '{n} days',
-    ovfiets: 'OV-fiets (NL)', crossings: 'Level crossings (BE)', elec: 'Electrification & tracks (BE)', etcs: 'ETCS (BE)', speedLy: 'Max. speed (ERA, NL + BE)', kmposts: 'Kilometre posts (BE)',
+    listShow: 'Show the list', listHide: 'Hide the list', delays: 'Delays (halo around late trains)', worksDays: 'Period', today: 'today', days: '{n} days',
+    ovfiets: 'OV-fiets (NL)', crossings: 'Level crossings', logos: 'Operator logos', labels: 'Train numbers',
+    railColours: 'Track colours', rsStandard: 'Type of line (default)', rsMaxspeed: 'Maximum speed', rsElectrification: 'Electrification', rsSignals: 'Signals & train protection', rsTracks: 'Power & number of tracks (BE, Infrabel)', rsEtcs: 'ETCS safety system (BE, Infrabel)',
+    lgMain: 'main line', lgBranch: 'branch line', lgHsl: 'high-speed line', speedNote: 'The speed in km/h is printed along the track once you zoom in (from about 11).', signalNote: 'Zoom in (from about 14) to see the signals.',
+    operator: 'Operator', built: 'Built', inService: 'In service', vmax: 'Top speed', length: 'Length', seatsK: 'Seats', distance: 'Distance', ofKm: '{a} of {b} km', arrival: 'Arrival', delayK: 'Delay', carsK: 'Cars', position: 'Position', gpsShort: 'GPS', estShort: 'estimated', estRtShort: 'estimated + live delay', stockK: 'Rolling stock',
+    recent: 'Recent trains of this unit', openDepot: 'Open in the Depot', watch: 'Add to watchlist', watched: 'On the watchlist', overview: 'Overview', stationsN: '{n} stops', duration: 'Journey time', loadErr: 'not known',
+    kmposts: 'Kilometre posts',
     weather: 'Weather radar', measure: 'Measure distance', ticker: 'News ticker', zoomIn: 'zoom in to see them', layerErr: 'not available',
-    xFull: 'full barriers', xHalf: 'half barriers', xLights: 'lights, no barriers', xPassive: 'no signals (St Andrew’s cross)',
-    noElec: 'not electrified', tracksN: '{n} track(s)', line: 'line', speedNote: 'between operating points; along the track in NL where known',
+    xPrivate: 'private', xFull: 'full barriers', xHalf: 'half barriers', xLights: 'lights, no barriers', xPassive: 'no signals (St Andrew’s cross)',
+    noElec: 'not electrified', tracksN: '{n} track(s)', line: 'line',
     bikesNow: '{n} bikes available', closed: 'closed', staffed: 'staffed', km: 'km', ticketNote: ''
   },
   nl: {
@@ -50,21 +55,26 @@ const STR = {
     loadingBe: 'Belgische dienstregeling wordt geladen…', estNote: 'Hol = geschat uit de dienstregeling', photoBy: 'Foto', board: 'Vertrekken',
     next: 'volgende', at: 'in',
     colour: 'Kleur', byType: 'type', byDelay: 'vertraging', onTime: 'op tijd', noDelayInfo: 'onbekend',
-    disruptions: 'Storingen', works: 'Werken (Infrabel)', spots: 'Mijn passeerpunten',
+    disruptions: 'Storingen', works: 'Werken (NL + BE)', spots: 'Mijn passeerpunten',
     progress: 'Voortgang', stopOf: 'halte {k} van {n}', nextStop: 'Volgende', inMin: 'over {m} min', now: 'nu', atStation: 'Staat in', between: 'Tussen {a} en {b}',
     notDeparted: 'Nog niet vertrokken', departsIn: 'vertrekt over {m} min', arrived: 'Aangekomen op de eindbestemming', passed: 'gehad',
-    history: 'Stiptheid (Infrabel, laatste {n} dagen)', onTimeShare: '{p}% op tijd (< 6 min)', avg: 'gem.', worst: 'ergste', historyNote: 'Vertraging bij de laatste halte, per dag',
+    history: 'Stiptheid (laatste {n} bekende dagen)', onTimeShare: '{p}% op tijd (< 6 min)', avg: 'gem.', worst: 'ergste', historyNote: 'Vertraging bij de laatste halte, per dag',
     worksWhen: 'Werken', allDay: 'hele dag', impact: 'Impact',
     composition: 'Samenstelling', cars: '{n} bakken', first: '1e', second: '2e', bikes: 'fietsplekken', shortened: 'ingekort',
-    crowd: 'Verwachte drukte (NS)', LOW: 'rustig', MEDIUM: 'druk', HIGH: 'erg druk',
-    fac: { WIFI: 'wifi', TOILET: 'toilet', STILTE: 'stiltecoupé', FIETS: 'fietsen', STROOM: 'stopcontacten', TOEGANKELIJK: 'gelijkvloers instappen', BISTRO: 'bistro' },
+    crowd: 'Verwachte drukte', LOW: 'rustig', MEDIUM: 'druk', HIGH: 'erg druk',
+    fac: { WIFI: 'wifi', TOILET: 'toilet', STILTE: 'stiltecoupé', FIETS: 'fietsen', STROOM: 'stopcontacten', TOEGANKELIJK: 'gelijkvloers instappen', BISTRO: 'bistro', AIRCO: 'airco' },
     grpIc: 'Intercity', grpLocal: 'Sprinter / stoptrein', grpPeak: 'Piekuurtreinen (P) en extra treinen', grpIntl: 'Internationaal / hogesnelheid', grpLate: 'Vertraagd 5+ min',
     collapse: 'Zoeken en kaartopties verbergen', layers: 'Lagen', lyBase: 'Kaart', lyNow: 'Actueel', lyInfra: 'Infrastructuur', lyTools: 'Hulpmiddelen',
-    lightMap: 'Lichte kaart', delays: 'Vertragingen (gloed rond late treinen)', worksDays: 'Periode', today: 'vandaag', days: '{n} dagen',
-    ovfiets: 'OV-fiets (NL)', crossings: 'Overwegen (BE)', elec: 'Elektrificatie en sporen (BE)', etcs: 'ETCS (BE)', speedLy: 'Max. snelheid (ERA, NL + BE)', kmposts: 'Kilometerpalen (BE)',
+    listShow: 'Lijst tonen', listHide: 'Lijst inklappen', delays: 'Vertragingen (gloed rond late treinen)', worksDays: 'Periode', today: 'vandaag', days: '{n} dagen',
+    ovfiets: 'OV-fiets (NL)', crossings: 'Overwegen', logos: 'Logo’s van vervoerders', labels: 'Treinnummers',
+    railColours: 'Kleuren van het spoor', rsStandard: 'Soort lijn (standaard)', rsMaxspeed: 'Maximumsnelheid', rsElectrification: 'Elektrificatie', rsSignals: 'Seinen en treinbeveiliging', rsTracks: 'Spanning en aantal sporen (BE, Infrabel)', rsEtcs: 'Beveiliging ETCS (BE, Infrabel)',
+    lgMain: 'hoofdlijn', lgBranch: 'zijlijn', lgHsl: 'hogesnelheidslijn', speedNote: 'De snelheid in km/u staat langs het spoor zodra je inzoomt (vanaf ongeveer 11).', signalNote: 'Zoom in (vanaf ongeveer 14) om de seinen te zien.',
+    operator: 'Vervoerder', built: 'Gebouwd', inService: 'In dienst', vmax: 'Topsnelheid', length: 'Lengte', seatsK: 'Zitplaatsen', distance: 'Afstand', ofKm: '{a} van {b} km', arrival: 'Aankomst', delayK: 'Vertraging', carsK: 'Bakken', position: 'Positie', gpsShort: 'GPS', estShort: 'geschat', estRtShort: 'geschat + live vertraging', stockK: 'Materieel',
+    recent: 'Recente ritten van dit stel', openDepot: 'Openen in Depot', watch: 'Aan watchlist toevoegen', watched: 'Op de watchlist', overview: 'Overzicht', stationsN: '{n} haltes', duration: 'Reistijd', loadErr: 'niet bekend',
+    kmposts: 'Kilometerpalen',
     weather: 'Weerradar', measure: 'Afstand meten', ticker: 'Nieuwsticker', zoomIn: 'zoom in om ze te zien', layerErr: 'niet beschikbaar',
-    xFull: 'volledige slagbomen', xHalf: 'halve slagbomen', xLights: 'lichten, geen slagbomen', xPassive: 'geen signalen (Andreaskruis)',
-    noElec: 'niet geëlektrificeerd', tracksN: '{n} spoor/sporen', line: 'lijn', speedNote: 'tussen dienstregelpunten; in NL langs het spoor waar bekend',
+    xPrivate: 'particulier', xFull: 'volledige slagbomen', xHalf: 'halve slagbomen', xLights: 'lichten, geen slagbomen', xPassive: 'geen signalen (Andreaskruis)',
+    noElec: 'niet geëlektrificeerd', tracksN: '{n} spoor/sporen', line: 'lijn',
     bikesNow: '{n} fietsen beschikbaar', closed: 'gesloten', staffed: 'bemand', km: 'km', ticketNote: ''
   }
 };
@@ -101,7 +111,8 @@ const delayColor = (tr) => {
 };
 const COLOR_KEY = 'vmp-spoor-colour';
 const STATION_MIN_ZOOM = 9;
-const MAX_GLIDE_S = 60; // dead-reckon at most this long after the last fix
+const MAX_GLIDE_S = 60; // follow the positions ahead at most this long after the last fix
+const MAX_STRAIGHT_S = 15; // without those (off the known track): straight on, only briefly
 
 const st = {
   built: false, visible: false, map: null, status: null,
@@ -116,11 +127,19 @@ const st = {
 // What the Layers menu can switch, with its default. Saved per browser.
 const LAYER_KEY = 'vmp-spoor-layers';
 const LAYER_DEFAULTS = {
-  light: false, rails: true, stations: true, trains: true,
+  rails: true, stations: true, trains: true, logos: true, labels: true,
   disruptions: true, delays: false, works: false, ovfiets: false,
-  crossings: false, elec: false, etcs: false, speed: false, kmposts: false,
+  crossings: false, kmposts: false,
   weather: false, measure: false, spots: true, ticker: true
 };
+// What the colours of the track mean: one choice, so two meanings never mix. The
+// OpenRailwayMap styles are drawn on the track itself, in both countries; the two
+// Infrabel ones colour the lines themselves, over a greyed railway map.
+const RAIL_STYLES = ['standard', 'maxspeed', 'electrification', 'signals', 'be-tracks', 'be-etcs'];
+const RAIL_KEY = 'vmp-spoor-rail-style', BASE_KEY = 'vmp-spoor-base', LIST_KEY = 'vmp-spoor-list';
+const stored = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
+const store = (k, v) => { try { localStorage.setItem(k, v); } catch { /* private mode */ } };
+let railStyle = RAIL_STYLES.includes(stored(RAIL_KEY)) ? stored(RAIL_KEY) : 'standard';
 const layerOn = (() => {
   let saved = {};
   try { saved = JSON.parse(localStorage.getItem(LAYER_KEY) || '{}') || {}; } catch { /* */ }
@@ -138,36 +157,47 @@ const isPublic = () => document.body.classList.contains('mode-public');
 const X_COLOR = { full: '#ef4444', half: '#f97316', lights: '#eab308', passive: '#94a3b8', other: '#94a3b8' };
 const ELEC_COLOR = { '3kV': '#38bdf8', '25kV': '#f43f5e', '15kV': '#a78bfa', '1.5kV': '#22d3ee', other: '#a3e635', none: '#64748b' };
 const ETCS_COLOR = (lvl) => (/L2|1\+2/.test(lvl) ? '#e879f9' : /TVM/.test(lvl) ? '#fb923c' : /LS/.test(lvl) ? '#5eead4' : '#14b8a6');
-const SPEED_STEPS = [[80, '#64748b'], [120, '#22c55e'], [140, '#a3e635'], [160, '#eab308'], [200, '#f97316'], [Infinity, '#ef4444']];
-const speedColor = (v) => (v == null ? '#334155' : SPEED_STEPS.find(([max]) => v <= max)[1]);
 const legend = (pairs) => `<div class="sp-legend">${pairs.map(([c, l]) => `<span><i style="--c:${c}"></i>${esc(l)}</span>`).join('')}</div>`;
 
+// What the colours of the chosen track style mean.
+function railLegend() {
+  const note = (x) => `<div class="muted">${esc(t(x))}</div>`;
+  switch (railStyle) {
+    case 'maxspeed': return `<div class="sp-speedbar"><i></i><span><b>40</b><b>80</b><b>130</b><b>160</b><b>200</b><b>300</b></span></div><div class="muted">km/h</div>${note('speedNote')}`;
+    case 'electrification': return legend([['#0098cb', '1.5 kV DC (NL)'], ['#0000ff', '3 kV DC (BE)'], ['#ff0000', '25 kV AC'], ['#000000', t('noElec')]]);
+    case 'signals': return note('signalNote');
+    case 'be-tracks': return legend([[ELEC_COLOR['3kV'], '3 kV DC'], [ELEC_COLOR['25kV'], '25 kV AC'], [ELEC_COLOR['15kV'], '15 kV AC'], [ELEC_COLOR.none, t('noElec')]]);
+    case 'be-etcs': return legend([['#14b8a6', 'L1 FS'], ['#5eead4', 'L1 LS'], ['#e879f9', 'L2'], ['#fb923c', 'TVM-430']]);
+    default: return legend([['#ff0c00', t('lgHsl')], ['#ff8100', t('lgMain')], ['#c4b600', t('lgBranch')]]);
+  }
+}
+
 function layersMenu() {
-  const item = (k, label, extra = '', cls = '') => `<label class="menu-item${cls}"><input type="checkbox" data-ly="${k}"${layerOn[k] ? ' checked' : ''}/> <span>${label}</span></label>${extra}`;
+  const item = (k, icon, label, extra = '', cls = '') => `<label class="menu-item${cls}"><input type="checkbox" data-ly="${k}"${layerOn[k] ? ' checked' : ''}/> <span class="menu-ico" aria-hidden="true">${icon}</span><span>${esc(label)}</span></label>${extra}`;
   const sub = (k, html) => `<div class="menu-sub sp-sub${layerOn[k] ? '' : ' hidden'}" data-sub="${k}">${html}</div>`;
   const worksSel = `<label>${esc(t('worksDays'))} <select id="sp-works-days">${[1, 7, 30, 90].map((d) => `<option value="${d}"${st.worksDays === d ? ' selected' : ''}>${esc(d === 1 ? t('today') : t('days', { n: d }))}</option>`).join('')}</select></label>`;
+  const styleName = { standard: 'rsStandard', maxspeed: 'rsMaxspeed', electrification: 'rsElectrification', signals: 'rsSignals', 'be-tracks': 'rsTracks', 'be-etcs': 'rsEtcs' };
+  const railSel = `<label>${esc(t('railColours'))} <select id="sp-rail-style">${RAIL_STYLES.map((k) => `<option value="${k}"${railStyle === k ? ' selected' : ''}>${esc(t(styleName[k]))}</option>`).join('')}</select></label><div id="sp-rail-legend">${railLegend()}</div>`;
   return `
-    <div class="menu-head">${esc(t('lyBase'))}</div>
-    ${item('light', `🗺 ${esc(t('lightMap'))}`)}
-    ${item('rails', `🛤 ${esc(t('railways'))}`)}
-    ${item('stations', `🚉 ${esc(t('stations'))}`)}
-    ${item('trains', `🚆 ${esc(t('trainsLayer'))}`)}
-    <div class="menu-head">${esc(t('lyNow'))}</div>
-    ${item('disruptions', `⚠️ ${esc(t('disruptions'))}`)}
-    ${item('delays', `⏱ ${esc(t('delays'))}`, sub('delays', legend([['#eab308', '5–14 min'], ['#f97316', '15–29'], ['#ef4444', '30+']])))}
-    ${item('works', `🛠 ${esc(t('works'))}`, sub('works', worksSel))}
-    ${item('ovfiets', `🚲 ${esc(t('ovfiets'))}`)}
+    <div class="menu-head">${esc(t('trainsLayer'))}</div>
+    ${item('trains', '🚆', t('trainsLayer'))}
+    ${item('logos', '🏷', t('logos'))}
+    ${item('labels', '🔢', t('labels'))}
+    ${item('delays', '⏱', t('delays'), sub('delays', legend([['#eab308', '5–14 min'], ['#f97316', '15–29'], ['#ef4444', '30+']])))}
     <div class="menu-head">${esc(t('lyInfra'))}</div>
-    ${item('crossings', `🚧 ${esc(t('crossings'))}`, sub('crossings', legend([[X_COLOR.full, t('xFull')], [X_COLOR.half, t('xHalf')], [X_COLOR.lights, t('xLights')], [X_COLOR.passive, t('xPassive')]])))}
-    ${item('elec', `⚡ ${esc(t('elec'))}`, sub('elec', legend([[ELEC_COLOR['3kV'], '3 kV DC'], [ELEC_COLOR['25kV'], '25 kV AC'], [ELEC_COLOR['15kV'], '15 kV AC'], [ELEC_COLOR.none, t('noElec')]])))}
-    ${item('etcs', `📡 ${esc(t('etcs'))}`, sub('etcs', legend([['#14b8a6', 'L1 FS'], ['#5eead4', 'L1 LS'], ['#e879f9', 'L2'], ['#fb923c', 'TVM-430']])))}
-    ${item('speed', `🏁 ${esc(t('speedLy'))}`, sub('speed', `${legend(SPEED_STEPS.map(([max, c], i) => [c, i === 0 ? '≤ 80' : max === Infinity ? '> 200' : `≤ ${max}`]))}<div class="muted">km/h · ${esc(t('speedNote'))}</div>`))}
-    ${item('kmposts', `📏 ${esc(t('kmposts'))}`, sub('kmposts', `<div class="muted">${esc(t('zoomIn'))} (≥ 13)</div>`))}
+    ${item('rails', '🛤', t('railways'), sub('rails', railSel))}
+    ${item('stations', '🚉', t('stations'))}
+    ${item('crossings', '🚧', t('crossings'), sub('crossings', legend([[X_COLOR.full, t('xFull')], [X_COLOR.half, t('xHalf')], [X_COLOR.lights, t('xLights')], [X_COLOR.passive, t('xPassive')]])))}
+    ${item('kmposts', '📏', t('kmposts'), sub('kmposts', `<div class="muted">${esc(t('zoomIn'))} (≥ 13)</div>`))}
+    <div class="menu-head">${esc(t('lyNow'))}</div>
+    ${item('disruptions', '⚠️', t('disruptions'))}
+    ${item('works', '🛠', t('works'), sub('works', worksSel))}
+    ${item('ovfiets', '🚲', t('ovfiets'))}
+    ${item('weather', '🌦', t('weather'))}
     <div class="menu-head">${esc(t('lyTools'))}</div>
-    ${item('weather', `🌦 ${esc(t('weather'))}`)}
-    ${item('measure', `📐 ${esc(t('measure'))}`)}
-    ${item('spots', `📍 ${esc(t('spots'))}`, '', ' auth-only')}
-    ${item('ticker', `📰 ${esc(t('ticker'))}`, '', ' auth-only')}`;
+    ${item('measure', '📐', t('measure'))}
+    ${item('spots', '📍', t('spots'), '', ' auth-only')}
+    ${item('ticker', '📰', t('ticker'), '', ' auth-only')}`;
 }
 
 // ------------------------------------------------------------------ layout
@@ -176,6 +206,7 @@ function build() {
   const grp = (f, icon, title) => `<button class="filt" data-f="${f}" title="${esc(title)}"><span class="ficon">${icon}</span></button>`;
   root.innerHTML = `
     <div id="sp-map"></div>
+    <div class="sp-top">
     <div id="sp-filterbar">
       <div class="seg" id="sp-filter">
         <button class="filt active" data-f="all">${esc(t('all'))}</button>
@@ -207,8 +238,9 @@ function build() {
       <button type="button" id="sp-calamity" class="sp-banner sp-calamity hidden"></button>
       <div id="sp-ticker" class="sp-ticker hidden" aria-live="polite"></div>
     </div>
+    </div>
     <div id="sp-list-panel" class="sp-panel">
-      <div class="panel-head"><span id="sp-count">— ${t('trains')}</span></div>
+      <div class="panel-head"><span id="sp-count">— ${t('trains')}</span><button type="button" id="sp-list-collapse" aria-controls="sp-list">―</button></div>
       <div id="sp-legend" class="sp-legend sp-legend-pad${st.colour === 'delay' ? '' : ' hidden'}">
         <span><i style="--c:#22c55e"></i>${esc(t('onTime'))}</span><span><i style="--c:#eab308"></i>1–4</span><span><i style="--c:#f97316"></i>5–14</span><span><i style="--c:#ef4444"></i>15+</span><span><i style="--c:#64748b"></i>${esc(t('noDelayInfo'))}</span>
       </div>
@@ -217,7 +249,7 @@ function build() {
     </div>
     <aside id="sp-detail" class="sp-detail hidden" aria-live="polite"></aside>`;
 
-  const map = st.map = L.map('sp-map', { center: [51.6, 4.9], zoom: 8, zoomControl: false, preferCanvas: true });
+  const map = st.map = L.map('sp-map', { center: [51.6, 4.9], zoom: 8, zoomControl: false });
   L.control.zoom({ position: 'bottomright' }).addTo(map);
   const proxied = !!st.status?.basemapProxied;
   st.base = {
@@ -228,12 +260,22 @@ function build() {
       attribution: '&copy; OpenStreetMap', maxZoom: 19, referrerPolicy: 'strict-origin-when-cross-origin'
     })
   };
+  // Dark or light, with the same control as the flight map
+  st.base[stored(BASE_KEY) === 'light' ? 'light' : 'dark'].addTo(map);
+  L.control.layers({ Dark: st.base.dark, Light: st.base.light }, {}, { position: 'bottomright' }).addTo(map);
+  map.on('baselayerchange', (e) => store(BASE_KEY, e.layer === st.base.light ? 'light' : 'dark'));
   // Panes keep the order fixed whatever is switched on: infrastructure under the
-  // disruptions, those under the trains.
+  // disruptions, then the stations, and the trains on top. Only the lowest
+  // pane draws on a canvas (thousands of crossings): a canvas catches every click on
+  // the panes below it, which is why stations could not be clicked before.
   map.createPane('sp-infra').style.zIndex = 405;
   map.createPane('sp-alerts').style.zIndex = 420;
-  map.createPane('sp-points').style.zIndex = 430;
-  st.rails = L.tileLayer('https://tiles.openrailwaymap.org/standard/{z}/{x}/{y}.png', {
+  map.createPane('sp-route').style.zIndex = 425;
+  map.createPane('sp-stations').style.zIndex = 435;
+  map.createPane('sp-points').style.zIndex = 440;
+  st.infraCanvas = L.canvas({ pane: 'sp-infra', padding: 0.2 });
+  st.rails = L.tileLayer('https://tiles.openrailwaymap.org/{style}/{z}/{x}/{y}.png', {
+    style: ormStyle(), className: 'sp-rails',
     attribution: 'Style: CC-BY-SA 2.0 <a href="https://www.openrailwaymap.org/" target="_blank" rel="noopener">OpenRailwayMap</a>',
     maxZoom: 19, opacity: 0.85,
     // The app sends no Referer anywhere (Referrer-Policy: no-referrer), but the
@@ -248,15 +290,18 @@ function build() {
   st.worksLayer = L.layerGroup();
   st.spotsLayer = L.layerGroup();
   st.delayLayer = L.layerGroup();
-  st.infra = Object.fromEntries(['ovfiets', 'crossings', 'elec', 'etcs', 'speed', 'kmposts'].map((k) => [k, L.layerGroup()]));
+  st.infra = Object.fromEntries(['ovfiets', 'crossings', 'elec', 'etcs', 'kmposts'].map((k) => [k, L.layerGroup([], k === 'crossings' || k === 'kmposts' ? { attribution: '&copy; <a href="https://maps.prorail.nl/" target="_blank" rel="noopener">ProRail</a> (CC BY 4.0), Infrabel' } : {})]));
   st.groups = {
     rails: st.rails, stations: st.stationsLayer, trains: st.trainsLayer, disruptions: st.disrLayer, works: st.worksLayer,
     spots: st.spotsLayer, delays: st.delayLayer, ...st.infra
   };
   for (const k of Object.keys(layerOn)) applyLayer(k);
 
-  map.on('zoomend', () => { updateStationVisibility(); if (layerOn.kmposts) drawKmPosts(); });
-  map.on('moveend', () => { renderList(); if (layerOn.kmposts) drawKmPosts(); });
+  // zoomed out, hundreds of trains overlap: with logos on, the number waits until zoom 9
+  const far = () => map.getContainer().classList.toggle('sp-far', map.getZoom() < 9);
+  far();
+  map.on('zoomend', () => { far(); updateStationVisibility(); if (layerOn.kmposts) drawKmPosts(); });
+  map.on('moveend', () => { renderList(); updateStationVisibility(); if (layerOn.kmposts) drawKmPosts(); });
   map.on('dragstart', () => { st.follow = false; renderFollow(); });
 
   $('#sp-search').addEventListener('input', (e) => { st.query = e.target.value.trim().toLowerCase(); renderAll(); });
@@ -298,6 +343,12 @@ function build() {
       menu.querySelector(`[data-sub="${k}"]`)?.classList.toggle('hidden', !layerOn[k]);
       applyLayer(k);
     }
+    if (e.target.id === 'sp-rail-style' && RAIL_STYLES.includes(e.target.value)) {
+      railStyle = e.target.value;
+      store(RAIL_KEY, railStyle);
+      $('#sp-rail-legend').innerHTML = railLegend();
+      applyLayer('rails');
+    }
     if (e.target.id === 'sp-works-days') {
       st.worksDays = Number(e.target.value) || 7;
       try { localStorage.setItem(WORKS_KEY, String(st.worksDays)); } catch { /* */ }
@@ -306,13 +357,33 @@ function build() {
   });
   refreshLayersBtn();
 
+  const setList = (hidden) => {
+    $('#sp-list-panel').classList.toggle('collapsed', hidden);
+    root.classList.toggle('list-hidden', hidden);
+    const b = $('#sp-list-collapse');
+    b.textContent = hidden ? '＋' : '―';
+    b.title = t(hidden ? 'listShow' : 'listHide');
+    b.setAttribute('aria-expanded', String(!hidden));
+  };
+  setList(stored(LIST_KEY) === 'hidden');
+  $('#sp-list-collapse').addEventListener('click', () => {
+    const hidden = !$('#sp-list-panel').classList.contains('collapsed');
+    setList(hidden);
+    store(LIST_KEY, hidden ? 'hidden' : 'open');
+  });
+
   $('#sp-list').addEventListener('click', (e) => {
     const row = e.target.closest('[data-id]'); if (row) select(row.dataset.id, { pan: true });
   });
   $('#sp-detail').addEventListener('click', (e) => {
     if (e.target.closest('#sp-close')) return deselect();
-    if (e.target.closest('#sp-follow')) { st.follow = !st.follow; renderFollow(); if (st.follow) panToSelected(); }
+    if (e.target.closest('#sp-follow')) { st.follow = !st.follow; renderFollow(); if (st.follow) panToSelected(); return; }
+    if (e.target.closest('#sp-watch')) return addWatch();
+    const unit = e.target.closest('[data-unit]');
+    if (unit) openDepot(unit.dataset.unit);
   });
+  // a photo or drawing that does not load leaves no broken picture behind
+  $('#sp-detail').addEventListener('error', (e) => { if (e.target.tagName === 'IMG') e.target.remove(); }, true);
   $('#sp-detail').addEventListener('change', (e) => {
     if (e.target.id === 'sp-passing') { st.showPassing = e.target.checked; renderDetail(); }
   });
@@ -332,16 +403,13 @@ function refreshLayersBtn() {
 function applyLayer(k) {
   const map = st.map, on = layerOn[k];
   refreshLayersBtn();
-  if (k === 'light') {
-    map.removeLayer(on ? st.base.dark : st.base.light);
-    (on ? st.base.light : st.base.dark).addTo(map).bringToBack();
-    return;
-  }
   if (k === 'weather') return tools().then((m) => { st.weather ||= m.createWeather(map); st.weather.set(layerOn.weather); });
   if (k === 'measure') return tools().then((m) => { st.measure ||= m.createMeasure(map, { color: '#f59e0b' }); st.measure.set(layerOn.measure); });
   if (k === 'ticker') { st.tickerView?.render(); return; }
+  if (k === 'logos' || k === 'labels') { renderMarkers(); return; }
   const g = st.groups[k];
   if (!g) return;
+  if (k === 'rails') applyRailStyle();
   if (k === 'spots' && isPublic()) return;
   if (on) g.addTo(map); else map.removeLayer(g);
   if (!on) return;
@@ -349,28 +417,53 @@ function applyLayer(k) {
   else if (k === 'delays') drawDelays();
   else if (st.infra[k]) loadInfra(k);
 }
+const ormStyle = () => (railStyle.startsWith('be-') ? 'standard' : railStyle);
+function applyRailStyle() {
+  const be = railStyle.startsWith('be-');
+  if (st.rails.options.style !== ormStyle()) { st.rails.options.style = ormStyle(); st.rails.redraw(); }
+  st.rails.setOpacity(be ? 0.35 : 0.85);
+  $('#sp-map').classList.toggle('rails-grey', be);
+  for (const [k, style] of [['elec', 'be-tracks'], ['etcs', 'be-etcs']]) {
+    if (layerOn.rails && railStyle === style) { st.infra[k].addTo(st.map); loadInfra(k); } else st.map.removeLayer(st.infra[k]);
+  }
+}
 
 // The map tools shared with the flight mode (weather radar, measuring, ticker).
 let toolsP = null;
 const tools = () => (toolsP ||= import('../shared/maptools.js'));
 
 // ------------------------------------------------------------------ stations
-let stationMarkers = [];
+// A dot per station with an invisible, larger circle around it to click on, in a
+// pane above the disruption lines. Only the stations in view are on the map.
+let stationList = [];
+const stationLayers = new Map(); // uic → layer group
 async function loadStations() {
   try {
     const r = await fetch('/api/spoor/stations');
     const d = await r.json();
-    stationMarkers = (d.stations || []).map((s) => L.circleMarker([s.lat, s.lon], {
-      radius: 4, weight: 1.5, color: '#e2e8f0', fillColor: '#0b1220', fillOpacity: 1
-    }).bindTooltip(`${esc(s.name)}${s.code ? ` <span class="muted">${esc(s.code)}</span>` : ''}<br><span class="muted">🚉 ${esc(t('board'))}</span>`, { direction: 'top', offset: [0, -4] })
-      .on('click', () => openBoard(s.uic)));
+    stationList = (d.stations || []).filter((s) => s.lat != null && s.lon != null);
     updateStationVisibility();
   } catch { /* stations are a nice-to-have: the map works without them */ }
 }
+function stationLayer(s) {
+  const at = [s.lat, s.lon];
+  return L.layerGroup([
+    L.circleMarker(at, { pane: 'sp-stations', radius: 4, weight: 1.5, color: '#e2e8f0', fillColor: '#0b1220', fillOpacity: 1, interactive: false }),
+    L.circleMarker(at, { pane: 'sp-stations', className: 'sp-station-hit', radius: 12, stroke: false, fillColor: '#fff', fillOpacity: 0, bubblingMouseEvents: false })
+      .bindTooltip(`${esc(s.name)}${s.code ? ` <span class="muted">${esc(s.code)}</span>` : ''}<br><span class="muted">🚉 ${esc(t('board'))}</span>`, { direction: 'top', offset: [0, -4] })
+      .on('click', () => { if (!layerOn.measure) openBoard(s.uic); })
+  ]);
+}
 function updateStationVisibility() {
   const show = st.map.getZoom() >= STATION_MIN_ZOOM;
-  if (show && !st.stationsLayer.getLayers().length) stationMarkers.forEach((m) => m.addTo(st.stationsLayer));
-  if (!show && st.stationsLayer.getLayers().length) st.stationsLayer.clearLayers();
+  const b = show ? st.map.getBounds().pad(0.3) : null;
+  const want = new Set();
+  for (const s of show ? stationList : []) {
+    if (!b.contains([s.lat, s.lon])) continue;
+    want.add(s.uic);
+    if (!stationLayers.has(s.uic)) { const l = stationLayer(s); stationLayers.set(s.uic, l); l.addTo(st.stationsLayer); }
+  }
+  for (const [uic, l] of stationLayers) if (!want.has(uic)) { st.stationsLayer.removeLayer(l); stationLayers.delete(uic); }
 }
 
 // ------------------------------------------------------------------ trains
@@ -382,13 +475,37 @@ function matches(tr) {
   return true;
 }
 
+// Operators (names, colours) come with the status; the logo files are looked up once
+// each. Until a logo is there, and for operators without one, a small text badge in
+// the operator's colours stands in.
+const operator = (key) => st.status?.operators?.[key] || null;
+const logoState = new Map(); // operator → 'ok' | 'busy' | 'none'
+function logoFor(key) {
+  const o = operator(key);
+  if (!o) return '';
+  if (o.logo && !logoState.has(key)) {
+    logoState.set(key, 'busy');
+    const img = new Image();
+    img.onload = () => { logoState.set(key, 'ok'); clearTimeout(st.logoTimer); st.logoTimer = setTimeout(renderAll, 50); };
+    img.onerror = () => { logoState.set(key, 'none'); };
+    img.src = `/api/spoor/logo/${encodeURIComponent(key)}`;
+  }
+  return logoState.get(key) === 'ok'
+    ? `<span class="sp-logo" title="${esc(o.name)}"><img src="/api/spoor/logo/${encodeURIComponent(key)}" alt="${esc(o.name)}" /></span>`
+    : `<span class="sp-logo txt" style="--ob:${esc(o.bg)};--of:${esc(o.fg)}" title="${esc(o.name)}">${esc(o.short)}</span>`;
+}
+
+// With a logo the category text goes: the colour of the pill still says it, so the
+// marker is no larger than it was.
 function trainIcon(tr) {
   const sel = st.selected === tr.id;
   const arrow = tr.heading != null && (tr.speed ?? 0) > 3
     ? `<span class="sp-arrow" style="transform:rotate(${tr.heading}deg)"></span>` : '';
+  const logo = layerOn.logos ? logoFor(tr.op) : '';
+  const text = layerOn.labels || sel ? `${logo ? '' : `${esc(tr.category || '')} `}<span class="sp-num">${esc(tr.nr)}</span>` : logo ? '' : esc(tr.category || '🚆');
   return L.divIcon({
     className: 'sp-train-icon',
-    html: `<div class="sp-train${sel ? ' sel' : ''}${st.colour === 'delay' ? ' by-delay' : ''}" style="--c:${st.colour === 'delay' ? delayColor(tr) : catColor(tr.category)}">${arrow}<span class="sp-pill${tr.source === 'estimated' ? ' sp-est' : ''}">${esc(tr.category || '')} ${esc(tr.nr)}${tr.delayMin > 0 ? ` <b class="sp-plus">+${esc(tr.delayMin)}</b>` : ''}</span></div>`,
+    html: `<div class="sp-train${sel ? ' sel' : ''}${st.colour === 'delay' ? ' by-delay' : ''}" style="--c:${st.colour === 'delay' ? delayColor(tr) : catColor(tr.category)}">${arrow}<span class="sp-pill${tr.source === 'estimated' ? ' sp-est' : ''}${logo ? ' has-logo' : ''}">${logo}${text}${tr.delayMin > 0 ? ` <b class="sp-plus">+${esc(tr.delayMin)}</b>` : ''}</span></div>`,
     iconSize: [0, 0]
   });
 }
@@ -432,9 +549,9 @@ function showBanner(errors = {}) {
 }
 
 // Between two fixes, move each moving train so the map doesn't jump every poll.
-// Estimated (Belgian) trains come with their own positions 5, 10, 15… s ahead,
-// along the track and with the speed profile: follow those. GPS trains carry on
-// along their heading at their speed. Small, capped, and reset by every new fix.
+// The server sends the positions 5, 10, 15… s ahead, along the track: follow those.
+// A train without them (off the known track) carries on along its heading, briefly.
+// Reset by every new fix.
 const AHEAD_STEP_S = 5;
 function glide() {
   if (!st.visible || document.hidden) return;
@@ -452,7 +569,7 @@ function glide() {
       continue;
     }
     if (!tr.speed || tr.heading == null || tr.speed < 3) { tr.glideLat = tr.lat; tr.glideLon = tr.lon; continue; }
-    const d = (tr.speed / 3.6) * dt; // metres
+    const d = (tr.speed / 3.6) * Math.min(dt, MAX_STRAIGHT_S); // metres
     const h = tr.heading * Math.PI / 180;
     tr.glideLat = tr.lat + (d * Math.cos(h)) / 111320;
     tr.glideLon = tr.lon + (d * Math.sin(h)) / (111320 * Math.cos(tr.lat * Math.PI / 180));
@@ -490,6 +607,7 @@ function renderList() {
   $('#sp-list').innerHTML = rows.length ? rows.slice(0, 400).map((tr) => `
     <div class="sp-row${st.selected === tr.id ? ' sel' : ''}" data-id="${esc(tr.id)}">
       <span class="sp-badge" style="--c:${catColor(tr.category)}">${esc(tr.category || '?')}</span>
+      ${layerOn.logos ? logoFor(tr.op) : ''}
       <span class="sp-nr">${esc(tr.nr)}${tr.destination ? ` <span class="muted">→ ${esc(tr.destination)}</span>` : ''}</span>
       ${tr.delayMin > 0 ? `<span class="sp-late">+${esc(tr.delayMin)}</span>` : `<span class="sp-spd muted">${tr.speed != null && tr.source === 'gps' ? `${tr.speed} km/h` : ''}</span>`}
     </div>`).join('') : `<div class="sp-empty muted">${esc(t('none'))}</div>`;
@@ -498,13 +616,14 @@ function renderList() {
 function renderAll() { renderMarkers(); renderList(); drawDelays(); if (st.selected) renderDetailLive(); }
 
 // ------------------------------------------------------------------ detail
-async function select(id, { pan = false } = {}) {
+async function select(id, { pan = false, zoom = 0 } = {}) {
   const tr = st.trains.get(id);
   if (!tr) return;
   st.selected = id;
   st.journey = { loading: true };
   renderAll();
-  if (pan) st.map.panTo([tr.glideLat, tr.glideLon]);
+  if (pan && zoom > st.map.getZoom()) st.map.setView([tr.glideLat, tr.glideLon], zoom);
+  else if (pan) st.map.panTo([tr.glideLat, tr.glideLon]);
   renderDetail();
   try {
     const r = await fetch(`/api/spoor/train/${encodeURIComponent(tr.country.toLowerCase())}/${encodeURIComponent(tr.nr)}`);
@@ -626,16 +745,19 @@ function historyBlock(h) {
 }
 
 // NS Virtual Train: the trainsets with their facilities, seats per class and bikes.
-const FAC_ICON = { WIFI: '📶', TOILET: '🚻', STILTE: '🤫', FIETS: '🚲', STROOM: '🔌', TOEGANKELIJK: '♿', BISTRO: '☕' };
+const FAC_ICON = { WIFI: '📶', TOILET: '🚻', STILTE: '🤫', FIETS: '🚲', STROOM: '🔌', TOEGANKELIJK: '♿', BISTRO: '☕', AIRCO: '❄️' };
 function compositionBlock(c) {
   if (!c?.parts?.length) return '';
   const fac = (k) => STR[lang()].fac?.[k] || STR.en.fac[k] || k;
   const seats = c.seats1 != null || c.seats2 != null
-    ? ` · ${esc(t('first'))} ${esc(c.seats1 ?? 0)} / ${esc(t('second'))} ${esc(c.seats2 ?? 0)} ${esc(t('seats'))}${c.bikes ? ` · ${esc(c.bikes)} ${esc(t('bikes'))}` : ''}` : '';
+    ? `${esc(t('first'))} ${esc(c.seats1 ?? 0)} / ${esc(t('second'))} ${esc(c.seats2 ?? 0)} ${esc(t('seats'))}${c.bikes ? ` · ${esc(c.bikes)} ${esc(t('bikes'))}` : ''}` : '';
+  // no drawing (Belgium): a simple one, a block per car
+  const plan = c.parts.some((p) => p.image) ? '' : `<div class="sp-plan" aria-hidden="true">${c.parts.map((p) => `<span class="sp-plan-set">${Array.from({ length: Math.min(p.cars || 1, 16) }, () => `<i class="${/^HL/.test(p.type) ? 'loc' : /^(M[5-7]|VIRM|DDZ)/i.test(p.type) ? 'dd' : ''}"></i>`).join('')}</span>`).join('')}</div>`;
   return `<div class="sp-comp">
-    <div><span class="muted">${esc(t('composition'))}</span> ${c.cars ? esc(t('cars', { n: c.cars })) : ''}${c.lengthM ? ` · ${esc(c.lengthM)} m` : ''}${seats}${c.shortened ? ` · <span class="sp-late">${esc(t('shortened'))}</span>` : ''}</div>
-    <ul>${c.parts.map((p) => `<li><b>${esc(p.type || '?')}</b>${p.id ? ` <span class="muted">${esc(p.id)}</span>` : ''}
-      ${p.facilities.map((f) => `<span class="sp-fac" title="${esc(fac(f))}">${FAC_ICON[f] || ''}</span>`).join('')}</li>`).join('')}</ul></div>`;
+    ${plan}
+    <div>${seats}${c.shortened ? ` · <span class="sp-late">${esc(t('shortened'))}</span>` : ''}</div>
+    <ul>${c.parts.map((p) => { return `<li><b>${esc(p.type || '?')}</b>${p.sub ? ` <span class="muted">${esc(p.sub)}</span>` : ''}${p.id ? (isPublic() ? ` <span class="muted">${esc(p.id)}</span>` : ` <button type="button" class="sp-unit" data-unit="${esc(p.id)}" title="${esc(t('openDepot'))}">${esc(p.id)}</button>`) : ''}
+      ${(p.facilities || []).map((f) => `<span class="sp-fac" title="${esc(fac(f))}">${FAC_ICON[f] || ''}</span>`).join('')}</li>`; }).join('')}</ul></div>`;
 }
 const CROWD_C = { LOW: '#22c55e', MEDIUM: '#eab308', HIGH: '#ef4444' };
 const crowdDot = (c) => (CROWD_C[c] ? `<span class="sp-crowd" style="--c:${CROWD_C[c]}" title="${esc(`${t('crowd')}: ${t(c)}`)}"></span>` : '');
@@ -646,12 +768,66 @@ function timeCell(p) {
   return p.cancelled ? `<s>${esc(hm(p.planned))}</s>` : `${esc(hm(p.planned))}${late}`;
 }
 
+// How far along the route the train is, in km (from the drawn route and its position).
+const km = (a, b) => { const k = Math.PI / 180, x = (b[1] - a[1]) * k * Math.cos((a[0] + b[0]) / 2 * k), y = (b[0] - a[0]) * k; return 6371 * Math.hypot(x, y); };
+function distanceDone(shape, pos) {
+  if (!Array.isArray(shape) || shape.length < 2) return null;
+  let total = 0, best = Infinity, done = 0;
+  for (let i = 1; i < shape.length; i++) {
+    const seg = km(shape[i - 1], shape[i]);
+    const d = km(shape[i], pos);
+    if (d < best) { best = d; done = total + seg; }
+    total += seg;
+  }
+  return { total, done: best < 3 ? done : null };
+}
+
+// The facts grid, like the aircraft panel: refreshed with every position.
+function detailCells(tr, j) {
+  const cells = [];
+  const add = (k, v) => { if (v != null && v !== '') cells.push([t(k), v]); };
+  const c = j.composition || j.stock, info = j.info;
+  const calls = (j.stops || []).filter((s) => !s.passing);
+  const pr = calls.length ? journeyProgress(j.stops) : null;
+  add('speed', tr.speed != null ? `${esc(tr.speed)} km/h` : '—');
+  const late = tr.delayMin ?? calls.map((s) => (s.dep || s.arr)?.delayMin).filter((x) => x != null).pop();
+  add('delayK', late == null ? '' : late > 0 ? `<span class="sp-late">+${esc(late)} min</span>` : `<span class="sp-ok">${esc(t('onTime'))}</span>`);
+  const nx = pr && pr.next >= 0 ? j.stops[pr.next] : null;
+  if (nx) { const at = eff(nx.arr || nx.dep); add('nextStop', `${esc(nx.name)}${Number.isFinite(at) ? ` <small>${esc(hm(new Date(at).toISOString()))}</small>` : ''}`); }
+  const last = calls[calls.length - 1], first = calls[0];
+  const end = last ? eff(last.arr || last.dep) : NaN, begin = first ? eff(first.dep || first.arr) : NaN;
+  if (Number.isFinite(end)) add('arrival', `${esc(hm(new Date(end).toISOString()))} <small>${esc(last.name)}</small>`);
+  const dist = distanceDone(j.shape, [tr.glideLat, tr.glideLon]);
+  if (dist) add('distance', dist.done != null && pr && !pr.done ? esc(t('ofKm', { a: Math.round(dist.done), b: Math.round(dist.total) })) : `${Math.round(dist.total)} km`);
+  if (Number.isFinite(end - begin) && end > begin) { const m = Math.round((end - begin) / 60000); add('duration', `${m >= 60 ? `${Math.floor(m / 60)} h ` : ''}${m % 60} min <small>${esc(t('stationsN', { n: calls.length }))}</small>`); }
+  add('operator', esc(operator(tr.op)?.name || j.product?.operator || ''));
+  add('stockK', esc(info?.name || j.stock?.type || tr.stock || ''));
+  if (c?.cars) add('carsK', `${esc(c.cars)}${c.lengthM ? ` <small>${esc(Math.round(c.lengthM))} m</small>` : ''}`);
+  const seats = (c?.seats1 || 0) + (c?.seats2 || 0) || j.stock?.seats;
+  if (seats) add('seatsK', esc(seats));
+  if (info?.built || info?.inService) add(info.built ? 'built' : 'inService', esc(info.built || info.inService));
+  if (info?.vmax) add('vmax', `${esc(info.vmax)} km/h`);
+  add('position', tr.source === 'gps' ? `${esc(t('gpsShort'))}${tr.accuracyM != null ? ` <small>±${esc(tr.accuracyM)} m</small>` : ''}` : esc(t(tr.realtime ? 'estRtShort' : 'estShort')));
+  return cells.map(([k, v]) => `<div class="d-cell"><div class="k">${esc(k)}</div><div class="v">${v}</div></div>`).join('');
+}
+
 function renderDetailLive() {
   const tr = st.trains.get(st.selected);
-  const el = $('#sp-live');
-  if (!tr) { if (el) el.textContent = '—'; return; }
-  if (el) el.innerHTML = `${tr.speed != null ? `${esc(tr.speed)} km/h` : '—'}${tr.accuracyM != null ? ` <span class="muted">· ${esc(t('accuracy'))} ±${esc(tr.accuracyM)} m</span>` : ''}`;
+  const el = $('#sp-grid');
+  if (!tr) return;
+  if (el) el.innerHTML = detailCells(tr, st.journey || {});
   renderProgress();
+}
+
+async function addWatch() {
+  const tr = st.trains.get(st.selected), b = $('#sp-watch');
+  if (!tr || !b) return;
+  const r = await fetch('/api/spoor/watchlist', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ kind: 'nr', value: tr.nr, label: tr.destination ? `${tr.category} → ${tr.destination}` : tr.category }) }).catch(() => null);
+  if (r?.ok) { b.textContent = `⭐ ${t('watched')}`; b.disabled = true; }
+}
+function openDepot(q) {
+  store('vmp-spoor-depot-q', q);
+  document.querySelector('#tabs button[data-tab="spoor-depot"]')?.click();
 }
 
 function renderDetail() {
@@ -660,23 +836,19 @@ function renderDetail() {
   if (!tr) { el.classList.add('hidden'); return; }
   const j = st.journey || {};
   const cat = j.product?.category || tr.category || '';
-  const op = j.product?.operator ? ` · ${esc(j.product.operator)}` : '';
+  const from = j.origin || tr.origin, to = j.destination || tr.destination;
   let body;
   if (j.loading) body = `<div class="muted">${esc(t('loading'))}</div>`;
   else if (j.error || !j.stops?.length) body = `<div class="muted">${esc(t('noDetail'))}</div>`;
   else {
     const stops = j.stops.filter((s) => st.showPassing || !s.passing);
-    const photos = (j.stock?.parts?.length ? j.stock.parts : j.composition?.parts || []).filter((p) => p.image);
-    const wp = j.photo?.image ? `<figure class="sp-wp"><img src="${esc(j.photo.image)}" alt="${esc(j.stock?.type || '')}" loading="lazy" referrerpolicy="no-referrer" />
-      <figcaption class="muted">${esc(t('photoBy'))}: ${j.photo.page ? `<a href="${esc(j.photo.page)}" target="_blank" rel="noopener">Wikipedia – ${esc(j.photo.title)}</a>` : 'Wikipedia'}</figcaption></figure>` : '';
+    const comp = j.composition || (j.stock?.parts?.length ? j.stock : null);
+    const photos = (j.stock?.parts?.some((p) => p.image) ? j.stock.parts : comp?.parts || []).filter((p) => p.image);
     body = `
-      <div class="sp-od"><div><span class="muted">${esc(t('from'))}</span><b>${esc(j.origin)}</b></div><div><span class="muted">${esc(t('to'))}</span><b>${esc(j.destination)}</b></div></div>
-      ${wp}
       ${photos.length ? `<div class="sp-photos">${photos.map((p) => `<img src="${esc(p.image)}" alt="${esc(j.stock?.type || p.type || '')} ${esc(p.id)}" loading="lazy" referrerpolicy="no-referrer" />`).join('')}</div>` : ''}
-      ${j.stock?.type ? `<div class="sp-stock"><span class="muted">${esc(t('stock'))}</span> ${esc(j.stock.type)}${(() => { const ids = (j.stock.parts || []).map((p) => p.id).filter(Boolean); return ids.length ? ` (${ids.map(esc).join(' + ')})` : ''; })()}${j.stock.seats ? ` · ${esc(j.stock.seats)} ${esc(t('seats'))}` : ''}</div>` : ''}
-      ${compositionBlock(j.composition)}
-      <div id="sp-progress" class="sp-progress"></div>
-      ${historyBlock(j.history)}
+      ${comp ? `<section class="d-section"><h4>${esc(t('composition'))}</h4>${compositionBlock(comp)}</section>` : ''}
+      ${j.history ? `<section class="d-section">${historyBlock(j.history)}</section>` : ''}
+      <section class="d-section">
       <h4>${esc(t('stops'))}${j.stops.some((s) => s.crowding) ? ` <span class="muted sp-crowd-legend">${['LOW', 'MEDIUM', 'HIGH'].map((c) => `${crowdDot(c)} ${esc(t(c))}`).join(' ')}</span>` : ''} <label class="sp-passing"><input type="checkbox" id="sp-passing" ${st.showPassing ? 'checked' : ''}/> ${esc(t('showPassing'))}</label></h4>
       <ol class="sp-stops">${stops.map((s) => {
         const i = j.stops.indexOf(s);
@@ -687,20 +859,26 @@ function renderDetail() {
           <span class="sp-stop">${s.passing ? '' : crowdDot(s.crowding)}${esc(s.name)}${cancelled ? ` <span class="sp-late">${esc(t('cancelled'))}</span>` : ''}</span>
           <span class="sp-track${p?.trackChanged ? ' changed' : ''}">${p?.track && !s.passing ? `${esc(t('track'))} ${esc(p.track)}` : ''}</span>
         </li>`;
-      }).join('')}</ol>`;
+      }).join('')}</ol></section>`;
   }
+  const wp = j.photo?.image ? `<figure class="sp-wp"><img src="${esc(j.photo.image)}" alt="${esc(j.info?.name || j.stock?.type || '')}" loading="lazy" referrerpolicy="no-referrer" />
+    <figcaption class="muted">${esc(t('photoBy'))}: ${j.photo.page ? `<a href="${esc(j.photo.page)}" target="_blank" rel="noopener">Wikipedia – ${esc(j.photo.title)}</a>` : 'Wikipedia'}</figcaption></figure>` : '';
   el.innerHTML = `
     <div class="detail-head">
       <div>
-        <div class="sp-title"><span class="sp-badge" style="--c:${catColor(cat)}">${esc(cat || '?')}</span> ${esc(tr.nr)}${op}</div>
-        <div class="muted">${tr.source === 'gps' ? `${esc(t('gps'))} · ${esc(t('speed'))}: <span id="sp-live"></span>` : esc(tr.realtime ? t('estimatedRt') : t('estimated'))}</div>
+        <div class="sp-title"><span class="sp-badge" style="--c:${catColor(cat)}">${esc(cat || '?')}</span> ${logoFor(tr.op)} ${esc(tr.nr)}</div>
+        ${from && to ? `<div class="sp-odline">${esc(from)} → <b>${esc(to)}</b></div>` : ''}
       </div>
       <div class="detail-actions">
         <button id="sp-follow" class="${st.follow ? 'active' : ''}" title="${esc(t('follow'))}">📍 ${esc(t('follow'))}</button>
         <button id="sp-close" title="${esc(t('close'))}">✕</button>
       </div>
     </div>
-    ${body}`;
+    ${wp}
+    <div id="sp-progress" class="sp-progress"></div>
+    <div class="d-grid" id="sp-grid"></div>
+    ${body}
+    ${isPublic() ? '' : `<section class="d-section"><button type="button" id="sp-watch">⭐ ${esc(t('watch'))}</button></section>`}`;
   el.classList.remove('hidden');
   $('#tab-spoor').classList.add('has-detail');
   renderDetailLive();
@@ -713,11 +891,10 @@ function drawRoute(j) {
   const pts = Array.isArray(j?.shape) && j.shape.length > 1 ? j.shape
     : (j?.stops || []).filter((s) => s.lat != null).map((s) => [s.lat, s.lon]);
   if (pts.length < 2) return;
-  L.polyline(pts, { color: '#f59e0b', weight: 3, opacity: 0.8, dashArray: '6 6', interactive: false }).addTo(st.routeLayer);
+  L.polyline(pts, { pane: 'sp-route', color: '#f59e0b', weight: 3, opacity: 0.8, dashArray: '6 6', interactive: false }).addTo(st.routeLayer);
   for (const s of j.stops) {
     if (s.lat == null || s.passing) continue;
-    L.circleMarker([s.lat, s.lon], { radius: 5, weight: 2, color: '#f59e0b', fillColor: '#0b1220', fillOpacity: 1 })
-      .bindTooltip(esc(s.name), { direction: 'top', offset: [0, -4] }).addTo(st.routeLayer);
+    L.circleMarker([s.lat, s.lon], { pane: 'sp-route', radius: 6, weight: 2, color: '#f59e0b', fillColor: '#0b1220', fillOpacity: 1, interactive: false }).addTo(st.routeLayer);
   }
 }
 
@@ -765,7 +942,7 @@ async function loadOverlays(force = false) {
   }
 }
 
-// Infrabel engineering works from today up to the chosen number of days ahead.
+// Engineering works (Infrabel and NS) from today up to the chosen number of days ahead.
 async function loadWorks() {
   const days = st.worksDays;
   const works = await getJson(`/api/spoor/works?days=${days}`);
@@ -773,7 +950,8 @@ async function loadWorks() {
   st.worksLayer.clearLayers();
   for (const w of works.items || []) {
     const when = `${esc(w.dateBegin)} → ${esc(w.dateEnd)}, ${w.timeBegin && w.timeEnd ? `${esc(w.timeBegin)}–${esc(w.timeEnd)}` : esc(t('allDay'))}`;
-    const pop = `<b>🛠 ${esc(w.from)}${w.to && w.to !== w.from ? ` – ${esc(w.to)}` : ''}</b>
+    const day = (iso) => (iso ? new Date(iso).toLocaleString(lang() === 'nl' ? 'nl-NL' : undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }) : '');
+    const pop = w.country === 'NL' ? `<b>🛠 ${esc(w.title)}</b><div>${esc(day(w.since))} → ${esc(day(w.until))}</div>${w.text ? `<div class="sp-pop-t">${esc(w.text).replace(/\n/g, '<br>')}</div>` : ''}<div class="muted">NS</div>` : `<b>🛠 ${esc(w.from)}${w.to && w.to !== w.from ? ` – ${esc(w.to)}` : ''}</b>
       <div class="muted">L${esc(w.line)}${w.tracks ? ` · ${esc(t('track'))} ${esc(w.tracks)}` : ''}</div>
       <div>${when}${w.continuity ? ` · ${esc(lang() === 'nl' ? w.continuityNl || w.continuity : w.continuity)}` : ''}</div>
       ${w.impact ? `<div>${esc(t('impact'))}: ${esc(w.impact)}</div>` : ''}`;
@@ -805,12 +983,12 @@ function notAvailable(k) {
 function draw(k) {
   const g = st.infra[k], items = infraData[k] || [];
   g.clearLayers();
-  const lineOpts = { pane: 'sp-infra', opacity: 0.9 };
+  const lineOpts = { pane: 'sp-infra', renderer: st.infraCanvas, opacity: 0.9 };
   if (k === 'crossings') {
     const label = { full: t('xFull'), half: t('xHalf'), lights: t('xLights'), passive: t('xPassive'), other: '' };
     for (const x of items) {
-      L.circleMarker([x.lat, x.lon], { pane: 'sp-points', radius: 4, weight: 1.5, color: '#0b1220', fillColor: X_COLOR[x.kind] || X_COLOR.other, fillOpacity: 1 })
-        .bindPopup(`<b>🚧 ${esc(x.id)}</b><div>${esc(label[x.kind] || '')}</div><div class="muted">${esc(x.place)}</div>`, { maxWidth: 260 }).addTo(g);
+      L.circleMarker([x.lat, x.lon], { pane: 'sp-infra', renderer: st.infraCanvas, radius: 4, weight: 1.5, color: '#0b1220', fillColor: X_COLOR[x.kind] || X_COLOR.other, fillOpacity: 1 })
+        .bindPopup(`<b>🚧 ${esc(x.id)}</b><div>${esc([label[x.kind], x.type, x.private && t('xPrivate')].filter(Boolean).join(' · '))}</div><div class="muted">${esc(x.place)}</div>`, { maxWidth: 260 }).addTo(g);
     }
   } else if (k === 'elec') {
     for (const x of items) {
@@ -823,11 +1001,6 @@ function draw(k) {
       const pop = `<b>📡 ${esc(x.level)}</b><div>${esc(t('line'))} ${esc(x.line)}${x.track ? ` · ${esc(t('track'))} ${esc(x.track)}` : ''}</div>`;
       for (const line of x.lines) L.polyline(line, { ...lineOpts, color: ETCS_COLOR(x.level), weight: 3 }).bindPopup(pop).addTo(g);
     }
-  } else if (k === 'speed') {
-    for (const x of items) {
-      L.polyline(x.pts, { ...lineOpts, color: speedColor(x.v), weight: 4 })
-        .bindPopup(`<b>🏁 ${x.v != null ? `${esc(x.v)} km/h` : '?'}</b><div class="muted">${x.line ? `${esc(t('line'))} ${esc(x.line)} · ` : ''}${esc(x.country)} · ERA RINF</div>`).addTo(g);
-    }
   } else if (k === 'ovfiets') {
     for (const x of items) {
       if (x.lat == null || x.lon == null) continue;
@@ -839,7 +1012,7 @@ function draw(k) {
     }
   } else if (k === 'kmposts') drawKmPosts();
 }
-// 6000+ posts: only in view and from zoom 13
+// ~10000 posts: only in view and from zoom 13
 function drawKmPosts() {
   const g = st.infra.kmposts, items = infraData.kmposts;
   g.clearLayers();
@@ -882,8 +1055,8 @@ function startTicker() {
 }
 // select a train as soon as it is on the map (e.g. after a mode switch)
 function selectWhenThere(id, tries = 10) {
-  if (st.trains.has(id)) return select(id, { pan: true });
-  if (tries > 0) setTimeout(() => selectWhenThere(id, tries - 1), 1000);
+  if (st.visible && st.trains.has(id)) return select(id, { pan: true, zoom: 11 });
+  if (tries > 0) setTimeout(() => selectWhenThere(id, tries - 1), st.trains.has(id) ? 200 : 1000);
 }
 document.addEventListener('vmp:spoor-select', (e) => { if (e.detail?.id) selectWhenThere(String(e.detail.id)); });
 

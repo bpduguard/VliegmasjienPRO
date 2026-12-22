@@ -140,15 +140,17 @@ container.
   (Infrabel open data; corrected by live delays read from the departure boards, or by the NMBS realtime
   feed); a filter bar like the flight map's (intercity, sprinter/stopping, peak-hour, international,
   delayed; country; search) and a **Layers** menu: disruptions, a delay glow, Infrabel works up to 90 days
-  ahead, OV-fiets bikes, level crossings, electrification and number of tracks, ETCS, kilometre posts, the
-  maximum permitted speed per section (ERA RINF, NL + BE), the weather radar, distance measuring and the
-  news ticker, which shows the flight and the train events together; a list coloured by train type or by
+  ahead, OV-fiets bikes, level crossings and kilometre posts (NL + BE), one choice of track colours (type of
+  line, maximum speed, electrification, signalling, number of tracks, ETCS), the weather radar, distance measuring and the
+  news ticker, which shows the flight and the train events together; operator logos on the trains; a list coloured by train type or by
   delay;
   per train its origin, destination, stops, times, delays, platforms, rolling stock, a type photo, where it
   is on its journey (stops passed, next stop and when); for Dutch trains also the trainsets with their
   facilities, seats per class and the expected crowding per stop (NS Virtual Train), for Belgian trains
   their punctuality over the last days (Infrabel). Its route, disruptions and track works follow the track
-  on the map (NS Spoorkaart, Infrabel), with a bar for NS calamities. Also a departures and arrivals board
+  on the map (NS Spoorkaart, Infrabel), with a bar for NS calamities. The **Depot** lists every unit of
+  rolling stock seen, with its composition, builder, year, seats, photo or drawing and latest runs, and marks
+  new ones. Also a departures and arrivals board
   per station (with a full-screen kiosk view, for Dutch stations the disruptions there and the OV-fiets
   bikes available, for Belgian stations the platform heights), current disruptions, the Belgian network
   today (punctuality per hour, causes of delay, major incidents; Infrabel), and — when logged in — **My
@@ -376,15 +378,15 @@ TRUST_PROXY=1
 | [Nominatim](https://nominatim.openstreetmap.org) | reverse geocode aircraft location in notifications | no |
 | [OpenAIP](https://www.openaip.net) | controlled-airspace tile overlay (Airspace layer) | free key |
 | [aviationweather.gov](https://aviationweather.gov) | METARs for the aviation-weather layer | no |
-| [NS API Portal](https://apiportal.ns.nl) | Dutch trains: live positions, stations, journeys, boards, disruptions, fares, composition and crowding, track geometry, OV-fiets (SpoormasjienPRO) | free key |
+| [NS API Portal](https://apiportal.ns.nl) | Dutch trains: live positions, stations, journeys, boards, disruptions, fares, composition and crowding, track geometry, OV-fiets; departure boards read in turn for live delays (SpoormasjienPRO) | free key |
 | [iRail](https://docs.irail.be) | Belgian stations, journeys, rolling stock, departure boards (also read in turn for live delays), route planner for My journeys, and disruptions (SpoormasjienPRO) | no |
 | NMBS/SNCB GTFS (public data) | Belgian timetable for estimated train positions (SpoormasjienPRO); by default from the mirror iRail uses, `gtfs.flatturtle.cloud`; the address can be changed in Settings | no |
 | [Infrabel open data](https://opendata.infrabel.be) | Belgian track geometry, so estimated trains follow the track; planned track works; yesterday's punctuality per train; today's punctuality, causes of delay and major incidents; level crossings, electrification, ETCS, kilometre posts and platform heights (SpoormasjienPRO); CC0 | no |
-| [ERA RINF](https://graph.data.era.europa.eu) (EU Agency for Railways) | maximum permitted speed per section of line in NL and BE, a map layer (SpoormasjienPRO), refreshed monthly | no |
-| [Transitous](https://transitous.org) (MOTIS) | route planner for cross-border journeys in My journeys (SpoormasjienPRO); community-run, non-commercial use | no |
+| [ProRail](https://maps.prorail.nl/arcgis/rest/services/ProRail_basiskaart/MapServer) | Dutch level crossings and kilometre posts (SpoormasjienPRO); CC BY 4.0 | no |
+| [Transitous](https://transitous.org) (MOTIS) | route planner for cross-border journeys in My journeys (SpoormasjienPRO); community-run, non-commercial use. The track just across the borders (`server/spoor/borders.json`) was taken from its journeys: © OpenStreetMap contributors, ODbL | no |
 | NMBS GTFS-Realtime | optional live delays for all Belgian trains (SpoormasjienPRO) | access on request |
-| [Wikipedia](https://nl.wikipedia.org) | photos of train types (SpoormasjienPRO) | no |
-| [OpenRailwayMap](https://www.openrailwaymap.org) | railway map tiles (SpoormasjienPRO) | no |
+| [Wikipedia](https://nl.wikipedia.org) | photos of train types and operator logos (SpoormasjienPRO) | no |
+| [OpenRailwayMap](https://www.openrailwaymap.org) | railway map tiles: type of line, maximum speed, electrification, signalling (SpoormasjienPRO) | no |
 
 Notes on route/ETA data: adsbdb provides the airports for a callsign, not the airline's schedule. The
 **ETA at destination** is computed live from position, ground speed and remaining great-circle
