@@ -306,6 +306,8 @@ details.sp-card.sp-calamity { border-left-color: var(--danger); background: rgba
 .sp-logo img { display: block; height: 100%; width: min(30px, calc(12px * var(--ar))); object-fit: contain; }
 .sp-logo.txt { background: var(--ob); color: var(--of); font-size: 9px; font-weight: 800; line-height: 1; letter-spacing: -0.01em; }
 .sp-pill.has-logo { display: flex; align-items: center; gap: 4px; padding: 1px 5px 1px 2px; }
+/* Leaflet sets width: auto on every image in a marker */
+#sp-map .sp-train .sp-logo img { width: min(30px, calc(12px * var(--ar))); }
 .sp-title .sp-logo { height: 20px; }
 .sp-title .sp-logo img { width: min(56px, calc(18px * var(--ar))); }
 .sp-title .sp-logo.txt { font-size: 12px; padding: 1px 6px; }
