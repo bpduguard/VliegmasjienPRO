@@ -39,6 +39,15 @@ export function filterUnits(items, { type, only, q, sort, dir }) {
 const seats = (x) => (x.seats1 == null && x.seats2 == null ? '—' : `${(x.seats1 || 0) + (x.seats2 || 0)}`);
 // how much of the fleet is spotted: a bar, or nothing when the fleet is not known
 const dex = (n, fleet) => (fleet ? `<span class="spd-dex" title="${esc(L(`${n} of the ${fleet} built or ordered`, `${n} van de ${fleet} gebouwd of besteld`))}"><i style="width:${Math.min(100, n / fleet * 100).toFixed(1)}%"></i></span>` : '');
+// The collection per kind of vehicle: a trainset is a whole train, a coach only a part of one.
+const KINDS = { set: ['Trainsets', 'Treinstellen'], coach: ['Coaches', 'Rijtuigen'], loco: ['Locomotives', 'Locomotieven'] };
+export const kindOf = (family) => (/^HLE/.test(family) ? 'loco' : /^(M\d|I\d)/.test(family) ? 'coach' : 'set');
+export function tally(types, missing = []) {
+  return Object.keys(KINDS).map((kind) => {
+    const of = (list) => (list || []).filter((t) => t.fleet && kindOf(t.family) === kind), known = of(types);
+    return { kind, have: known.reduce((n, t) => n + Math.min(t.numbered, t.fleet), 0), fleet: [...known, ...of(missing)].reduce((n, t) => n + t.fleet, 0) };
+  }).filter((k) => k.fleet);
+}
 const opName = (k) => st.ops[k]?.name || '';
 const fresh = () => `<span class="spd-new">${esc(L('NEW', 'NIEUW'))}</span>`;
 // a simple side view for stock without a drawing: a block per car
@@ -117,8 +126,8 @@ function draw() {
   }
   const list = filterUnits(d.items, st);
   $('#spd-types').innerHTML = d.types.map(typeCard).join('') + (st.only === 'all' && !st.q ? (d.missing || []).map(missingCard).join('') : '');
-  const known = d.types.filter((t) => t.fleet), have = known.reduce((s, t) => s + Math.min(t.numbered, t.fleet), 0), all = [...known, ...(d.missing || [])].reduce((s, t) => s + t.fleet, 0);
-  $('#spd-dex').innerHTML = `<b>${esc(L(`${have} of ${all} spotted`, `${have} van ${all} gespot`))}</b> (${(have / all * 100).toFixed(1)}%) · ${esc(L(`${d.types.length} types found, ${(d.missing || []).length} to go`, `${d.types.length} types gevonden, nog ${(d.missing || []).length} te gaan`))}${dex(have, all)}`;
+  $('#spd-dex').innerHTML = `<div class="spd-kinds">${tally(d.types, d.missing).map((k) => `<div><b>${esc(L(...KINDS[k.kind]))}</b> <span>${esc(L(`${k.have} of ${k.fleet} spotted`, `${k.have} van ${k.fleet} gespot`))} (${(k.have / k.fleet * 100).toFixed(1)}%)</span>${dex(k.have, k.fleet)}</div>`).join('')}</div>
+    <span class="muted">${esc(L(`${d.types.length} types found, ${(d.missing || []).length} to go. Counted per vehicle: a Belgian train of a locomotive and eight coaches is nine. The totals are what was built or ordered, not what is in service.`, `${d.types.length} types gevonden, nog ${(d.missing || []).length} te gaan. Geteld per voertuig: een Belgische trein van een locomotief en acht rijtuigen telt als negen. De totalen zijn gebouwd of besteld, niet wat nu in dienst is.`))}</span>`;
   $('#spd-events').innerHTML = eventsBlock(d.events);
   $('#spd-count').textContent = L(`${list.length} of ${d.items.length} units`, `${list.length} van ${d.items.length} stuks`);
   $('#spd-table').innerHTML = `<table class="sps-table spd-table"><thead><tr>${COLS.map(([k, en, n]) => `<th data-sort="${k}" aria-sort="${st.sort === k ? (st.dir > 0 ? 'ascending' : 'descending') : 'none'}">${esc(L(en, n))}${st.sort === k ? (st.dir > 0 ? ' ▲' : ' ▼') : ''}</th>`).join('')}</tr></thead>

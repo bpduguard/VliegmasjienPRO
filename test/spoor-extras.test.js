@@ -13,6 +13,7 @@ import { STOCK } from '../server/spoor/stockinfo.js';
 globalThis.document ??= { addEventListener() {} };
 globalThis.window ??= { addEventListener() {} };
 const { between } = await import('../public/js/spoor/replay.js');
+const { tally } = await import('../public/js/spoor/depot.js');
 const { trainsAt } = await import('../public/js/spoor/station.js');
 
 const near = (a, b, tol) => assert.ok(Math.abs(a - b) <= tol, `${a} ≈ ${b}`);
@@ -155,4 +156,8 @@ test('mergeTrains: the same number nearby is one train, far away it is another',
   const gps = [{ id: 'nl:535', nr: '535', lat: 52.09, lon: 5.11 }];
   assert.equal(mergeTrains(gps, [{ id: 'be:535', nr: '535', lat: 51.0, lon: 3.7 }]).length, 2);
   assert.equal(mergeTrains(gps, [{ id: 'be:535', nr: '535', lat: 52.0, lon: 5.0 }]).length, 1);
+});
+test('tally: the Depot collection per kind of vehicle', () => {
+  const types = [{ family: 'VIRM', fleet: 178, numbered: 98 }, { family: 'M7', fleet: 747, numbered: 121 }, { family: 'I11', fleet: 163, numbered: 200 }, { family: 'ICE', fleet: null, numbered: 3 }, { family: 'MW41', fleet: 10, numbered: 1 }];
+  assert.deepEqual(tally(types, [{ family: 'HLE18', fleet: 120 }]), [{ kind: 'set', have: 99, fleet: 188 }, { kind: 'coach', have: 284, fleet: 910 }, { kind: 'loco', have: 0, fleet: 120 }]);
 });

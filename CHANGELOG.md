@@ -2,6 +2,10 @@
 
 The app version is shown in **Settings** and reported by `GET /api/status`.
 
+## 1.105.1
+- **The Depot counts trainsets, coaches and locomotives separately.** One total over all of them looked like
+  a number of trains, while a Belgian train of a locomotive and eight coaches counts as nine vehicles.
+
 ## 1.105.0
 - **Trains stand on their own track.** In a station in the Netherlands or Belgium a train now stands on the
   track it really uses, instead of on one line through the middle; zoom in to see it. It moves over to that
