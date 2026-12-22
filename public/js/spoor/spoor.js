@@ -6,6 +6,8 @@
  * CSS variables and the #tab-spoor container.
  */
 
+import { placeLabels, arrowRadius } from './labels.js';
+
 const $ = (sel, root = document) => root.querySelector(sel);
 // Train numbers, station names and categories come from third-party feeds: escape
 // everything before it goes into innerHTML.
@@ -300,8 +302,8 @@ function build() {
   // zoomed out, hundreds of trains overlap: with logos on, the number waits until zoom 9
   const far = () => map.getContainer().classList.toggle('sp-far', map.getZoom() < 9);
   far();
-  map.on('zoomend', () => { far(); updateStationVisibility(); if (layerOn.kmposts) drawKmPosts(); });
-  map.on('moveend', () => { renderList(); updateStationVisibility(); if (layerOn.kmposts) drawKmPosts(); });
+  map.on('zoomend', () => { far(); for (const m of st.markers.values()) m.labelSize = m.labelAt = m.labelStyle = null; layoutLabels(); updateStationVisibility(); if (layerOn.kmposts) drawKmPosts(); });
+  map.on('moveend', () => { renderList(); layoutLabels(); updateStationVisibility(); if (layerOn.kmposts) drawKmPosts(); });
   map.on('dragstart', () => { st.follow = false; renderFollow(); });
 
   $('#sp-search').addEventListener('input', (e) => { st.query = e.target.value.trim().toLowerCase(); renderAll(); });
@@ -480,18 +482,19 @@ function matches(tr) {
 // the operator's colours stands in.
 const operator = (key) => st.status?.operators?.[key] || null;
 const logoState = new Map(); // operator → 'ok' | 'busy' | 'none'
+const logoRatio = new Map(); // operator → width / height, so a label has its full size before its image is drawn
 function logoFor(key) {
   const o = operator(key);
   if (!o) return '';
   if (o.logo && !logoState.has(key)) {
     logoState.set(key, 'busy');
     const img = new Image();
-    img.onload = () => { logoState.set(key, 'ok'); clearTimeout(st.logoTimer); st.logoTimer = setTimeout(renderAll, 50); };
+    img.onload = () => { logoState.set(key, 'ok'); logoRatio.set(key, img.naturalWidth / img.naturalHeight || 2); clearTimeout(st.logoTimer); st.logoTimer = setTimeout(renderAll, 50); };
     img.onerror = () => { logoState.set(key, 'none'); };
     img.src = `/api/spoor/logo/${encodeURIComponent(key)}`;
   }
   return logoState.get(key) === 'ok'
-    ? `<span class="sp-logo" title="${esc(o.name)}"><img src="/api/spoor/logo/${encodeURIComponent(key)}" alt="${esc(o.name)}" /></span>`
+    ? `<span class="sp-logo" title="${esc(o.name)}" style="--ar:${logoRatio.get(key).toFixed(3)}"><img src="/api/spoor/logo/${encodeURIComponent(key)}" alt="${esc(o.name)}" /></span>`
     : `<span class="sp-logo txt" style="--ob:${esc(o.bg)};--of:${esc(o.fg)}" title="${esc(o.name)}">${esc(o.short)}</span>`;
 }
 
@@ -505,7 +508,7 @@ function trainIcon(tr) {
   const text = layerOn.labels || sel ? `${logo ? '' : `${esc(tr.category || '')} `}<span class="sp-num">${esc(tr.nr)}</span>` : logo ? '' : esc(tr.category || '🚆');
   return L.divIcon({
     className: 'sp-train-icon',
-    html: `<div class="sp-train${sel ? ' sel' : ''}${st.colour === 'delay' ? ' by-delay' : ''}" style="--c:${st.colour === 'delay' ? delayColor(tr) : catColor(tr.category)}">${arrow}<span class="sp-pill${tr.source === 'estimated' ? ' sp-est' : ''}${logo ? ' has-logo' : ''}">${logo}${text}${tr.delayMin > 0 ? ` <b class="sp-plus">+${esc(tr.delayMin)}</b>` : ''}</span></div>`,
+    html: `<div class="sp-train${sel ? ' sel' : ''}${st.colour === 'delay' ? ' by-delay' : ''}" style="--c:${st.colour === 'delay' ? delayColor(tr) : catColor(tr.category)}"><i class="sp-lead"></i><i class="sp-at"></i>${arrow}<span class="sp-pill${tr.source === 'estimated' ? ' sp-est' : ''}${logo ? ' has-logo' : ''}">${logo}${text}${tr.delayMin > 0 ? ` <b class="sp-plus">+${esc(tr.delayMin)}</b>` : ''}</span></div>`,
     iconSize: [0, 0]
   });
 }
@@ -576,6 +579,7 @@ function glide() {
     st.markers.get(tr.id)?.setLatLng([tr.glideLat, tr.glideLon]);
   }
   if (st.follow) panToSelected();
+  layoutLabels();
 }
 
 function renderMarkers() {
@@ -594,6 +598,52 @@ function renderMarkers() {
     } else {
       m.setLatLng([tr.glideLat, tr.glideLon]);
       m.setIcon(trainIcon(tr));
+      m.labelSize = m.labelStyle = null;
+    }
+  }
+  layoutLabels();
+}
+
+// Labels never lie on top of each other (labels.js): a label that is in the way moves
+// aside, tied to its train by a line, or shrinks to a dot while there is no room.
+const LABEL_REACH = 110, LABEL_REACH_FAR = 24; // px; zoomed out a label stays near its train
+function layoutLabels() {
+  const map = st.map;
+  if (!map || !st.visible || !layerOn.trains || map._animatingZoom) return;
+  const size = map.getSize(), items = [];
+  for (const [id, m] of st.markers) {
+    const el = m.getElement()?.firstElementChild, tr = st.trains.get(id);
+    if (!el || !tr) continue;
+    const p = map.latLngToContainerPoint(m.getLatLng());
+    if (p.x < -150 || p.y < -150 || p.x > size.x + 150 || p.y > size.y + 150) continue;
+    if (!m.labelSize) { // measured once per icon
+      const pill = el.lastElementChild;
+      const w = pill.offsetWidth, h = pill.offsetHeight;
+      if (!w) continue; // the map is not on screen
+      m.labelSize = [w, h];
+    }
+    items.push({ id, m, el, x: p.x, y: p.y, w: m.labelSize[0], h: m.labelSize[1], heading: el.querySelector('.sp-arrow') ? tr.heading : null, first: id === st.selected, prev: m.labelAt });
+  }
+  const placed = placeLabels(items, { max: map.getZoom() < 9 ? LABEL_REACH_FAR : LABEL_REACH });
+  for (const { id, m, el, w, h, heading } of items) {
+    const at = placed.get(id);
+    m.labelAt = at;
+    const key = JSON.stringify(at);
+    if (m.labelStyle === key) continue;
+    m.labelStyle = key;
+    const moved = !at.dot && !!(at.dx || at.dy), len = moved ? Math.hypot(at.dx, at.dy) : 0;
+    m.setZIndexOffset(at.dot ? -2000 : 0); // a dot never covers a label
+    el.classList.toggle('dot', !!at.dot);
+    el.classList.toggle('moved', moved);
+    el.classList.toggle('under', moved && at.from > 0);
+    el.style.setProperty('--dx', `${at.dx || 0}px`);
+    el.style.setProperty('--dy', `${at.dy || 0}px`);
+    if (heading != null) el.style.setProperty('--r', `${at.dot ? 16 : arrowRadius(w, h, heading)}px`);
+    if (moved) {
+      el.style.setProperty('--len', `${len * (1 - at.from)}px`);
+      el.style.setProperty('--fx', `${at.dx * at.from}px`);
+      el.style.setProperty('--fy', `${at.dy * at.from}px`);
+      el.style.setProperty('--turn', `${Math.atan2(at.dy, at.dx)}rad`);
     }
   }
 }
