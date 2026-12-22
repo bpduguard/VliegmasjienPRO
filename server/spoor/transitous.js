@@ -7,6 +7,7 @@
 // Pure normalizer + one fetch to the fixed upstream host.
 
 import { getJson } from './http.js';
+import { half } from './commute.js';
 
 export const TRANSITOUS_BASE = 'https://api.transitous.org';
 
@@ -59,7 +60,10 @@ export function normalizeTransitous(json) {
     out.push({
       dep, arr,
       trains: legs.map(legTrain).filter((t) => t.nr || t.category),
-      transfers: legs.slice(1).map((l) => ({ station: str(l.from?.name).replace(/\s*\((NL|BE|DE|FR|LU)\)$/, ''), arrTrack: null, depTrack: str(l.from?.track || l.from?.scheduledTrack) || null })),
+      transfers: legs.slice(1).map((l, i) => {
+        const a = end(legs[i].to, 'arr', legs[i]), d = end(l.from, 'dep', l);
+        return { station: d.station, arrTrack: a.track, depTrack: d.track, arr: half(a), dep: half(d), from: a.train, to: d.train };
+      }),
       durationMin: Math.round((num(it.duration) || (Date.parse(arr.time) - Date.parse(dep.time)) / 1000) / 60),
       cancelled: legs.some((l) => l.cancelled),
       realtime: legs.some((l) => l.realTime === true)

@@ -2,6 +2,27 @@
 
 The app version is shown in **Settings** and reported by `GET /api/status`.
 
+## 1.104.0
+SpoormasjienPRO, seven additions:
+- **Stations open on the map.** Click a station to see which trains stand there now and the next
+  departures, without leaving the map. Click a train in the list to follow it; the full board is one click away.
+- **Replay.** Play back the train traffic of the past days at 1× to 300× speed (⏮ Replay above the map).
+  Positions are kept once a minute while the map is open, or all day with background tracking on: 3 days
+  by default, up to about 5 MB per day, not in backups (Settings → SpoormasjienPRO).
+- **A unit's day on the map.** In the Depot, open a trainset, coach or locomotive and choose a day to see
+  every train it ran, in order.
+- **Special rolling stock.** The Depot lists units seen for the first time and types on a line where they do
+  not normally run. Notifications are optional (Settings) and start after the first week.
+- **Delay map.** Layers → Track colours → Delays shows where trains run late, by time of day. In Belgium
+  (measured by Infrabel) also where the delay is picked up; in the Netherlands it grows with background
+  tracking on.
+- **Changes of trains at risk.** My journeys shows the time left for each change and warns when a delay
+  makes it too short, with the next possibility from there. It keeps watching once you are on your way.
+- **The Depot as a collection.** Each type shows how many of those built (or ordered) you have spotted, and
+  the types still to find.
+- **Fixed: missing Belgian trains.** Belgian and Dutch trains can have the same number (IC 535). The Belgian
+  one then disappeared from the map; now both show.
+
 ## 1.103.2
 - **Station dots stay visible and clickable.** A train standing at a station no longer covers its dot: the
   train's label moves beside it, with a line to the station.

@@ -149,13 +149,16 @@ container.
   facilities, seats per class and the expected crowding per stop (NS Virtual Train), for Belgian trains
   their punctuality over the last days (Infrabel). Its route, disruptions and track works follow the track
   on the map (NS Spoorkaart, Infrabel), with a bar for NS calamities. The **Depot** lists every unit of
-  rolling stock seen, with its composition, builder, year, seats, photo or drawing and latest runs, and marks
-  new ones. Also a departures and arrivals board
+  rolling stock seen, with its composition, builder, year, seats, photo or drawing and latest runs, marks
+  new ones, shows how much of each fleet you have spotted, lists special sightings (new units, a type on an
+  unusual line; optional notifications) and draws a unit's day on the map. Clicking a station shows the
+  trains standing there and the next departures; **Replay** plays back past days; a **delay map** colours the
+  track by how late trains run, per time of day. Also a departures and arrivals board
   per station (with a full-screen kiosk view, for Dutch stations the disruptions there and the OV-fiets
   bikes available, for Belgian stations the platform heights), current disruptions, the Belgian network
   today (punctuality per hour, causes of delay, major incidents; Infrabel), and — when logged in — **My
   journeys** (your regular trips with the next connections, the NS fare, cross-border trips via
-  Transitous, and notifications for cancellations, delays and platform changes),
+  Transitous, and notifications for cancellations, delays, platform changes and changes of trains at risk),
   **passing points** (which Belgian trains pass a spot and when, with an optional alarm), a train watchlist
   (numbers, categories, routes, rolling stock, or a one-click "special trains" preset) with notifications,
   and daily train statistics. Dutch trains need a free NS API key (Settings → SpoormasjienPRO); Belgium

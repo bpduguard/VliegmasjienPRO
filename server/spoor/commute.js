@@ -14,6 +14,9 @@ const str = (v) => (v == null ? '' : String(v).trim());
 const epochIso = (s) => { const n = num(s); return n ? new Date(n * 1000).toISOString() : null; };
 const uic9 = (u) => String(u).padStart(9, '0');
 
+// arrival or departure at a change of trains: planned time, delay, cancelled
+export const half = (e) => ({ time: e.time, delayMin: e.delayMin || 0, cancelled: !!e.cancelled });
+
 // ------------------------------------------------------------------ iRail
 export async function fetchIrailConnections(fromUic, toUic, lang = 'nl') {
   const url = `${IRAIL_BASE}/connections/?from=${uic9(fromUic)}&to=${uic9(toUic)}&format=json&lang=${encodeURIComponent(lang)}&results=6`;
@@ -38,7 +41,10 @@ export function normalizeIrailConnections(json) {
     return {
       dep, arr,
       trains: [dep.train, ...vias.map((v) => irailEnd(v.departure).train)].filter((t) => t.nr),
-      transfers: vias.map((v) => ({ station: str(v.station), arrTrack: str(v.arrival?.platform) || null, depTrack: str(v.departure?.platform) || null })),
+      transfers: vias.map((v, i) => {
+        const a = irailEnd(v.arrival), d = irailEnd(v.departure);
+        return { station: str(v.station), arrTrack: str(v.arrival?.platform) || null, depTrack: str(v.departure?.platform) || null, arr: half(a), dep: half(d), from: i ? irailEnd(vias[i - 1].departure).train : dep.train, to: d.train };
+      }),
       durationMin: Math.round((num(c.duration) || 0) / 60),
       cancelled: dep.cancelled || arr.cancelled
     };
@@ -73,7 +79,10 @@ export function normalizeNsTrips(json) {
     return {
       dep, arr,
       trains: legs.map((l) => nsEnd(l.origin, l.product).train).filter((x) => x.nr),
-      transfers: legs.slice(1).map((l) => ({ station: str(l.origin?.name), arrTrack: null, depTrack: str(l.origin?.actualTrack || l.origin?.plannedTrack) || null })),
+      transfers: legs.slice(1).map((l, i) => {
+        const a = nsEnd(legs[i].destination, legs[i].product, legs[i].cancelled), d = nsEnd(l.origin, l.product, l.cancelled);
+        return { station: str(l.origin?.name), arrTrack: a.track, depTrack: d.track, arr: half(a), dep: half(d), from: a.train, to: d.train };
+      }),
       durationMin: num(t.actualDurationInMinutes) ?? num(t.plannedDurationInMinutes) ?? 0,
       cancelled: t.status === 'CANCELLED' || legs.some((l) => l.cancelled)
     };
@@ -122,4 +131,78 @@ export function commuteAlerts(c, conns, ms) {
     if (!x.cancelled && x.dep.trackChanged && x.dep.track) out.push({ key: `${base}:track:${x.dep.track}`, title: `🔀 ${c.label || 'My journey'}: track ${x.dep.track}`, message: `${what} now leaves from track ${x.dep.track}.` });
   }
   return out;
+}
+
+// ------------------------------------------------------------------ changes of trains
+const effMs = (e) => (e?.time ? Date.parse(e.time) + (e.delayMin || 0) * 60000 : NaN);
+// How a change of trains looks now: { planned, slack } in minutes and its state:
+// 'ok', 'tight' (shorter than the owner's minimum) or 'missed'. A change that is
+// short in the timetable itself is planned that way, so only a loss counts.
+export function transferState(t, minTransfer = 4) {
+  const a = effMs(t?.arr), d = effMs(t?.dep);
+  if (!Number.isFinite(a) || !Number.isFinite(d)) return null;
+  const planned = Math.round((Date.parse(t.dep.time) - Date.parse(t.arr.time)) / 60000);
+  const slack = Math.floor((d - a) / 60000);
+  const state = t.dep.cancelled || t.arr.cancelled || slack < 0 ? 'missed' : slack < planned && slack < minTransfer ? 'tight' : 'ok';
+  return { planned, slack, state };
+}
+export const withTransferStates = (conns, minTransfer) => (conns || []).map((c) => ({ ...c, transfers: (c.transfers || []).map((t) => ({ ...t, ...transferState(t, minTransfer) })) }));
+
+const clock = (ms) => new Date(ms).toLocaleTimeString('nl-BE', { timeZone: 'Europe/Brussels', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+const connKey = (c, x) => `commute:${c.id}:${x.trains[0]?.nr || ''}:${x.dep.time}`;
+const inWindow = (c, ms) => { const { min } = localClock(ms), a = toMin(c.start_time), b = toMin(c.end_time); return a == null || b == null || (min >= a && min <= b); };
+
+// Alerts for changes of trains that a delay makes tight or impossible. Works before
+// departure and, for connections kept by journeysUnderway(), on the way.
+export function transferAlerts(c, conns, ms) {
+  const out = [];
+  for (const x of conns || []) {
+    const depMs = Date.parse(x.dep.time);
+    if (x.cancelled || !(depMs < ms + 90 * 60000) || !inWindow(c, depMs)) continue;
+    (x.transfers || []).forEach((t, i) => {
+      const s = transferState(t, Number(c.min_transfer) || 4);
+      if (!s || s.state === 'ok' || effMs(t.dep) < ms - 60000) return;
+      const to = `${t.to?.category || ''} ${t.to?.nr || ''}`.trim() || 'the next train';
+      const why = t.dep.cancelled ? `${to} is cancelled` : t.arr.cancelled ? 'the train there is cancelled' : `you arrive at ${clock(effMs(t.arr))}, ${to} leaves at ${clock(effMs(t.dep))}`;
+      out.push({
+        key: `${connKey(c, x)}:change:${i}:${s.state}`, station: t.station, arrAt: effMs(t.arr), state: s.state,
+        title: s.state === 'missed' ? `🔁 ${c.label || 'My journey'}: connection missed in ${t.station}` : `🔁 ${c.label || 'My journey'}: ${s.slack} min to change in ${t.station}`,
+        message: `${clock(depMs)} ${x.dep.station} → ${x.arr.station}: ${why}${s.state === 'tight' ? ` (planned ${s.planned} min)` : ''}.`
+      });
+    });
+  }
+  return out;
+}
+
+// The planners leave out a train once it has gone, just when a change can still go
+// wrong. Keep the connections with a change that left within the window, until the
+// last change is behind them: `kept` is a Map (key → connection) the caller holds.
+export function journeysUnderway(kept, c, conns, ms) {
+  for (const x of conns || []) {
+    if ((x.transfers || []).some((t) => t.arr && t.dep) && !x.cancelled && inWindow(c, Date.parse(x.dep.time)) && Date.parse(x.dep.time) < ms + 90 * 60000) kept.set(connKey(c, x), { ...x, commute: c.id });
+  }
+  const out = [];
+  for (const [k, x] of kept) {
+    if (x.commute !== c.id) continue;
+    const last = effMs(x.transfers[x.transfers.length - 1].dep);
+    if (!(last > ms - 60000) || Date.parse(x.dep.time) < ms - 6 * 3600000) { kept.delete(k); continue; }
+    if (effMs(x.dep) <= ms) out.push(x);
+  }
+  return out;
+}
+
+// A connection under way with fresh times: journeyOf(train) gives that train's stops.
+export async function refreshTransfers(x, journeyOf, same) {
+  const at = async (train, station, kind) => {
+    const stops = train?.nr ? (await journeyOf(train))?.stops : null;
+    const s = stops?.find((q) => same(q.name, station)), p = s?.[kind];
+    return p ? { delayMin: p.delayMin, cancelled: !!p.cancelled } : null;
+  };
+  const transfers = [];
+  for (const t of x.transfers) {
+    const [a, d] = [await at(t.from, t.station, 'arr'), await at(t.to, t.station, 'dep')];
+    const upd = (old, n) => (n ? { ...old, delayMin: n.delayMin ?? old.delayMin, cancelled: n.cancelled } : old);
+    transfers.push({ ...t, arr: upd(t.arr, a), dep: upd(t.dep, d) });
+  }
+  return { ...x, transfers };
 }

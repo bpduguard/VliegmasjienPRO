@@ -35,7 +35,7 @@ export function busiestNl(day, uicOf, n = 40) {
   return [...count].sort((a, b) => b[1] - a[1]).map(([c]) => uicOf(c)).filter((u) => /^84\d{5}$/.test(u || '')).slice(0, n);
 }
 
-export function enrichNl(trains, { day = null, network = null, uicOf = () => null, nameOf = (u, f) => f, delays = new Map(), aheadSec = [], nowMs = Date.now() } = {}) {
+export function enrichNl(trains, { day = null, network = null, uicOf = () => null, nameOf = (u, f) => f, delays = new Map(), aheadSec = [], sections = false, nowMs = Date.now() } = {}) {
   return trains.map((t) => {
     const d = day?.get(t.nr);
     const live = delays.get(t.nr);
@@ -62,6 +62,8 @@ export function enrichNl(trains, { day = null, network = null, uicOf = () => nul
       if (snap) {
         const r5 = (x) => Math.round(x * 1e5) / 1e5;
         out.lat = r5(snap.lat); out.lon = r5(snap.lon); out.onTrack = true;
+        const e = network.edges[snap.e];
+        if (sections && !e.link) out.sec = [e.a, e.b]; // for the delay map
         if (aheadSec.length && t.heading != null && t.speed >= 3) {
           out.ahead = walkTrack(network, snap, aheadSec.map((k) => (t.speed / 3600) * k), d?.route).map((p) => [r5(p[0]), r5(p[1])]);
         }

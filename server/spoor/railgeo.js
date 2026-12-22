@@ -100,7 +100,9 @@ export function buildRailGraph(rail, stations) {
     }
     if (best) uicToNode.set(String(uic), best.id);
   }
-  return { adj, edges, uicToNode, paths: new Map() };
+  const byName = new Map(); // Infrabel's own names (normName) → node
+  for (const nd of nodes) for (const n of nd.names) if (!byName.has(n)) byName.set(n, nd.id);
+  return { adj, edges, uicToNode, byName, paths: new Map() };
 }
 
 // Track between two stations as { pts, cum, km }, or null when there is no sensible

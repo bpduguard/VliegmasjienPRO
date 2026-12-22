@@ -7,6 +7,9 @@
 //   spots: passing-alarm points (private: they may be someone's home)
 //   stock: every unit of rolling stock ever seen (the Depot), with its last run
 //   stock_runs: the runs of each unit, kept as long as the statistics
+//   stock_events: units seen for the first time, and stock on an unusual line
+//   delay_sections: sums of the delays per stretch of track, month and hour (delaymap.js)
+//   delay_days: which days are in those sums, per country
 //   punctuality: per Belgian train per day its final and worst delay (Infrabel)
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
@@ -56,7 +59,21 @@ export function openSpoorDb(dataDir, file = 'spoor.db') {
       key TEXT NOT NULL, day TEXT NOT NULL, nr TEXT NOT NULL, ts INTEGER NOT NULL,
       category TEXT, origin TEXT, destination TEXT, PRIMARY KEY (key, day, nr)
     );
+    CREATE INDEX IF NOT EXISTS stock_runs_line ON stock_runs(origin, destination);
+    CREATE TABLE IF NOT EXISTS stock_events (
+      id INTEGER PRIMARY KEY AUTOINCREMENT, ts INTEGER NOT NULL, day TEXT NOT NULL, kind TEXT NOT NULL,
+      key TEXT, unit TEXT, type TEXT NOT NULL, family TEXT NOT NULL, country TEXT NOT NULL, nr TEXT, category TEXT, origin TEXT, destination TEXT
+    );
+    CREATE TABLE IF NOT EXISTS delay_sections (
+      month TEXT NOT NULL, a TEXT NOT NULL, b TEXT NOT NULL, hour INTEGER NOT NULL,
+      n INTEGER NOT NULL, delay INTEGER NOT NULL, added INTEGER NOT NULL, late INTEGER NOT NULL, PRIMARY KEY (month, a, b, hour)
+    ) WITHOUT ROWID;
+    CREATE TABLE IF NOT EXISTS delay_days (day TEXT NOT NULL, country TEXT NOT NULL, PRIMARY KEY (day, country));
   `);
+  // 1.104: the shortest change of trains a journey's owner still trusts
+  if (!db.prepare("SELECT 1 FROM pragma_table_info('commutes') WHERE name = 'min_transfer'").get()) {
+    db.exec('ALTER TABLE commutes ADD COLUMN min_transfer INTEGER NOT NULL DEFAULT 4');
+  }
   // 1.100: the watchlist also takes rolling stock ('stock'). SQLite can't change a
   // CHECK constraint in place, so rebuild the table once.
   const wl = db.prepare("SELECT sql FROM sqlite_master WHERE name = 'watchlist'").get();
@@ -95,7 +112,7 @@ export function openSpoorDb(dataDir, file = 'spoor.db') {
     alertMark: db.prepare('INSERT OR IGNORE INTO seen_alerts (key, day) VALUES (?, ?)'),
     commuteAll: db.prepare('SELECT * FROM commutes ORDER BY id'),
     commuteGet: db.prepare('SELECT * FROM commutes WHERE id = ?'),
-    commuteAdd: db.prepare('INSERT INTO commutes (from_uic, to_uic, label, days, start_time, end_time, min_delay, notify, created) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)'),
+    commuteAdd: db.prepare('INSERT INTO commutes (from_uic, to_uic, label, days, start_time, end_time, min_delay, notify, created, min_transfer) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'),
     commuteDel: db.prepare('DELETE FROM commutes WHERE id = ?'),
     spotAll: db.prepare('SELECT * FROM spots ORDER BY id'),
     spotAdd: db.prepare('INSERT INTO spots (label, lat, lon, lead_min, notify, created) VALUES (?, ?, ?, ?, ?, ?)'),
@@ -116,6 +133,23 @@ export function openSpoorDb(dataDir, file = 'spoor.db') {
         train_id = excluded.train_id, nr = excluded.nr, category = excluded.category, origin = excluded.origin, destination = excluded.destination`),
     stockRun: db.prepare(`INSERT INTO stock_runs (key, day, nr, ts, category, origin, destination) VALUES (?, ?, ?, ?, ?, ?, ?)
       ON CONFLICT(key, day, nr) DO UPDATE SET ts = excluded.ts, origin = COALESCE(excluded.origin, origin), destination = COALESCE(excluded.destination, destination)`),
+    stockHas: db.prepare('SELECT 1 FROM stock WHERE key = ?'),
+    familyHas: db.prepare('SELECT 1 FROM stock WHERE country = ? AND family = ? LIMIT 1'),
+    runEnds: db.prepare('UPDATE stock_runs SET origin = COALESCE(origin, ?), destination = COALESCE(destination, ?) WHERE key = ? AND day = ? AND nr = ? AND (origin IS NULL OR destination IS NULL)'),
+    lineRuns: db.prepare(`SELECT s.family, r.day, r.nr FROM stock_runs r JOIN stock s ON s.key = r.key
+      WHERE ((r.origin = ?1 AND r.destination = ?2) OR (r.origin = ?2 AND r.destination = ?1)) AND r.day < ?3`),
+    dayRuns: db.prepare('SELECT day, nr, ts, category, origin, destination FROM stock_runs WHERE key = ? AND day = ? ORDER BY ts, nr'),
+    stockGet: db.prepare('SELECT * FROM stock WHERE key = ?'),
+    eventAdd: db.prepare('INSERT INTO stock_events (ts, day, kind, key, unit, type, family, country, nr, category, origin, destination) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'),
+    events: db.prepare('SELECT * FROM stock_events ORDER BY ts DESC, id DESC LIMIT ?'),
+    eventsPrune: db.prepare('DELETE FROM stock_events WHERE day < ?'),
+    secAdd: db.prepare(`INSERT INTO delay_sections (month, a, b, hour, n, delay, added, late) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+      ON CONFLICT(month, a, b, hour) DO UPDATE SET n = n + excluded.n, delay = delay + excluded.delay, added = added + excluded.added, late = late + excluded.late`),
+    secDay: db.prepare('INSERT OR IGNORE INTO delay_days (day, country) VALUES (?, ?)'),
+    secDays: db.prepare('SELECT country, COUNT(*) AS days, MIN(day) AS since FROM delay_days GROUP BY country'),
+    secHas: db.prepare("SELECT 1 FROM delay_days WHERE day = ? AND country = ?"),
+    secPrune: db.prepare('DELETE FROM delay_sections WHERE month < ?'),
+    secDaysPrune: db.prepare('DELETE FROM delay_days WHERE day < ?'),
     stockTouch: db.prepare('UPDATE stock SET last_ts = ?, origin = COALESCE(?, origin), destination = COALESCE(?, destination) WHERE train_id = ? AND last_day = ?'),
     stockAll: db.prepare('SELECT * FROM stock ORDER BY last_ts DESC, key'),
     stockStart: db.prepare('SELECT MIN(first_ts) AS ts FROM stock'),
@@ -143,11 +177,21 @@ export function openSpoorDb(dataDir, file = 'spoor.db') {
       st.prune.run(cut);
       st.punctPrune.run(cut);
       st.stockRunsPrune.run(cut);
+      st.eventsPrune.run(cut);
+      st.secPrune.run(cut.slice(0, 6)); // whole months
+      st.secDaysPrune.run(`${cut.slice(0, 6)}01`);
       st.pruneAlerts.run(today);
     },
-    // The units of one train, as compositionUnits() gives them (depot.js).
+    // The units of one train, as compositionUnits() gives them (depot.js). Returns the
+    // ones never seen before, with kind 'type' when their whole type is new.
     recordStock(day, train, units, now = Date.now()) {
-      if (!units.length) return;
+      if (!units.length) return [];
+      const types = new Set();
+      const added = units.filter((u) => !st.stockHas.get(u.key)).map((u) => {
+        const kind = types.has(u.family) || st.familyHas.get(train.country, u.family) ? 'unit' : 'type';
+        types.add(u.family);
+        return { ...u, kind };
+      });
       const o = train.origin || null, d = train.destination || null;
       db.exec('BEGIN');
       try {
@@ -158,12 +202,38 @@ export function openSpoorDb(dataDir, file = 'spoor.db') {
         }
         db.exec('COMMIT');
       } catch (e) { db.exec('ROLLBACK'); throw e; }
+      return added;
     },
     // the trains running now: their units were seen now as well
     touchStock(day, trains, now = Date.now()) {
       db.exec('BEGIN');
       try { for (const t of trains) st.stockTouch.run(now, t.origin || null, t.destination || null, t.id, day); db.exec('COMMIT'); } catch (e) { db.exec('ROLLBACK'); throw e; }
     },
+    // Dutch trains learn their destination on the way: complete the run with it
+    runEnds(day, t, keys) { for (const k of keys) st.runEnds.run(t.origin || null, t.destination || null, k, day, t.nr); },
+    // which rolling stock ran a line (either way) before today, for depot.oddFamilies
+    lineHistory(origin, destination, today) {
+      const trains = new Set(), days = new Set(), per = {};
+      for (const r of st.lineRuns.all(origin, destination, today)) { trains.add(`${r.day}|${r.nr}`); days.add(r.day); per[r.family] = (per[r.family] || 0) + 1; }
+      return { trains: trains.size, days: days.size, runs: per };
+    },
+    addStockEvent: (e) => st.eventAdd.run(e.ts, e.day, e.kind, e.key || null, e.unit || null, e.type, e.family, e.country, e.nr || null, e.category || null, e.origin || null, e.destination || null),
+    stockEvents: (n = 50) => st.events.all(n),
+    stockUnit: (key) => st.stockGet.get(key) || null,
+    stockDay: (key, day) => st.dayRuns.all(key, day),
+    // rows from delaymap.js, for one day
+    addSectionDelays(day, country, rows) {
+      db.exec('BEGIN');
+      try {
+        for (const r of rows) st.secAdd.run(day.slice(0, 6), r.a, r.b, r.hour, r.n, Math.round(r.delay), Math.round(r.added), r.late);
+        st.secDay.run(day, country);
+        db.exec('COMMIT');
+      } catch (e) { db.exec('ROLLBACK'); throw e; }
+    },
+    hasSectionDay: (day, country) => !!st.secHas.get(day, country),
+    sectionDelays: (hours) => db.prepare(`SELECT a, b, SUM(n) AS n, SUM(delay) AS delay, SUM(added) AS added, SUM(late) AS late FROM delay_sections
+      WHERE hour IN (${hours.map(() => '?').join(',')}) GROUP BY a, b`).all(...hours),
+    sectionDays: () => Object.fromEntries(st.secDays.all().map((r) => [r.country, { days: r.days, since: r.since }])),
     stock: () => st.stockAll.all(),
     stockStart: () => st.stockStart.get()?.ts || null,
     stockRuns: (key, n = 30) => st.stockRuns.all(key, n),
@@ -202,7 +272,7 @@ export function openSpoorDb(dataDir, file = 'spoor.db') {
     commutes: () => st.commuteAll.all(),
     commute: (id) => st.commuteGet.get(id) || null,
     addCommute(c, now = Date.now()) {
-      return Number(st.commuteAdd.run(c.fromUic, c.toUic, c.label || '', c.days, c.startTime, c.endTime, c.minDelay, c.notify ? 1 : 0, now).lastInsertRowid);
+      return Number(st.commuteAdd.run(c.fromUic, c.toUic, c.label || '', c.days, c.startTime, c.endTime, c.minDelay, c.notify ? 1 : 0, now, c.minTransfer ?? 4).lastInsertRowid);
     },
     removeCommute: (id) => st.commuteDel.run(id).changes > 0,
     spots: () => st.spotAll.all(),
