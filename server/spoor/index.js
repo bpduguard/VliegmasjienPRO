@@ -28,6 +28,7 @@ import {
   fetchNsDay, fetchNsPlannedWorks, fetchNsStoringenGeo, fetchNsComposition, fetchNsCompositions, compositionTypes, fetchNsCrowding, fetchNsArrivals, fetchNsStationDisruptions, fetchNsOvFiets, fetchNsPrice
 } from './ns.js';
 import { fetchIrailStations, fetchIrailVehicle, fetchIrailComposition, fetchIrailLiveboard, fetchIrailDisturbances } from './irail.js';
+import { platformTrack } from './platforms.js';
 import { busiestStations, createDelayStore } from './harvest.js';
 import { spotSections, upcomingPassages } from './passing.js';
 import { fetchIrailConnections, fetchNsTrips, commuteActive, commuteAlerts, transferAlerts, journeysUnderway, refreshTransfers, withTransferStates } from './commute.js';
@@ -117,7 +118,7 @@ export function mergeTrains(gps, estimated) {
 export function clickDelays(journey) {
   const stops = (journey?.stops || []).map((s) => {
     const p = s.dep || s.arr;
-    return { uic: s.uic, delay: p?.delayMin != null ? p.delayMin * 60 : null, skipped: !!p?.cancelled };
+    return { uic: s.uic, delay: p?.delayMin != null ? p.delayMin * 60 : null, skipped: !!p?.cancelled, track: p?.track || null };
   });
   return { cancelled: false, delay: null, stops };
 }
@@ -411,7 +412,7 @@ export function mountSpoor(app, { getConfig, saveConfig, requireAuth, DATA_DIR, 
         if (!stationList && !stationsFromDisk()) loadStations().catch(() => {});
         const today = nsToday(now);
         harvestNl(today, now);
-        gps = enrichNl(r.value, { day: today, network: network(now), uicOf, nameOf: (uic, fb) => stationNames.get(uic) || fb, delays: delaysNl.realtime(now), aheadSec, sections: !!c.track, nowMs: now });
+        gps = enrichNl(r.value, { day: today, network: network(now), uicOf, nameOf: (uic, fb) => stationNames.get(uic) || fb, delays: delaysNl.realtime(now), aheadSec, sections: !!c.track, platform: platformTrack, nowMs: now });
         if (r.error) { errors.ns = r.error; fail('ns', r.error); } else ok('ns', gps.length);
       } catch (e) { errors.ns = e.message; fail('ns', e.message); }
     } else errors.ns = 'no NS API key';
@@ -422,7 +423,7 @@ export function mountSpoor(app, { getConfig, saveConfig, requireAuth, DATA_DIR, 
       const ctx = await beContext(now);
       if (!ctx) errors.be = s.lastError || 'loading timetable';
       else {
-        est = estimateTrains(ctx.index, now, { rtByNr: ctx.rt, nameOf: ctx.nameOf, pathFor: ctx.pathFor, aheadSec });
+        est = estimateTrains(ctx.index, now, { rtByNr: ctx.rt, nameOf: ctx.nameOf, pathFor: ctx.pathFor, platform: platformTrack, aheadSec });
         if (s.lastError) errors.be = s.lastError;
         ok('be', est.length);
       }

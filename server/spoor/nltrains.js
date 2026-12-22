@@ -6,11 +6,12 @@
 // travel and moved along that track until the next fix.
 // Pure functions.
 import { operatorFor } from './operators.js';
+import { ontoPlatform } from './platforms.js';
 import { snapToTrack, walkTrack, routeEdges, nearestOnEdges } from './railgeo.js';
 
 const str = (v) => (v == null ? '' : String(v).trim());
 
-// GET /virtual-train-api/api/v1/trein → nr → { op name, stock, codes: [station codes in order] }
+// GET /virtual-train-api/api/v1/trein → nr → { op name, stock, codes: [station codes in order], tracks: { code: platform track } }
 export function normalizeNsDay(json) {
   const out = new Map();
   for (const [nr, stops] of Object.entries(json && typeof json === 'object' ? json : {})) {
@@ -22,7 +23,8 @@ export function normalizeNsDay(json) {
     out.set(nr, {
       nsName: str(parts[0]?.vervoerder).slice(0, 30),
       stock: [...new Set(parts.map((p) => str(p.type)).filter(Boolean))].join(' + ').slice(0, 60),
-      codes: list.map((s) => str(s.stationCode).toUpperCase())
+      codes: list.map((s) => str(s.stationCode).toUpperCase()),
+      tracks: Object.fromEntries(list.filter((s) => str(s.spoor)).map((s) => [str(s.stationCode).toUpperCase(), str(s.spoor).slice(0, 6)]))
     });
   }
   return out;
@@ -35,7 +37,21 @@ export function busiestNl(day, uicOf, n = 40) {
   return [...count].sort((a, b) => b[1] - a[1]).map(([c]) => uicOf(c)).filter((u) => /^84\d{5}$/.test(u || '')).slice(0, n);
 }
 
-export function enrichNl(trains, { day = null, network = null, uicOf = () => null, nameOf = (u, f) => f, delays = new Map(), aheadSec = [], sections = false, nowMs = Date.now() } = {}) {
+// The platform track of this train nearest to a point, when it is close: { lat, lon
+// (moved towards it), w (1 = on it), track }. The board (newer) beats the day list.
+function platformNear(pt, d, live, platform, uicOf) {
+  let best = null;
+  for (const [code, planned] of Object.entries(d.tracks)) {
+    const uic = uicOf(code), track = live?.stops.find((s) => s.uic === uic && s.track)?.track || planned;
+    const pts = uic && platform(uic, track);
+    if (!pts || Math.abs(pts[0][0] - pt[0]) > 0.015 || Math.abs(pts[0][1] - pt[1]) > 0.025) continue;
+    const q = ontoPlatform(pt, pts);
+    if (q.w > 0 && (!best || q.km < best.km)) best = { ...q, track };
+  }
+  return best;
+}
+
+export function enrichNl(trains, { day = null, network = null, platform = null, uicOf = () => null, nameOf = (u, f) => f, delays = new Map(), aheadSec = [], sections = false, nowMs = Date.now() } = {}) {
   return trains.map((t) => {
     const d = day?.get(t.nr);
     const live = delays.get(t.nr);
@@ -67,6 +83,13 @@ export function enrichNl(trains, { day = null, network = null, uicOf = () => nul
         if (aheadSec.length && t.heading != null && t.speed >= 3) {
           out.ahead = walkTrack(network, snap, aheadSec.map((k) => (t.speed / 3600) * k), d?.route).map((p) => [r5(p[0]), r5(p[1])]);
         }
+        // near a station: over to the track it stops at there
+        const at = platform && d?.tracks ? platformNear([out.lat, out.lon], d, live, platform, uicOf) : null;
+        if (at) {
+          out.lat = r5(at.lat); out.lon = r5(at.lon);
+          if (t.speed < 5 && at.w === 1) out.atTrack = at.track;
+        }
+        if (platform && d?.tracks && out.ahead) out.ahead = out.ahead.map((p) => { const q = platformNear(p, d, live, platform, uicOf); return q ? [r5(q.lat), r5(q.lon)] : p; });
       }
     }
     return out;
