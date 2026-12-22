@@ -52,7 +52,18 @@ code { background: var(--bg2); padding: 1px 5px; border-radius: 4px; }
   font-size: 0.95rem;
 }
 #tabs button:hover { color: var(--text); background: rgba(255,255,255,0.06); }
-#tabs button.active { color: #fff; background: rgba(56,189,248,0.18); }
+#tabs button.active, #tabs .nav-group:has(button.active) > .nav-group-btn { color: #fff; background: rgba(56,189,248,0.18); }
+/* tabs that belong together, in a drop-down */
+.nav-group { position: relative; }
+.nav-group-btn::after { content: '▾'; margin-left: 5px; font-size: 0.8em; opacity: 0.8; }
+#tabs .nav-group.open > .nav-group-btn { color: var(--text); background: rgba(255,255,255,0.1); }
+.nav-menu { display: none; position: absolute; top: calc(100% + 8px); left: 0; z-index: 2000; min-width: 200px; padding: 5px;
+  background: #10182d; border: 1px solid var(--border); border-radius: 10px; box-shadow: 0 8px 24px rgba(0,0,0,0.45); }
+.nav-menu.right { left: auto; right: 0; }
+.nav-group.open .nav-menu { display: block; }
+#tabs .nav-menu button { display: block; width: 100%; text-align: left; white-space: nowrap; color: var(--text); padding: 9px 12px; }
+.nav-menu button::before { content: attr(data-ico); display: inline-block; width: 1.8em; }
+.nav-menu hr { border: 0; border-top: 1px solid var(--border); margin: 5px 8px; }
 .conn { color: var(--danger); font-size: 1.1rem; }
 .conn.ok { color: var(--ok); }
 .icon-btn { background: var(--bg2); border: 1px solid var(--border); color: var(--text); border-radius: 8px;
@@ -766,6 +777,19 @@ body.phone-mode #wx { display: none; }            /* top-bar weather widget: sav
 body.phone-mode #tabs { flex-wrap: nowrap; overflow-x: auto; -webkit-overflow-scrolling: touch; }
 body.phone-mode #tabs::-webkit-scrollbar { height: 0; }
 body.phone-mode #tabs button { padding: 9px 14px; font-size: 1rem; flex: 0 0 auto; }
+/* flights: all entries fit side by side, icon above a small label; a group opens as
+   a sheet at the bottom of the screen, within reach of the thumb */
+body.phone-mode[data-mode="vlieg"] #tabs { gap: 2px; }
+body.phone-mode[data-mode="vlieg"] #tabs > button, body.phone-mode[data-mode="vlieg"] .nav-group { flex: 1 0 auto; }
+body.phone-mode[data-mode="vlieg"] #tabs > button, body.phone-mode[data-mode="vlieg"] #tabs .nav-group-btn {
+  padding: 4px 3px; font-size: 0.66rem; line-height: 1.25; text-align: center; white-space: nowrap; }
+body.phone-mode[data-mode="vlieg"] #tabs > button::before, body.phone-mode .nav-group-btn::before { content: attr(data-ico); display: block; font-size: 1.05rem; }
+body.phone-mode .nav-group-btn { width: 100%; }
+body.phone-mode .nav-group-btn::after { margin-left: 2px; }
+body.phone-mode .nav-group.open::before { content: ''; position: fixed; inset: 0; z-index: 1999; background: rgba(4,8,18,0.6); }
+body.phone-mode .nav-menu, body.phone-mode .nav-menu.right { position: fixed; top: auto; left: 0; right: 0; bottom: 0; border-radius: 16px 16px 0 0; border-width: 1px 0 0;
+  padding: 10px 10px calc(10px + env(safe-area-inset-bottom)); }
+body.phone-mode #tabs .nav-menu button { padding: 14px; font-size: 1.05rem; }
 body.phone-mode button, body.phone-mode .btnlink { padding: 9px 14px; }
 body.phone-mode input, body.phone-mode select { padding: 9px 11px; font-size: 16px; } /* 16px avoids iOS zoom-on-focus */
 body.phone-mode .webcam-panel { right: 10px; left: 10px; width: auto; }

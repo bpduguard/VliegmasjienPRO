@@ -94,9 +94,9 @@ const fmt = {
 };
 
 // ----------------------------------------------------------------- tabs
-$$('#tabs button').forEach((btn) =>
+$$('#tabs button[data-tab]').forEach((btn) =>
   btn.addEventListener('click', () => {
-    $$('#tabs button').forEach((b) => b.classList.remove('active'));
+    $$('#tabs button[data-tab]').forEach((b) => b.classList.remove('active'));
     btn.classList.add('active');
     $$('.tab').forEach((t) => t.classList.remove('active'));
     $(`#tab-${btn.dataset.tab}`).classList.add('active');
@@ -123,6 +123,35 @@ $$('#tabs button').forEach((btn) =>
     if (btn.dataset.tab === 'settings') loadSettings();
   })
 );
+// Tabs that belong together sit in a drop-down (.nav-group): a menu under its button,
+// or a sheet at the bottom of a phone. The tab buttons inside work like any other.
+function openNavGroup(group) {
+  for (const g of $$('#tabs .nav-group')) {
+    const on = g === group;
+    g.classList.toggle('open', on);
+    g.querySelector('.nav-group-btn').setAttribute('aria-expanded', String(on));
+  }
+  const menu = group?.querySelector('.nav-menu');
+  if (!menu) return;
+  menu.classList.remove('right');
+  if (menu.getBoundingClientRect().right > window.innerWidth) menu.classList.add('right');
+}
+$$('#tabs .nav-group').forEach((g) => {
+  const btn = g.querySelector('.nav-group-btn');
+  btn.addEventListener('click', () => openNavGroup(g.classList.contains('open') ? null : g));
+  g.querySelector('.nav-menu').addEventListener('click', (e) => { if (e.target.closest('button')) openNavGroup(null); });
+  g.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && g.classList.contains('open')) { openNavGroup(null); btn.focus(); return; }
+    if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+    e.preventDefault();
+    if (!g.classList.contains('open')) openNavGroup(g);
+    const items = [...g.querySelectorAll('.nav-menu button')].filter((b) => b.offsetParent);
+    const at = items.indexOf(document.activeElement);
+    items[at < 0 ? (e.key === 'ArrowDown' ? 0 : items.length - 1) : (at + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length]?.focus();
+  });
+});
+// pointerdown, because the map keeps some clicks to itself
+document.addEventListener('pointerdown', (e) => { if (!e.target.closest('#tabs .nav-group-btn, #tabs .nav-menu')) openNavGroup(null); }, true);
 // Pages and layers in their own module (js/flight/), loaded when first used.
 let lookMod = null;
 const lookLive = () => (lookMod ||= import('./flight/looklive.js'));
@@ -228,6 +257,7 @@ if ('serviceWorker' in navigator) {
 const I18N = {
   nl: {
     'topbar.kiosk': 'Kioskmodus starten',
+    'nav.g.log': 'Logboek', 'nav.g.watch': 'Bewaking', 'nav.g.sky': 'Weer & hemel',
     'nav.map': 'Kaart', 'nav.arrivals': 'Aankomsten', 'nav.stats': 'Statistieken', 'nav.watchlist': 'Volglijst',
     'nav.spotted': 'Gespot', 'nav.history': 'Historie', 'nav.hangar': 'Hangar', 'sky.look': '👀 Nu omhoog kijken', 'layer.balloons': '🎈 Weerballonnen', 'set.push.title': '📲 Deze telefoon of computer', 'nav.zones': 'Zones', 'nav.alerts': 'Waarschuwingen', 'nav.detections': 'Detecties',
     'h2.history': 'Historie <span class="muted">(elk toestel dat je ontvanger heeft gezien)</span>',
@@ -410,7 +440,7 @@ function applyAuthMode() {
 }
 
 function gotoSettings() {
-  $$('#tabs button').forEach((b) => b.classList.remove('active'));
+  $$('#tabs button[data-tab]').forEach((b) => b.classList.remove('active'));
   $('#tabs button[data-tab="settings"]').classList.add('active');
   $$('.tab').forEach((t) => t.classList.remove('active'));
   $('#tab-settings').classList.add('active');
@@ -3776,7 +3806,7 @@ function renderSpotted() {
       if (e.target.closest('a')) return;
       const hex = tr.dataset.hex;
       if (state.aircraft.has(hex)) {
-        $$('#tabs button').forEach((b) => b.classList.remove('active'));
+        $$('#tabs button[data-tab]').forEach((b) => b.classList.remove('active'));
         $('#tabs button[data-tab="map"]').classList.add('active');
         $$('.tab').forEach((t) => t.classList.remove('active'));
         $('#tab-map').classList.add('active');

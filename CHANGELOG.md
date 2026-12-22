@@ -2,6 +2,14 @@
 
 The app version is shown in **Settings** and reported by `GET /api/status`.
 
+## 1.107.0
+- **A tidier menu for flights.** Tabs that belong together now share a drop-down, so 13 buttons became 6.
+  **Logbook** has Spotted, Hangar, History, Statistics and Datalink: what your receiver has seen.
+  **Monitoring** has Alerts and Detections, and below them what you set yourself: Watchlist and Zones.
+  **Weather & sky** has Weather and Sky Watch. Map, Arrivals and Settings stay where they were.
+- **On a phone** the whole menu fits on the screen without scrolling, and a group opens as a list at the
+  bottom. The train menu is unchanged.
+
 ## 1.106.0
 - **New tab: Hangar.** Your collection of everything the receiver has ever seen, per type and per airline:
   photo, number of aircraft, visits, first and last time, and your rarest types. Click a type to see its

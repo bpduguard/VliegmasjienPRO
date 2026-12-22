@@ -66,19 +66,35 @@
   <header id="topbar">
     <div class="brand" id="brand">✈ <strong>Vliegmasjien</strong>PRO</div>
     <nav id="tabs">
-      <button data-tab="map" data-mode="vlieg" class="active" data-i18n="nav.map">Map</button>
-      <button data-tab="arrivals" data-mode="vlieg" data-i18n="nav.arrivals">Arrivals</button>
-      <button data-tab="stats" data-mode="vlieg" data-i18n="nav.stats">Statistics</button>
-      <button data-tab="watchlist" data-mode="vlieg" class="auth-only" data-i18n="nav.watchlist">Watchlist</button>
-      <button data-tab="spotted" data-mode="vlieg" data-i18n="nav.spotted">Spotted</button>
-      <button data-tab="hangar" data-mode="vlieg" class="auth-only" data-i18n="nav.hangar">Hangar</button>
-      <button data-tab="history" data-mode="vlieg" class="auth-only" data-i18n="nav.history">History</button>
-      <button data-tab="datalink" data-mode="vlieg" class="auth-only dl-only" data-i18n="nav.datalink">Datalink</button>
-      <button data-tab="zones" data-mode="vlieg" class="auth-only" data-i18n="nav.zones">Zones</button>
-      <button data-tab="alerts" data-mode="vlieg" class="auth-only" data-i18n="nav.alerts">Alerts</button>
-      <button data-tab="detections" data-mode="vlieg" class="auth-only" data-i18n="nav.detections">Detections</button>
-      <button data-tab="weather" data-mode="vlieg" class="auth-only" data-i18n="nav.weather">Weather</button>
-      <button data-tab="skywatch" data-mode="vlieg" class="auth-only" data-i18n="nav.skywatch">Sky Watch</button>
+      <button data-tab="map" data-mode="vlieg" class="active" data-ico="🗺️" data-i18n="nav.map">Map</button>
+      <button data-tab="arrivals" data-mode="vlieg" data-ico="🛬" data-i18n="nav.arrivals">Arrivals</button>
+      <div class="nav-group" data-mode="vlieg">
+        <button type="button" class="nav-group-btn" aria-expanded="false" aria-controls="nav-log" data-ico="📖"><span data-i18n="nav.g.log">Logbook</span></button>
+        <div id="nav-log" class="nav-menu">
+          <button data-tab="spotted" data-mode="vlieg" data-ico="🛰️" data-i18n="nav.spotted">Spotted</button>
+          <button data-tab="hangar" data-mode="vlieg" class="auth-only" data-ico="🏭" data-i18n="nav.hangar">Hangar</button>
+          <button data-tab="history" data-mode="vlieg" class="auth-only" data-ico="🕘" data-i18n="nav.history">History</button>
+          <button data-tab="stats" data-mode="vlieg" data-ico="📈" data-i18n="nav.stats">Statistics</button>
+          <button data-tab="datalink" data-mode="vlieg" class="auth-only dl-only" data-ico="📨" data-i18n="nav.datalink">Datalink</button>
+        </div>
+      </div>
+      <div class="nav-group auth-only" data-mode="vlieg">
+        <button type="button" class="nav-group-btn" aria-expanded="false" aria-controls="nav-watch" data-ico="🔔"><span data-i18n="nav.g.watch">Monitoring</span></button>
+        <div id="nav-watch" class="nav-menu">
+          <button data-tab="alerts" data-mode="vlieg" class="auth-only" data-ico="🔔" data-i18n="nav.alerts">Alerts</button>
+          <button data-tab="detections" data-mode="vlieg" class="auth-only" data-ico="🔍" data-i18n="nav.detections">Detections</button>
+          <hr>
+          <button data-tab="watchlist" data-mode="vlieg" class="auth-only" data-ico="⭐" data-i18n="nav.watchlist">Watchlist</button>
+          <button data-tab="zones" data-mode="vlieg" class="auth-only" data-ico="📍" data-i18n="nav.zones">Zones</button>
+        </div>
+      </div>
+      <div class="nav-group auth-only" data-mode="vlieg">
+        <button type="button" class="nav-group-btn" aria-expanded="false" aria-controls="nav-sky" data-ico="⛅"><span data-i18n="nav.g.sky">Weather &amp; sky</span></button>
+        <div id="nav-sky" class="nav-menu">
+          <button data-tab="weather" data-mode="vlieg" class="auth-only" data-ico="⛅" data-i18n="nav.weather">Weather</button>
+          <button data-tab="skywatch" data-mode="vlieg" class="auth-only" data-ico="🔭" data-i18n="nav.skywatch">Sky Watch</button>
+        </div>
+      </div>
       <button data-tab="spoor" data-mode="spoor" data-i18n="nav.spoorMap">🚆 Train map</button>
       <button data-tab="spoor-board" data-mode="spoor" data-i18n="nav.spoorBoard">🚉 Departures</button>
       <button data-tab="spoor-disruptions" data-mode="spoor" data-i18n="nav.spoorDisruptions">⚠️ Disruptions</button>
@@ -86,7 +102,7 @@
       <button data-tab="spoor-commute" data-mode="spoor" class="auth-only" data-i18n="nav.spoorCommute">🧭 My journeys</button>
       <button data-tab="spoor-watch" data-mode="spoor" class="auth-only" data-i18n="nav.spoorWatch">⭐ Watchlist</button>
       <button data-tab="spoor-stats" data-mode="spoor" class="auth-only" data-i18n="nav.spoorStats">📊 Statistics</button>
-      <button data-tab="settings" data-i18n="nav.settings">Settings</button>
+      <button data-tab="settings" data-ico="⚙️" data-i18n="nav.settings">Settings</button>
     </nav>
     <time id="top-clock" class="top-clock" title="Current time">--:--:--</time>
     <button id="auth-btn" title="Log in for full access">🔒 Login</button>
