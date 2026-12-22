@@ -26,13 +26,13 @@ export function createStationPanel({ el, trains, badge, onTrain, onBoard, onClos
 
   function draw() {
     if (!station) return;
-    const here = trainsAt(station, trains().values());
+    const here = trainsAt(station, trains().values()).sort((a, b) => (parseInt(a.atTrack, 10) || 99) - (parseInt(b.atTrack, 10) || 99));
     const deps = (data?.departures || []).slice(0, 10), fiets = (data?.ovfiets || []).filter((f) => f.bikes != null);
     el.innerHTML = `
       <div class="detail-head"><div><div class="sp-title">🚉 ${esc(station.name)}</div>${station.code ? `<div class="muted">${esc(station.code)}</div>` : ''}</div>
         <div class="detail-actions"><button type="button" data-st="board" title="${esc(L('Open the departures board', 'Open het vertrekbord'))}">🕐 ${esc(L('Board', 'Vertrekbord'))}</button><button type="button" data-st="close" title="${esc(L('Close', 'Sluiten'))}">✕</button></div></div>
       <section class="d-section"><h4>${esc(L('At the station now', 'Nu in het station'))} <span class="muted">${here.length}</span></h4>
-        ${here.length ? here.map((t) => `<button type="button" class="sp-st-row" data-train="${esc(t.id)}">${badge(t)} <span class="sp-st-to">${esc(t.destination || '')}</span>${t.delayMin > 0 ? `<span class="sp-late">+${esc(t.delayMin)}</span>` : ''}</button>`).join('') : `<div class="muted">${esc(L('No trains.', 'Geen treinen.'))}</div>`}</section>
+        ${here.length ? here.map((t) => `<button type="button" class="sp-st-row" data-train="${esc(t.id)}">${badge(t)} <span class="sp-st-to">${esc(t.destination || '')}</span>${t.delayMin > 0 ? `<span class="sp-late">+${esc(t.delayMin)}</span>` : ''}<span class="sp-track" title="${esc(L('Track', 'Spoor'))}">${esc(t.atTrack || '')}</span></button>`).join('') : `<div class="muted">${esc(L('No trains.', 'Geen treinen.'))}</div>`}</section>
       <section class="d-section"><h4>${esc(L('Next departures', 'Eerstvolgende vertrekken'))}</h4>
         ${data?.error ? `<div class="sp-banner-inline">${esc(data.error)}</div>` : !data ? `<div class="muted">${esc(L('Loading…', 'Laden…'))}</div>` : deps.length ? deps.map((r) => {
     const id = idOf(r);

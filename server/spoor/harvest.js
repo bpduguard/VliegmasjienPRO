@@ -20,7 +20,7 @@ export function busiestStations(index, n = 30) {
     .sort((a, b) => b[1] - a[1]).slice(0, n).map(([uic]) => uic);
 }
 
-// Observations per train number: { uic → { delay (s), dep (epoch s), seen (ms) } }.
+// Observations per train number: { uic → { delay (s), dep (epoch s), seen (ms), track } }.
 export function createDelayStore({ keepMs = 2 * 3600 * 1000, country = 'BE' } = {}) {
   const byNr = new Map(), dest = new Map();
   return {
@@ -33,7 +33,7 @@ export function createDelayStore({ keepMs = 2 * 3600 * 1000, country = 'BE' } = 
         if (!Number.isFinite(dep)) continue;
         let m = byNr.get(d.nr);
         if (!m) byNr.set(d.nr, (m = new Map()));
-        m.set(String(uic), { delay: Number.isFinite(d.delaySec) ? d.delaySec : (d.delayMin || 0) * 60, dep, seen: nowMs, cancelled: !!d.cancelled });
+        m.set(String(uic), { delay: Number.isFinite(d.delaySec) ? d.delaySec : (d.delayMin || 0) * 60, dep, seen: nowMs, cancelled: !!d.cancelled, track: d.track || null });
         if (d.destination) dest.set(d.nr, d.destination);
         n++;
       }
@@ -46,7 +46,7 @@ export function createDelayStore({ keepMs = 2 * 3600 * 1000, country = 'BE' } = 
         for (const [uic, o] of m) if (nowMs - o.seen > keepMs || o.dep * 1000 < nowMs - keepMs) m.delete(uic);
         if (!m.size) { byNr.delete(nr); dest.delete(nr); continue; }
         const stops = [...m].sort((a, b) => a[1].dep - b[1].dep)
-          .map(([uic, o]) => ({ uic, delay: o.delay, skipped: o.cancelled, dep: o.dep }));
+          .map(([uic, o]) => ({ uic, delay: o.delay, skipped: o.cancelled, dep: o.dep, track: o.track }));
         out.set(nr, { cancelled: false, delay: stops[0].delay, stops, destination: dest.get(nr) || null });
       }
       return out;

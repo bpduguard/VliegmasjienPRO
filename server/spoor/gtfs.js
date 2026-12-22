@@ -89,7 +89,8 @@ async function* rows(file, entries, name) {
 }
 
 // Reads the zip and returns { dates, builtAt, stations: [[uic,name,lat,lon]], runs }.
-// A run: { nr, cat, head, date, stops: [[stationIdx, arrEpochS, depEpochS]] }.
+// A run: { nr, cat, head, date, stops: [[stationIdx, arrEpochS, depEpochS, track?]] }.
+export const INDEX_VERSION = 2; // raise when the shape of the index changes: a saved one is then rebuilt
 export async function buildIndex(zipFile, dates) {
   const entries = await listZip(zipFile);
 
@@ -124,12 +125,15 @@ export async function buildIndex(zipFile, dates) {
   const stationIdx = new Map(); // uic → index
   const stations = [];
   const stopToStation = new Map(); // stop_id → station index
+  const stopToTrack = new Map(); // stop_id → platform track, when the timetable gives one
   for await (const r of rows(zipFile, entries, 'stops.txt')) {
     const uic = uicFromStopId(r.stop_id);
     const lat = parseFloat(r.stop_lat), lon = parseFloat(r.stop_lon);
     if (!uic || !Number.isFinite(lat) || !Number.isFinite(lon)) continue;
     if (!stationIdx.has(uic)) { stationIdx.set(uic, stations.length); stations.push([uic, (r.stop_name || '').trim(), lat, lon]); }
     stopToStation.set(r.stop_id, stationIdx.get(uic));
+    const track = (r.platform_code || '').trim();
+    if (/^[0-9A-Z]{1,4}$/i.test(track)) stopToTrack.set(r.stop_id, track); // not "TE BEPALEN"
   }
 
   // stop_times.txt is by far the biggest file (~65 MB for NMBS): skip the lines of
@@ -155,7 +159,7 @@ export async function buildIndex(zipFile, dates) {
       if (si == null) continue;
       const arr = gtfsTimeToSec(f[col.arr]), dep = gtfsTimeToSec(f[col.dep]);
       if (arr == null && dep == null) continue;
-      t.stops.push([+f[col.seq], si, arr ?? dep, dep ?? arr]);
+      t.stops.push([+f[col.seq], si, arr ?? dep, dep ?? arr, stopToTrack.get(f[col.stop])]);
     }
   }
 
@@ -165,10 +169,10 @@ export async function buildIndex(zipFile, dates) {
     t.stops.sort((a, b) => a[0] - b[0]);
     for (const d of t.dates) {
       const base = serviceDayStart(d) / 1000;
-      runs.push({ trip: t.id, nr: t.nr, cat: t.cat, head: t.head, date: d, stops: t.stops.map(([, si, a, dp]) => [si, base + a, base + dp]) });
+      runs.push({ trip: t.id, nr: t.nr, cat: t.cat, head: t.head, date: d, stops: t.stops.map(([, si, a, dp, track]) => (track ? [si, base + a, base + dp, track] : [si, base + a, base + dp])) });
     }
   }
-  return { dates, builtAt: Date.now(), stations, runs };
+  return { v: INDEX_VERSION, dates, builtAt: Date.now(), stations, runs };
 }
 
 // Same as buildIndex, in a worker thread with a capped heap.
@@ -198,6 +202,7 @@ export function createTimetable({ dataDir, url, fetchImpl = fetch, log = console
   let lastError = null;
   let lastCheck = 0;
 
+  const readIndex = () => { const x = readJson(indexFile); return x?.v === INDEX_VERSION ? x : null; };
   const readJson = (f) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch { return null; } };
 
   async function download() {
@@ -225,7 +230,7 @@ export function createTimetable({ dataDir, url, fetchImpl = fetch, log = console
       lastCheck = now;
       try { changed = await download(); } catch (e) { lastError = e.message; log.warn?.(`[spoor] ${e.message}`); if (!fs.existsSync(zipFile)) throw e; }
     }
-    if (!index) index = readJson(indexFile);
+    if (!index) index = readIndex();
     if (!index || changed || index.dates?.join() !== dates.join()) {
       const t0 = Date.now();
       index = await buildIndexInWorker(zipFile, dates);
@@ -241,7 +246,7 @@ export function createTimetable({ dataDir, url, fetchImpl = fetch, log = console
     // Never blocks a request for the (slow) first build: returns null meanwhile.
     get(now = Date.now()) {
       const want = [localDate(now - 86400000), localDate(now)].join();
-      if (!index) index = readJson(indexFile);
+      if (!index) index = readIndex();
       const fresh = index && index.dates?.join() === want && now - lastCheck < 6 * 3600000;
       if (!fresh && !building) {
         building = refresh(now).catch((e) => { lastError = e.message; }).finally(() => { building = null; });

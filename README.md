@@ -152,7 +152,7 @@ container.
   rolling stock seen, with its composition, builder, year, seats, photo or drawing and latest runs, marks
   new ones, shows how much of each fleet you have spotted, lists special sightings (new units, a type on an
   unusual line; optional notifications) and draws a unit's day on the map. Clicking a station shows the
-  trains standing there and the next departures; **Replay** plays back past days; a **delay map** colours the
+  trains standing there (each drawn on its own platform track) and the next departures; **Replay** plays back past days; a **delay map** colours the
   track by how late trains run, per time of day. Also a departures and arrivals board
   per station (with a full-screen kiosk view, for Dutch stations the disruptions there and the OV-fiets
   bikes available, for Belgian stations the platform heights), current disruptions, the Belgian network

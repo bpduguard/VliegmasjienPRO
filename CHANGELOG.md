@@ -2,6 +2,13 @@
 
 The app version is shown in **Settings** and reported by `GET /api/status`.
 
+## 1.105.0
+- **Trains stand on their own track.** In a station in the Netherlands or Belgium a train now stands on the
+  track it really uses, instead of on one line through the middle; zoom in to see it. It moves over to that
+  track on its way in and back on its way out, also after a change of track when that is known. Where the
+  track is unknown the train stays on the middle line, as before.
+- The station panel shows the track of each train that stands there.
+
 ## 1.104.0
 SpoormasjienPRO, seven additions:
 - **Stations open on the map.** Click a station to see which trains stand there now and the next

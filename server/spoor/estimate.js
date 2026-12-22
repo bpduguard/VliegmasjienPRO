@@ -2,11 +2,14 @@
 // right now, from its timetable plus the latest known delay? Between two stops the
 // train is placed along the track between them (railgeo.js; the straight line when
 // the track is unknown), following a pull-away / cruise / brake speed profile over
-// the scheduled running time; while it dwells at a station it sits on the
-// station. Pure functions.
+// the scheduled running time; while it dwells at a station it stands on
+// its platform track (platforms.js) or, when that is unknown, on the station. Pure functions.
+
+import { nearness } from './platforms.js';
 
 const R = 6371;
 const rad = (d) => d * Math.PI / 180;
+
 export function distKm(a, b) {
   const dLat = rad(b[0] - a[0]), dLon = rad(b[1] - a[1]);
   const h = Math.sin(dLat / 2) ** 2 + Math.cos(rad(a[0])) * Math.cos(rad(b[0])) * Math.sin(dLon / 2) ** 2;
@@ -106,21 +109,28 @@ export function passageTime(run, stations, i, km, rt = null, pathFor = null) {
   return { at: Math.round(t0 + runProfile(total, t1 - t0).timeAt(km)), delay: delays[i] };
 }
 
+// The platform track of stop i: the departure board's when read, else the timetable's.
+export const trackAt = (run, stations, i, rt = null) => rt?.stops?.find((s) => s.uic === stations[run.stops[i][0]][0] && s.track)?.track || run.stops[i][3] || null;
+
 // Where one run is at `now` (epoch seconds), or null when it isn't running.
 // pathFor(stationIdxA, stationIdxB) may give the track between two stops.
-export function positionOf(run, stations, now, rt = null, pathFor = null) {
+// platform(uic, track) may give the points of a platform track: a train stands there,
+// and moves over to it on its way in and back on its way out.
+export function positionOf(run, stations, now, rt = null, pathFor = null, platform = null) {
   if (rt?.cancelled) return null;
   const st = (i) => stations[run.stops[i][0]];
   const { delays, arr, dep } = runTimes(run, stations, rt);
   const n = run.stops.length;
   if (now < dep(0) - 60 || now > arr(n - 1) + 60) return null;
   const ll = (i) => [st(i)[2], st(i)[3]];
+  const spotOf = (i) => { const p = platform?.(st(i)[0], trackAt(run, stations, i, rt)); return p ? p[p.length >> 1] : null; };
   for (let i = 0; i < n; i++) {
     if (now <= dep(i)) {
       if (now >= arr(i) || i === 0) {
         // at a station: point onward so the arrow shows where it goes next
         let heading = null, spot = ll(i);
         if (i < n - 1) { const p = pathFor?.(run.stops[i][0], run.stops[i + 1][0]); heading = p ? along(p, 0).heading : bearing(ll(i), ll(i + 1)); if (p) spot = p.pts[0]; }
+        spot = spotOf(i) || spot;
         return { lat: spot[0], lon: spot[1], speed: 0, heading, at: i, next: Math.min(i + 1, n - 1), delay: delays[i] };
       }
       // between stop i-1 and stop i
@@ -131,6 +141,11 @@ export function positionOf(run, stations, now, rt = null, pathFor = null) {
       const prof = runProfile(km, t1 - t0);
       const f = km > 0 ? prof.at(now - t0) / km : 1; // share of the distance, not of the time
       const p = path ? along(path, f) : { lat: a[0] + (b[0] - a[0]) * f, lon: a[1] + (b[1] - a[1]) * f, heading: bearing(a, b) };
+      // near a stop: shift by what lies between the line's end and the platform track
+      for (const [j, end, left] of [[i - 1, path ? path.pts[0] : a, f * km], [i, path ? path.pts.at(-1) : b, (1 - f) * km]]) {
+        const w = platform ? nearness(left) : 0, to = w > 0 ? spotOf(j) : null;
+        if (to) { p.lat += (to[0] - end[0]) * w; p.lon += (to[1] - end[1]) * w; }
+      }
       return {
         lat: p.lat, lon: p.lon,
         speed: Math.round(prof.speed(now - t0)),
@@ -138,7 +153,7 @@ export function positionOf(run, stations, now, rt = null, pathFor = null) {
       };
     }
   }
-  const end = n > 1 ? pathFor?.(run.stops[n - 2][0], run.stops[n - 1][0])?.pts.at(-1) : null;
+  const end = spotOf(n - 1) || (n > 1 ? pathFor?.(run.stops[n - 2][0], run.stops[n - 1][0])?.pts.at(-1) : null);
   return { lat: (end || ll(n - 1))[0], lon: (end || ll(n - 1))[1], speed: 0, heading: null, at: n - 1, next: n - 1, delay: delays[n - 1] };
 }
 
@@ -159,14 +174,14 @@ export function withoutBorderPoints(index) {
 // nameOf(uic, fallback) gives the station name to show (Dutch names from iRail).
 // aheadSec: also give the positions this many seconds ahead ([5, 10, …]), so the
 // browser can move the train along the track between two updates.
-export function estimateTrains(index, nowMs, { rtByNr = new Map(), nameOf = (u, f) => f, pathFor = null, aheadSec = [] } = {}) {
+export function estimateTrains(index, nowMs, { rtByNr = new Map(), nameOf = (u, f) => f, pathFor = null, platform = null, aheadSec = [] } = {}) {
   if (!index?.runs) return [];
   const now = Math.floor(nowMs / 1000);
   const out = new Map();
   for (const run of index.runs) {
     if (run.cat === 'BUS') continue; // replacement buses have no rail position
     const rt = rtByNr.get(run.nr) || null;
-    const p = positionOf(run, index.stations, now, rt, pathFor);
+    const p = positionOf(run, index.stations, now, rt, pathFor, platform);
     if (!p) continue;
     const id = `be:${run.nr}`;
     if (out.has(id)) continue;
@@ -178,9 +193,9 @@ export function estimateTrains(index, nowMs, { rtByNr = new Map(), nameOf = (u, 
       source: 'estimated', realtime: !!rt,
       delayMin: Math.round((p.delay || 0) / 60),
       origin: name(0), destination: name(run.stops.length - 1),
-      nextStop: p.at == null ? name(p.next) : null, atStop: p.at != null ? name(p.at) : null,
+      nextStop: p.at == null ? name(p.next) : null, atStop: p.at != null ? name(p.at) : null, atTrack: p.at != null ? trackAt(run, index.stations, p.at, rt) : null,
       ...(aheadSec.length ? { ahead: aheadSec.map((k) => {
-        const q = positionOf(run, index.stations, now + k, rt, pathFor);
+        const q = positionOf(run, index.stations, now + k, rt, pathFor, platform);
         return q ? [Math.round(q.lat * 1e5) / 1e5, Math.round(q.lon * 1e5) / 1e5] : null;
       }) } : {})
     });
