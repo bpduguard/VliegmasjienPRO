@@ -80,6 +80,10 @@ const DEFAULTS = {
   // Notify when extreme weather (heat, wind, heavy rain, storms…) is forecast
   // for today or tomorrow at the receiver location.
   notifyExtremeWeather: false,
+  // Look up (server/lookup.js): announce an aircraft about to cross the Sun or Moon
+  // (closer than maxSepDeg), or about to pass overhead (at least overheadMinEl° high).
+  // heightM: height of the observer above sea level, for the angles.
+  skyAlerts: { transits: false, overhead: false, overheadMinEl: 70, maxSepDeg: 1, heightM: 0 },
   // plane-alert-db source (same resource planefence/plane-alert uses)
   planeAlertDbUrl: 'https://raw.githubusercontent.com/sdr-enthusiasts/plane-alert-db/main/plane-alert-db.csv',
   planeAlertDbAutoRefreshHours: 168,

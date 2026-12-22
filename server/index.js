@@ -31,6 +31,10 @@ import { mountSpoor } from './spoor/index.js';
 import { getForecast, weatherWarnings, activityForecast, startWeatherNotifier, getWorldWeather } from './weather.js';
 import { skyAssessment, tonightSky } from './skywatch.js';
 import { askAssistant, buildContext } from './ai.js';
+import { skyLive } from './lookup.js';
+import { sondesNear, sondeDetail, validSerial } from './sondes.js';
+import { pushStatus, addDevice, removeDevice, sendPush, reloadPush } from './webpush.js';
+import { hangarOverview, hangarAirframes } from './db.js';
 import { getAirlineLogo, debugAirlineLogo } from './airlinelogos.js';
 import { getAircraftList } from './tracker.js';
 import {
@@ -609,6 +613,7 @@ app.post('/api/backup/restore', requireAuth, express.raw({ type: '*/*', limit: '
       reference: req.query.reference === '1'
     };
     const result = restoreBackup(req.body, sel);
+    reloadPush();
     try { reloadFromDisk(); } catch (e) { console.warn('[restore] reinit:', e.message); }
     res.json({ ok: true, ...result });
   } catch (e) { res.status(500).json({ error: e.message }); }
@@ -1359,6 +1364,45 @@ app.get('/api/skywatch', requireAuth, async (req, res) => {
   } catch (e) {
     res.status(502).json({ error: e.message });
   }
+});
+
+// Look up: which aircraft stand high in the sky now, and which are about to cross the
+// Sun or the Moon. Auth-only: directions are seen from the receiver.
+app.get('/api/sky/live', requireAuth, (req, res) => {
+  const r = getConfig().receiver;
+  if (r.lat == null || r.lon == null) return res.status(400).json({ error: 'no receiver location set' });
+  res.json(skyLive());
+});
+
+// ------------------------------------------------------------------ the Hangar
+app.get('/api/hangar', requireAuth, (req, res) => res.json(hangarOverview({ category: String(req.query.category || '') })));
+app.get('/api/hangar/airframes', requireAuth, (req, res) => {
+  const type = String(req.query.type || '').slice(0, 100), operator = String(req.query.operator || '').slice(0, 200);
+  if (!type && !operator) return res.status(400).json({ error: 'type or operator required' });
+  res.json({ airframes: hangarAirframes({ type, operator }).map((a) => ({ ...a, country: icaoToCountry(a.hex) })) });
+});
+
+// ------------------------------------------------------------------ weather balloons
+app.get('/api/sondes', async (req, res) => {
+  const lat = parseFloat(req.query.lat), lon = parseFloat(req.query.lon);
+  if (!(Math.abs(lat) <= 90) || !(Math.abs(lon) <= 180)) return res.status(400).json({ error: 'lat/lon required' });
+  try { res.json(await sondesNear(lat, lon)); } catch (e) { res.status(502).json({ error: e.message }); }
+});
+app.get('/api/sondes/:serial', async (req, res) => {
+  if (!validSerial(req.params.serial)) return res.status(400).json({ error: 'invalid serial' });
+  res.json(await sondeDetail(req.params.serial));
+});
+
+// ------------------------------------------------------------------ web push devices
+app.get('/api/push', requireAuth, (req, res) => res.json(pushStatus()));
+app.post('/api/push/devices', requireAuth, (req, res) => {
+  try { res.json({ ok: true, ...addDevice(req.body?.subscription, req.body?.name) }); }
+  catch (e) { res.status(e.status || 500).json({ error: e.status ? e.message : 'could not save the device' }); }
+});
+app.delete('/api/push/devices/:id', requireAuth, (req, res) => res.json({ ok: removeDevice(req.params.id) }));
+app.post('/api/push/devices/:id/test', requireAuth, async (req, res) => {
+  const r = await sendPush({ title: '🔔 VliegmasjienPRO', body: 'Push notifications work on this device.', kind: 'test' }, { only: req.params.id, ttlSec: 300 });
+  res.json({ ok: r.sent > 0, ...r });
 });
 
 // ------------------------------------------------------------------ range outline

@@ -16,7 +16,7 @@ it behind HTTPS (a reverse proxy) when exposing it beyond your LAN.
 | **A07** | Identification & Auth Failures | Single password (min 8 chars, scrypt), **optional TOTP 2FA**, **brute-force lockout** (escalating per-client + global flood guard, HTTP 429), `timingSafeEqual` comparisons, and **session-secret rotation on password change** (invalidates other sessions). |
 | **A08** | Software & Data Integrity | No untrusted remote code (everything vendored, `script-src 'self'`). **Prototype-pollution guard** in the config deep-merge. JSON parsing only (no `eval`/deserialization gadgets). |
 | **A09** | Logging & Monitoring | Auth events (login success / failure / lockout) and server errors are logged; the in-app alert log records notifications. |
-| **A10** | SSRF | The only user-supplied outbound fetch (aircraft-DB import URL) is restricted to **http/https**, with redirects disabled and a timeout. Other outbound calls go to fixed, known hosts. |
+| **A10** | SSRF | The only user-supplied outbound fetch (aircraft-DB import URL) is restricted to **http/https**, with redirects disabled and a timeout. Web-push addresses come from the browser and are only accepted for the push services of the browser makers (allowlist in `server/webpush.js`). Other outbound calls go to fixed, known hosts. |
 
 ## Reporting
 

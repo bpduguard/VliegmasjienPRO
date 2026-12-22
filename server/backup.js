@@ -10,7 +10,7 @@ import { VERSION } from './version.js';
 import { backupDatabaseTo, restoreTablesFrom } from './db.js';
 
 const DB_ENTRY = 'db/vliegmasjien.db';
-const SETTINGS_FILES = ['config.json'];
+const SETTINGS_FILES = ['config.json', 'push.json'];
 // Non-DB reference/cache files that travel under the "reference data" category.
 const REFERENCE_FILES = [
   'range.json', 'plane-alert-db.csv', 'plane-alert-db.meta.json',
