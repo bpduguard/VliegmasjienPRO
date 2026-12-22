@@ -94,9 +94,9 @@ const fmt = {
 };
 
 // ----------------------------------------------------------------- tabs
-$$('#tabs button').forEach((btn) =>
+$$('#tabs button[data-tab]').forEach((btn) =>
   btn.addEventListener('click', () => {
-    $$('#tabs button').forEach((b) => b.classList.remove('active'));
+    $$('#tabs button[data-tab]').forEach((b) => b.classList.remove('active'));
     btn.classList.add('active');
     $$('.tab').forEach((t) => t.classList.remove('active'));
     $(`#tab-${btn.dataset.tab}`).classList.add('active');
@@ -117,10 +117,55 @@ $$('#tabs button').forEach((btn) =>
     if (btn.dataset.tab === 'zones') loadZones();
     if (btn.dataset.tab === 'alerts') loadAlerts();
     if (btn.dataset.tab === 'weather') loadWeatherTab();
-    if (btn.dataset.tab === 'skywatch') loadSkyWatch();
+    if (btn.dataset.tab === 'hangar') import('./flight/hangar.js').then((m) => m.show($('#tab-hangar'), hangarDeps)).catch(() => {});
+    if (btn.dataset.tab === 'skywatch') { loadSkyWatch(); if (isAuthed()) lookLive().then((m) => { if ($('#tab-skywatch').classList.contains('active')) m.start($('#sky-look'), { onMap: showOnMap }); }).catch(() => {}); }
+    else if (lookMod) lookMod.then((m) => m.stop()).catch(() => {});
     if (btn.dataset.tab === 'settings') loadSettings();
   })
 );
+// Tabs that belong together sit in a drop-down (.nav-group): a menu under its button,
+// or a sheet at the bottom of a phone. The tab buttons inside work like any other.
+function openNavGroup(group) {
+  for (const g of $$('#tabs .nav-group')) {
+    const on = g === group;
+    g.classList.toggle('open', on);
+    g.querySelector('.nav-group-btn').setAttribute('aria-expanded', String(on));
+  }
+  const menu = group?.querySelector('.nav-menu');
+  if (!menu) return;
+  menu.classList.remove('right');
+  if (menu.getBoundingClientRect().right > window.innerWidth) menu.classList.add('right');
+}
+$$('#tabs .nav-group').forEach((g) => {
+  const btn = g.querySelector('.nav-group-btn');
+  btn.addEventListener('click', () => openNavGroup(g.classList.contains('open') ? null : g));
+  g.querySelector('.nav-menu').addEventListener('click', (e) => { if (e.target.closest('button')) openNavGroup(null); });
+  g.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && g.classList.contains('open')) { openNavGroup(null); btn.focus(); return; }
+    if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+    e.preventDefault();
+    if (!g.classList.contains('open')) openNavGroup(g);
+    const items = [...g.querySelectorAll('.nav-menu button')].filter((b) => b.offsetParent);
+    const at = items.indexOf(document.activeElement);
+    items[at < 0 ? (e.key === 'ArrowDown' ? 0 : items.length - 1) : (at + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length]?.focus();
+  });
+});
+// pointerdown, because the map keeps some clicks to itself
+document.addEventListener('pointerdown', (e) => { if (!e.target.closest('#tabs .nav-group-btn, #tabs .nav-menu')) openNavGroup(null); }, true);
+// Pages and layers in their own module (js/flight/), loaded when first used.
+let lookMod = null;
+const lookLive = () => (lookMod ||= import('./flight/looklive.js'));
+// Go to the map and select an aircraft that is in view now.
+function showOnMap(hex) {
+  if (!state.aircraft.has(hex)) return false;
+  $('#tabs button[data-tab="map"]').click();
+  setTimeout(() => { map.invalidateSize(); selectAircraft(hex, true); }, 60);
+  return true;
+}
+const hangarDeps = {
+  flag: (cc) => flagHtml(cc), isLive: (hex) => state.aircraft.has(hex), onMap: showOnMap,
+  onHistory: (q) => { $('#hist-search').value = q; $('#hist-search').dispatchEvent(new Event('input', { bubbles: true })); $('#tabs button[data-tab="history"]').click(); }
+};
 // Catch up the map view when the page becomes visible again after being hidden.
 document.addEventListener('visibilitychange', () => { if (mapVisible()) renderAircraft(); });
 
@@ -212,10 +257,12 @@ if ('serviceWorker' in navigator) {
 const I18N = {
   nl: {
     'topbar.kiosk': 'Kioskmodus starten',
+    'nav.g.log': 'Logboek', 'nav.g.watch': 'Bewaking', 'nav.g.sky': 'Weer & hemel',
     'nav.map': 'Kaart', 'nav.arrivals': 'Aankomsten', 'nav.stats': 'Statistieken', 'nav.watchlist': 'Volglijst',
-    'nav.spotted': 'Gespot', 'nav.history': 'Historie', 'nav.zones': 'Zones', 'nav.alerts': 'Waarschuwingen', 'nav.detections': 'Detecties',
+    'nav.spotted': 'Gespot', 'nav.history': 'Historie', 'nav.hangar': 'Hangar', 'sky.look': '👀 Nu omhoog kijken', 'layer.balloons': '🎈 Weerballonnen', 'set.push.title': '📲 Deze telefoon of computer', 'nav.zones': 'Zones', 'nav.alerts': 'Waarschuwingen', 'nav.detections': 'Detecties',
     'h2.history': 'Historie <span class="muted">(elk toestel dat je ontvanger heeft gezien)</span>',
     'nav.datalink': 'Datalink',
+    'd.look': 'Kijk omhoog', 'd.lookLow': 'onder de horizon', 'd.lookUp': 'recht omhoog', 'd.lookHigh': 'hoog', 'bal.title': 'Weerballonnen', 'push.gone': 'Dit toestel is niet meer in beeld.',
     'h2.datalink': 'Datalink <span class="muted">(ontvangen ACARS- &amp; CPDLC-berichten)</span>',
     'nav.weather': 'Weer', 'nav.skywatch': 'Sterrenkijken', 'nav.settings': 'Instellingen', 'nav.spoorMap': '🚆 Treinkaart', 'nav.spoorBoard': '🚉 Vertrekken', 'nav.spoorDisruptions': '⚠️ Storingen', 'nav.spoorDepot': '🏭 Depot', 'nav.spoorCommute': '🧭 Mijn traject',
     'layergrp.aircraft': 'Vliegtuigen', 'layergrp.receiver': 'Mijn ontvanger', 'layergrp.airspace': 'Luchtruim & luchthavens', 'layergrp.weather': 'Weer', 'layergrp.sky': 'Hemel & ruimte', 'layergrp.tools': 'Hulpmiddelen', 'nav.spoorWatch': '⭐ Watchlist', 'nav.spoorStats': '📊 Statistieken',
@@ -393,7 +440,7 @@ function applyAuthMode() {
 }
 
 function gotoSettings() {
-  $$('#tabs button').forEach((b) => b.classList.remove('active'));
+  $$('#tabs button[data-tab]').forEach((b) => b.classList.remove('active'));
   $('#tabs button[data-tab="settings"]').classList.add('active');
   $$('.tab').forEach((t) => t.classList.remove('active'));
   $('#tab-settings').classList.add('active');
@@ -662,7 +709,7 @@ const LAYER_PREFS_KEY = 'vmp-layers';
 const LAYER_PREF_IDS = [
   'weather-toggle', 'freq-toggle', 'rings-toggle', 'range-toggle', 'arrivals-toggle',
   'webcam-airports-only', 'webcam-toggle', 'airspace-toggle', 'metar-toggle', 'tz-toggle',
-  'terminator-toggle', 'space-toggle', 'hm-range', 'hm-opacity', 'heatmap-toggle', 'labels-toggle', 'trails-toggle', 'ticker-toggle'
+  'terminator-toggle', 'space-toggle', 'balloon-toggle', 'hm-range', 'hm-opacity', 'heatmap-toggle', 'labels-toggle', 'trails-toggle', 'ticker-toggle'
 ];
 function readLayerPrefs() {
   try { return JSON.parse(localStorage.getItem(LAYER_PREFS_KEY)) || {}; } catch { return {}; }
@@ -703,7 +750,7 @@ $('#layers-menu').addEventListener('change', () => { if (!layerPrefsRestoring) s
 // layers dropdown (Weather / Frequencies / Labels)
 function refreshLayersBtn() {
   const anyOn = $('#weather-toggle').checked || $('#freq-toggle').checked || $('#rings-toggle').checked
-    || $('#range-toggle').checked || $('#arrivals-toggle').checked || $('#space-toggle').checked
+    || $('#range-toggle').checked || $('#arrivals-toggle').checked || $('#space-toggle').checked || $('#balloon-toggle').checked
     || $('#heatmap-toggle').checked || $('#airspace-toggle').checked || $('#metar-toggle').checked
     || $('#webcam-toggle').checked || $('#tz-toggle').checked
     || $('#terminator-toggle').checked || $('#measure-toggle').checked || $('#trails-toggle').checked
@@ -1343,6 +1390,19 @@ $('#space-toggle').addEventListener('change', (e) => {
   state.spaceOn = e.target.checked;
   if (state.spaceOn) enableSpace(); else disableSpace();
   refreshLayersBtn();
+});
+
+// ----------------------------------------------------------------- weather balloons
+let balloons = null;
+$('#balloon-toggle').addEventListener('change', async (e) => {
+  refreshLayersBtn();
+  try {
+    balloons ||= (await import('./flight/balloons.js')).createBalloons(map, {
+      alt: (m) => fmt.alt(Math.max(1, Math.round(m / 0.3048))),
+      onError: (m) => toast({ kind: 'test', title: tr('bal.title', 'Weather balloons'), message: m })
+    });
+    balloons.set($('#balloon-toggle').checked);
+  } catch { e.target.checked = false; refreshLayersBtn(); }
 });
 
 // ----------------------------------------------------------------- heatmap layer
@@ -2758,6 +2818,21 @@ async function selectAircraft(hex, pan = false) {
   loadNote(hex);
 }
 
+// "Look up": the direction and height in the sky from the receiver (logged in only:
+// the public view never gets the receiver location).
+function lookCell(ac) {
+  const r = state.receiver, ft = ac.altGeom ?? ac.alt;
+  if (r?.lat == null || ac.lat == null || ac.onGround || !Number.isFinite(ft)) return [];
+  const km = kmBetween(r, ac);
+  const up = ft * 0.0003048 - km * km / 12742; // the Earth curves away under it
+  const el = Math.atan2(up, km) * 180 / Math.PI;
+  const name = tr('d.look', 'Look up');
+  if (el < 0) return [[name, tr('d.lookLow', 'below the horizon')]];
+  const az = bearingDeg(r, ac);
+  let dir = ['N', 'NNE', 'NE', 'ENE', 'E', 'ESE', 'SE', 'SSE', 'S', 'SSW', 'SW', 'WSW', 'W', 'WNW', 'NW', 'NNW'][Math.round(((az % 360) + 360) % 360 / 22.5) % 16];
+  if (currentLang() === 'nl') dir = dir.replace(/E/g, 'O').replace(/S/g, 'Z');
+  return [[name, el > 85 ? tr('d.lookUp', 'straight up') : `${dir} · ${Math.round(el)}° ${tr('d.lookHigh', 'high')}`]];
+}
 let lastDetailCs = null; // avoid rewriting the header (and reloading the logo img) every live frame
 function updateDetailLive(ac) {
   if (!ac) return;
@@ -2785,7 +2860,7 @@ function updateDetailLive(ac) {
     ['Track', ac.track != null ? Math.round(ac.track) + '°' : '—'],
     ['Squawk', esc(ac.squawk) || '—'],
     // distance-from-receiver only for authenticated viewers
-    ...(isAuthed() ? [['Distance', fmt.dist(ac.distKm)]] : []),
+    ...(isAuthed() ? [['Distance', fmt.dist(ac.distKm)], ...lookCell(ac)] : []),
     ['Signal', ac.rssi != null ? ac.rssi + ' dBFS' : '—'],
     ['Messages', ac.messages?.toLocaleString() ?? '—'],
     // Only meaningful when more than one receiver feeds the map.
@@ -3092,7 +3167,8 @@ function connectStream(mode = 'live') {
     const a = JSON.parse(e.data);
     toast(a);
     pushTicker(a); // also surface it in the optional news ticker
-    if (a.browser && Notification.permission === 'granted') {
+    // (a device with web push gets the message from the service worker instead)
+    if (a.browser && !state.pushOn && 'Notification' in window && Notification.permission === 'granted') {
       new Notification(a.title, { body: a.message, icon: '/favicon.ico', tag: a.kind + (a.hex || '') });
     }
     if (state.config?.speakAlerts && a.loud) speakAlert(a);
@@ -3730,7 +3806,7 @@ function renderSpotted() {
       if (e.target.closest('a')) return;
       const hex = tr.dataset.hex;
       if (state.aircraft.has(hex)) {
-        $$('#tabs button').forEach((b) => b.classList.remove('active'));
+        $$('#tabs button[data-tab]').forEach((b) => b.classList.remove('active'));
         $('#tabs button[data-tab="map"]').classList.add('active');
         $$('.tab').forEach((t) => t.classList.remove('active'));
         $('#tab-map').classList.add('active');
@@ -4763,6 +4839,12 @@ async function loadSettings() {
   $('#s-notify-emerg').checked = c.notifyEmergency;
   $('#s-notify-passes').checked = c.notifySatellitePasses;
   $('#s-notify-weather').checked = c.notifyExtremeWeather;
+  $('#s-sky-transits').checked = !!c.skyAlerts?.transits;
+  $('#s-sky-overhead').checked = !!c.skyAlerts?.overhead;
+  $('#s-sky-minel').value = c.skyAlerts?.overheadMinEl ?? 70;
+  $('#s-sky-sep').value = c.skyAlerts?.maxSepDeg ?? 1;
+  $('#s-sky-height').value = c.skyAlerts?.heightM ?? 0;
+  import('./flight/push.js').then((m) => m.render($('#s-push'), { onChange: refreshPushOn })).catch(() => {});
   $('#s-feed-down').checked = c.notifyFeedDown !== false;
   $('#s-feed-min').value = c.feedDownMinutes || 3;
   const det = c.detections || {};
@@ -4837,7 +4919,7 @@ $('#s-range-clear').addEventListener('click', async () => {
 });
 
 $('#s-storage-purge').addEventListener('click', async () => {
-  if (!confirm('Purge ALL log data now? This deletes the entire sighting history (Spotted/Statistics), the alert log, and the replay trail, then reclaims disk space. Reference data (aircraft DB, photos, frequencies) is kept. This cannot be undone.')) return;
+  if (!confirm('Purge ALL log data now? This deletes the entire sighting history (Spotted/Statistics), the alert log, and the replay trail, then reclaims disk space. Reference data (aircraft DB, photos, frequencies) and the Hangar collection are kept. This cannot be undone.')) return;
   $('#s-storage-meta').textContent = 'Purging…';
   try {
     const s = await (await fetch('/api/storage/purge', { method: 'POST' })).json();
@@ -4964,6 +5046,13 @@ $('#s-save').addEventListener('click', async () => {
     notifyEmergency: $('#s-notify-emerg').checked,
     notifySatellitePasses: $('#s-notify-passes').checked,
     notifyExtremeWeather: $('#s-notify-weather').checked,
+    skyAlerts: {
+      transits: $('#s-sky-transits').checked,
+      overhead: $('#s-sky-overhead').checked,
+      overheadMinEl: Math.min(89, Math.max(30, parseInt($('#s-sky-minel').value, 10) || 70)),
+      maxSepDeg: Math.min(5, Math.max(0.3, parseFloat($('#s-sky-sep').value) || 1)),
+      heightM: Math.min(5000, Math.max(-450, parseFloat($('#s-sky-height').value) || 0))
+    },
     notifyFeedDown: $('#s-feed-down').checked,
     feedDownMinutes: Math.max(1, parseInt($('#s-feed-min').value, 10) || 3),
     detections: {
@@ -5028,6 +5117,7 @@ function applyUnits() {
   refreshTrackHud(); // altitude-legend labels are unit-dependent
 }
 $('#s-browser-perm').addEventListener('click', async () => {
+  if (!('Notification' in window)) return;
   const perm = await Notification.requestPermission();
   toast({ kind: 'test', title: 'Browser notifications', message: `Permission: ${perm}` });
 });
@@ -5895,6 +5985,19 @@ async function setSafeMode(on) {
 document.getElementById('s-safe-toggle')?.addEventListener('click', () => setSafeMode(!(state.config && state.config.safeMode)));
 document.getElementById('safe-exit')?.addEventListener('click', () => setSafeMode(false));
 
+// ----------------------------------------------------------------- web push
+// Subscribed on this device? Then the service worker shows the alerts, not the page.
+async function refreshPushOn() {
+  try { state.pushOn = await (await import('./flight/push.js')).isSubscribed(); } catch { state.pushOn = false; }
+}
+function openPushed({ hex, train }, tries = 20) {
+  if (train) { window.vmpModes?.setMode('spoor'); return; }
+  if (!hex || showOnMap(hex)) return;
+  if (tries > 0) setTimeout(() => openPushed({ hex }, tries - 1), 500);
+  else toast({ kind: 'test', title: hex.toUpperCase(), message: tr('push.gone', 'This aircraft is no longer in view.') });
+}
+navigator.serviceWorker?.addEventListener('message', (e) => { if (e.data?.type === 'vmp:push-open') openPushed(e.data); });
+
 (async function boot() {
   await loadAuth();
   // Boarding screen: session resolved → "boarding pass" done; reveal auth-only rows.
@@ -5919,10 +6022,16 @@ document.getElementById('safe-exit')?.addEventListener('click', () => setSafeMod
     loadWeather();
     setInterval(loadWeather, 600000); // refresh every 10 min
   }
-  if (Notification.permission === 'default') {
+  if ('Notification' in window && Notification.permission === 'default' && !/iPhone|iPad/.test(navigator.userAgent)) {
     // unobtrusive: ask once after a short delay
     setTimeout(() => Notification.requestPermission(), 4000);
   }
+  refreshPushOn();
+  // Opened from a push message about an aircraft: select it once it is on the map.
+  try {
+    const hex = new URLSearchParams(location.search).get('ac');
+    if (/^[0-9a-f]{6}$/i.test(hex || '')) openPushed({ hex: hex.toLowerCase() });
+  } catch { /* */ }
   // Wall-display shortcut: open straight into kiosk mode with ?kiosk=1
   try { if (new URLSearchParams(location.search).get('kiosk') === '1') setTimeout(() => kiosk.enter(), 300); } catch { /* */ }
 })();

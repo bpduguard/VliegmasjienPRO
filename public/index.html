@@ -66,18 +66,35 @@
   <header id="topbar">
     <div class="brand" id="brand">✈ <strong>Vliegmasjien</strong>PRO</div>
     <nav id="tabs">
-      <button data-tab="map" data-mode="vlieg" class="active" data-i18n="nav.map">Map</button>
-      <button data-tab="arrivals" data-mode="vlieg" data-i18n="nav.arrivals">Arrivals</button>
-      <button data-tab="stats" data-mode="vlieg" data-i18n="nav.stats">Statistics</button>
-      <button data-tab="watchlist" data-mode="vlieg" class="auth-only" data-i18n="nav.watchlist">Watchlist</button>
-      <button data-tab="spotted" data-mode="vlieg" data-i18n="nav.spotted">Spotted</button>
-      <button data-tab="history" data-mode="vlieg" class="auth-only" data-i18n="nav.history">History</button>
-      <button data-tab="datalink" data-mode="vlieg" class="auth-only dl-only" data-i18n="nav.datalink">Datalink</button>
-      <button data-tab="zones" data-mode="vlieg" class="auth-only" data-i18n="nav.zones">Zones</button>
-      <button data-tab="alerts" data-mode="vlieg" class="auth-only" data-i18n="nav.alerts">Alerts</button>
-      <button data-tab="detections" data-mode="vlieg" class="auth-only" data-i18n="nav.detections">Detections</button>
-      <button data-tab="weather" data-mode="vlieg" class="auth-only" data-i18n="nav.weather">Weather</button>
-      <button data-tab="skywatch" data-mode="vlieg" class="auth-only" data-i18n="nav.skywatch">Sky Watch</button>
+      <button data-tab="map" data-mode="vlieg" class="active" data-ico="🗺️" data-i18n="nav.map">Map</button>
+      <button data-tab="arrivals" data-mode="vlieg" data-ico="🛬" data-i18n="nav.arrivals">Arrivals</button>
+      <div class="nav-group" data-mode="vlieg">
+        <button type="button" class="nav-group-btn" aria-expanded="false" aria-controls="nav-log" data-ico="📖"><span data-i18n="nav.g.log">Logbook</span></button>
+        <div id="nav-log" class="nav-menu">
+          <button data-tab="spotted" data-mode="vlieg" data-ico="🛰️" data-i18n="nav.spotted">Spotted</button>
+          <button data-tab="hangar" data-mode="vlieg" class="auth-only" data-ico="🏭" data-i18n="nav.hangar">Hangar</button>
+          <button data-tab="history" data-mode="vlieg" class="auth-only" data-ico="🕘" data-i18n="nav.history">History</button>
+          <button data-tab="stats" data-mode="vlieg" data-ico="📈" data-i18n="nav.stats">Statistics</button>
+          <button data-tab="datalink" data-mode="vlieg" class="auth-only dl-only" data-ico="📨" data-i18n="nav.datalink">Datalink</button>
+        </div>
+      </div>
+      <div class="nav-group auth-only" data-mode="vlieg">
+        <button type="button" class="nav-group-btn" aria-expanded="false" aria-controls="nav-watch" data-ico="🔔"><span data-i18n="nav.g.watch">Monitoring</span></button>
+        <div id="nav-watch" class="nav-menu">
+          <button data-tab="alerts" data-mode="vlieg" class="auth-only" data-ico="🔔" data-i18n="nav.alerts">Alerts</button>
+          <button data-tab="detections" data-mode="vlieg" class="auth-only" data-ico="🔍" data-i18n="nav.detections">Detections</button>
+          <hr>
+          <button data-tab="watchlist" data-mode="vlieg" class="auth-only" data-ico="⭐" data-i18n="nav.watchlist">Watchlist</button>
+          <button data-tab="zones" data-mode="vlieg" class="auth-only" data-ico="📍" data-i18n="nav.zones">Zones</button>
+        </div>
+      </div>
+      <div class="nav-group auth-only" data-mode="vlieg">
+        <button type="button" class="nav-group-btn" aria-expanded="false" aria-controls="nav-sky" data-ico="⛅"><span data-i18n="nav.g.sky">Weather &amp; sky</span></button>
+        <div id="nav-sky" class="nav-menu">
+          <button data-tab="weather" data-mode="vlieg" class="auth-only" data-ico="⛅" data-i18n="nav.weather">Weather</button>
+          <button data-tab="skywatch" data-mode="vlieg" class="auth-only" data-ico="🔭" data-i18n="nav.skywatch">Sky Watch</button>
+        </div>
+      </div>
       <button data-tab="spoor" data-mode="spoor" data-i18n="nav.spoorMap">🚆 Train map</button>
       <button data-tab="spoor-board" data-mode="spoor" data-i18n="nav.spoorBoard">🚉 Departures</button>
       <button data-tab="spoor-disruptions" data-mode="spoor" data-i18n="nav.spoorDisruptions">⚠️ Disruptions</button>
@@ -85,7 +102,7 @@
       <button data-tab="spoor-commute" data-mode="spoor" class="auth-only" data-i18n="nav.spoorCommute">🧭 My journeys</button>
       <button data-tab="spoor-watch" data-mode="spoor" class="auth-only" data-i18n="nav.spoorWatch">⭐ Watchlist</button>
       <button data-tab="spoor-stats" data-mode="spoor" class="auth-only" data-i18n="nav.spoorStats">📊 Statistics</button>
-      <button data-tab="settings" data-i18n="nav.settings">Settings</button>
+      <button data-tab="settings" data-ico="⚙️" data-i18n="nav.settings">Settings</button>
     </nav>
     <time id="top-clock" class="top-clock" title="Current time">--:--:--</time>
     <button id="auth-btn" title="Log in for full access">🔒 Login</button>
@@ -168,6 +185,7 @@
           <div class="menu-head" data-i18n="layergrp.sky">Sky &amp; space</div>
           <label class="menu-item"><input type="checkbox" id="terminator-toggle" /> <span data-i18n="layer.terminator">🌓 Day / night</span></label>
           <label class="menu-item"><input type="checkbox" id="space-toggle" /> <span data-i18n="layer.space">🛰 Aerospace (ISS, Hubble)</span></label>
+          <label class="menu-item"><input type="checkbox" id="balloon-toggle" /> <span data-i18n="layer.balloons">🎈 Weather balloons</span></label>
           <label class="menu-item"><input type="checkbox" id="tz-toggle" /> <span data-i18n="layer.tz">🕑 Time zones (UTC)</span></label>
           <div class="menu-head" data-i18n="layergrp.tools">Tools</div>
           <label class="menu-item"><input type="checkbox" id="measure-toggle" /> <span data-i18n="layer.measure">📏 Measure distance</span></label>
@@ -489,6 +507,9 @@
     </div>
   </main>
 
+  <!-- filled by js/flight/hangar.js -->
+  <main id="tab-hangar" class="tab"></main>
+
   <main id="tab-history" class="tab">
     <div class="page page-wide">
       <h2 data-i18n-html="h2.history">History <span class="muted">(every aircraft your receiver has logged)</span></h2>
@@ -766,6 +787,11 @@
       </section>
 
       <section class="wx-card">
+        <h3 data-i18n="sky.look">👀 Look up now</h3>
+        <div id="sky-look"></div>
+      </section>
+
+      <section class="wx-card">
         <h3>Next nights</h3>
         <div id="sky-nights" class="sky-nights"></div>
       </section>
@@ -881,6 +907,11 @@
         <h3 class="cat-h" data-i18n-html="cat.notify"><span class="cat-ico">🔔</span> Notifications</h3>
 
         <div class="settings-block">
+          <h3 data-i18n="set.push.title">📲 This phone or computer</h3>
+          <div id="s-push"></div>
+        </div>
+
+        <div class="settings-block">
           <h3>Channels &amp; alerts</h3>
           <div class="row wrap">
             <label class="toggle"><input type="checkbox" id="s-po-enabled" /> Pushover</label>
@@ -934,6 +965,15 @@
           </div>
           <div class="row wrap">
             <label class="toggle"><input type="checkbox" id="s-notify-passes" /> Notify ~1h before a visible <b>ISS / Hubble</b> pass (only when the sky is dark)</label>
+          </div>
+          <div class="row wrap">
+            <label class="toggle"><input type="checkbox" id="s-sky-transits" /> Notify when an aircraft is about to cross the <b>Sun or Moon</b></label>
+            <label>within <input id="s-sky-sep" type="number" min="0.3" max="5" step="0.1" size="5" />° of the centre</label>
+            <label title="Your own height above sea level; it makes the prediction more accurate.">my height above sea level (m) <input id="s-sky-height" type="number" step="1" size="6" /></label>
+          </div>
+          <div class="row wrap">
+            <label class="toggle"><input type="checkbox" id="s-sky-overhead" /> Notify when an aircraft is about to pass <b>overhead</b></label>
+            <label>at least <input id="s-sky-minel" type="number" min="30" max="89" size="5" />° above the horizon</label>
           </div>
           <div class="row wrap">
             <label class="toggle"><input type="checkbox" id="s-notify-weather" /> Notify about <b>extreme weather</b> forecast for today/tomorrow (heat, wind, heavy rain, storms…)</label>

@@ -2,6 +2,34 @@
 
 The app version is shown in **Settings** and reported by `GET /api/status`.
 
+## 1.107.0
+- **A tidier menu for flights.** Tabs that belong together now share a drop-down, so 13 buttons became 6.
+  **Logbook** has Spotted, Hangar, History, Statistics and Datalink: what your receiver has seen.
+  **Monitoring** has Alerts and Detections, and below them what you set yourself: Watchlist and Zones.
+  **Weather & sky** has Weather and Sky Watch. Map, Arrivals and Settings stay where they were.
+- **On a phone** the whole menu fits on the screen without scrolling, and a group opens as a list at the
+  bottom. The train menu is unchanged.
+
+## 1.106.0
+- **New tab: Hangar.** Your collection of everything the receiver has ever seen, per type and per airline:
+  photo, number of aircraft, visits, first and last time, and your rarest types. Click a type to see its
+  aircraft. It starts with what your history still holds and is kept when the history is cleaned up.
+- **Look up.** The aircraft panel shows where to look, such as "SW · 40° high", and Sky Watch has a chart of
+  the sky above you with the aircraft in it now. Optional notification when one is about to pass overhead.
+- **Aircraft in front of the Sun or Moon.** Sky Watch predicts up to two and a half minutes ahead which
+  aircraft will cross the Sun or Moon as seen from your place, with the time and direction. Optional
+  notification (Settings → Notifications). Never look or aim a camera at the Sun without a solar filter.
+- **Notifications straight to your phone.** Settings → Notifications → This phone or computer: alerts arrive
+  also when the app is closed, without Pushover or Telegram. Needs https; on an iPhone, first add the app to
+  the home screen.
+- **Weather balloons on the map.** Layers → Weather balloons shows live radiosondes from SondeHub with their
+  altitude (reports every ten minutes, moving on in between); click one for its track and, once it is falling, where it should land.
+- **Fixed:** Sky Watch could say that the Moon was up for 101% of the night.
+
+## 1.105.1
+- **The Depot counts trainsets, coaches and locomotives separately.** One total over all of them looked like
+  a number of trains, while a Belgian train of a locomotive and eight coaches counts as nine vehicles.
+
 ## 1.105.0
 - **Trains stand on their own track.** In a station in the Netherlands or Belgium a train now stands on the
   track it really uses, instead of on one line through the middle; zoom in to see it. It moves over to that

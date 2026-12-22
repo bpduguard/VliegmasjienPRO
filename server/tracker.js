@@ -7,7 +7,8 @@ import {
   planeDbLookup, lookupRoute, cachedAirlineName, maybeAutoRefreshPlaneDb,
   aircraftDbLocal, lookupAircraft, cachedRoute
 } from './enrich.js';
-import { upsertSighting, pruneOldData, insertTrackRows, pruneTracks, withTransaction, loadKnownIdentities, airportsNear, recordKnownType, recordKnownOperator } from './db.js';
+import { upsertSighting, pruneOldData, insertTrackRows, pruneTracks, withTransaction, loadKnownIdentities, airportsNear, recordKnownType, recordKnownOperator, upsertHangar } from './db.js';
+import { checkSky } from './lookup.js';
 import { notify, ticker } from './notify.js';
 import { runDetections, initDetections, dropDetectState, initGoAround } from './detect.js';
 import { isMilitaryHex, startMilFeed } from './milfeed.js';
@@ -23,6 +24,7 @@ const aircraft = new Map();
 // snapshot only carries the recent tail (cfg.trailLength); the full trail is
 // served by the detail endpoint and re-assembled client-side.
 const MAX_TRAIL = 1500;
+const HANGAR_WRITE_MS = 15 * 60 * 1000;
 // hex -> Set of zone ids the aircraft is currently inside (for enter detection)
 const zonePresence = new Map();
 
@@ -400,6 +402,10 @@ async function pollOnce() {
         upsertSighting(ac, now);
         ac._sightingAt = now;
       }
+      // The Hangar (one permanent row per airframe): at first sight, when more becomes
+      // known about it, now and then while it stays in view, and when it leaves.
+      const hk = `${ac.registration || ''}|${ac.type || ''}|${ac.airline || ''}|${ac.operator || ''}|${ac.classification || ''}`;
+      if (ac._hangarKey !== hk || now - ac._hangarAt > HANGAR_WRITE_MS) { upsertHangar(ac, now); ac._hangarKey = hk; ac._hangarAt = now; }
       // Permanent "ever seen" ledgers (once per session per field, as identity
       // enriches). Feeds the rarity detector's all-time memory + the stats tab.
       if (ac.type && !ac._recType) { ac._recType = true; recordKnownType(ac.type, now); }
@@ -421,22 +427,30 @@ async function pollOnce() {
 
   // expire aircraft not seen for 60s
   const toFlush = [];
+  const toHangar = [];
   for (const [hex, ac] of aircraft) {
     if (!seen.has(hex) && now - ac.lastSeen > 60000) {
       // If newer data arrived after the last throttled write, flush the final
       // state (exact last_seen + any late peak) before dropping the aircraft.
       if (ac._sightingAt && ac._sightingAt < ac.lastSeen) toFlush.push(ac);
+      toHangar.push(ac);
       aircraft.delete(hex);
       zonePresence.delete(hex);
       lastTrackRec.delete(hex);
       dropDetectState(hex);
     }
   }
-  if (toFlush.length) {
-    try { withTransaction(() => { for (const ac of toFlush) upsertSighting(ac, ac.lastSeen); }); }
+  if (toFlush.length || toHangar.length) {
+    try {
+      withTransaction(() => {
+        for (const ac of toFlush) upsertSighting(ac, ac.lastSeen);
+        for (const ac of toHangar) upsertHangar(ac, ac.lastSeen);
+      });
+    }
     catch (e) { console.warn('[db] expiry flush failed:', e.message); }
   }
 
+  try { checkSky([...aircraft.values()], cfg, now); } catch (e) { console.warn('[sky] error:', e.message); }
 
   // Only build the (per-aircraft) snapshot when a browser is actually listening —
   // pure wasted CPU on the Pi in headless / notification-only operation.

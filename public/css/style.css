@@ -52,7 +52,18 @@ code { background: var(--bg2); padding: 1px 5px; border-radius: 4px; }
   font-size: 0.95rem;
 }
 #tabs button:hover { color: var(--text); background: rgba(255,255,255,0.06); }
-#tabs button.active { color: #fff; background: rgba(56,189,248,0.18); }
+#tabs button.active, #tabs .nav-group:has(button.active) > .nav-group-btn { color: #fff; background: rgba(56,189,248,0.18); }
+/* tabs that belong together, in a drop-down */
+.nav-group { position: relative; }
+.nav-group-btn::after { content: '▾'; margin-left: 5px; font-size: 0.8em; opacity: 0.8; }
+#tabs .nav-group.open > .nav-group-btn { color: var(--text); background: rgba(255,255,255,0.1); }
+.nav-menu { display: none; position: absolute; top: calc(100% + 8px); left: 0; z-index: 2000; min-width: 200px; padding: 5px;
+  background: #10182d; border: 1px solid var(--border); border-radius: 10px; box-shadow: 0 8px 24px rgba(0,0,0,0.45); }
+.nav-menu.right { left: auto; right: 0; }
+.nav-group.open .nav-menu { display: block; }
+#tabs .nav-menu button { display: block; width: 100%; text-align: left; white-space: nowrap; color: var(--text); padding: 9px 12px; }
+.nav-menu button::before { content: attr(data-ico); display: inline-block; width: 1.8em; }
+.nav-menu hr { border: 0; border-top: 1px solid var(--border); margin: 5px 8px; }
 .conn { color: var(--danger); font-size: 1.1rem; }
 .conn.ok { color: var(--ok); }
 .icon-btn { background: var(--bg2); border: 1px solid var(--border); color: var(--text); border-radius: 8px;
@@ -766,6 +777,19 @@ body.phone-mode #wx { display: none; }            /* top-bar weather widget: sav
 body.phone-mode #tabs { flex-wrap: nowrap; overflow-x: auto; -webkit-overflow-scrolling: touch; }
 body.phone-mode #tabs::-webkit-scrollbar { height: 0; }
 body.phone-mode #tabs button { padding: 9px 14px; font-size: 1rem; flex: 0 0 auto; }
+/* flights: all entries fit side by side, icon above a small label; a group opens as
+   a sheet at the bottom of the screen, within reach of the thumb */
+body.phone-mode[data-mode="vlieg"] #tabs { gap: 2px; }
+body.phone-mode[data-mode="vlieg"] #tabs > button, body.phone-mode[data-mode="vlieg"] .nav-group { flex: 1 0 auto; }
+body.phone-mode[data-mode="vlieg"] #tabs > button, body.phone-mode[data-mode="vlieg"] #tabs .nav-group-btn {
+  padding: 4px 3px; font-size: 0.66rem; line-height: 1.25; text-align: center; white-space: nowrap; }
+body.phone-mode[data-mode="vlieg"] #tabs > button::before, body.phone-mode .nav-group-btn::before { content: attr(data-ico); display: block; font-size: 1.05rem; }
+body.phone-mode .nav-group-btn { width: 100%; }
+body.phone-mode .nav-group-btn::after { margin-left: 2px; }
+body.phone-mode .nav-group.open::before { content: ''; position: fixed; inset: 0; z-index: 1999; background: rgba(4,8,18,0.6); }
+body.phone-mode .nav-menu, body.phone-mode .nav-menu.right { position: fixed; top: auto; left: 0; right: 0; bottom: 0; border-radius: 16px 16px 0 0; border-width: 1px 0 0;
+  padding: 10px 10px calc(10px + env(safe-area-inset-bottom)); }
+body.phone-mode #tabs .nav-menu button { padding: 14px; font-size: 1.05rem; }
 body.phone-mode button, body.phone-mode .btnlink { padding: 9px 14px; }
 body.phone-mode input, body.phone-mode select { padding: 9px 11px; font-size: 16px; } /* 16px avoids iOS zoom-on-focus */
 body.phone-mode .webcam-panel { right: 10px; left: 10px; width: auto; }
@@ -1530,3 +1554,68 @@ body.phone-mode #kiosk-btn { display: none; }
 .settings-group#grp-spoor { border-bottom-color: #ffc917; }
 .settings-nav .nav-grp { font-size: 0.72rem; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); align-self: center; margin-left: 6px; }
 .settings-nav .nav-grp:first-child { margin-left: 0; }
+
+/* ------------------------------------------------------------- the Hangar */
+.hg-stats { display: flex; flex-wrap: wrap; gap: 10px; margin: 12px 0; }
+.hg-stat { background: var(--bg2); border: 1px solid var(--border); border-radius: 10px; padding: 10px 16px; min-width: 120px; }
+.hg-stat b { display: block; font-size: 1.4rem; }
+.hg-stat span { color: var(--muted); font-size: 0.82rem; }
+.hg-tools { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 16px 0 8px; }
+.hg-tools input { flex: 0 1 240px; min-width: 0; }
+.hg-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 10px; }
+.hg-card, .hg-rare button { display: flex; flex-direction: column; padding: 0; text-align: left; overflow: hidden; border-radius: 10px; background: var(--bg2); font: inherit; }
+.hg-card.active { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.hg-card:disabled { opacity: 0.55; cursor: default; }
+.hg-photo { display: block; width: 100%; height: 120px; background: linear-gradient(180deg, #16233f, #0b1220); position: relative; }
+.hg-photo::before { content: '✈'; position: absolute; inset: 0; display: grid; place-items: center; font-size: 2rem; color: #31415f; }
+.hg-photo img { position: relative; width: 100%; height: 100%; object-fit: cover; display: block; }
+.hg-photo img:not([src]) { display: none; }
+body.phone-mode .hg-card, body.phone-mode .hg-rare button { padding: 0; }
+body.phone-mode .hg-grid, body.phone-mode .hg-rare { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
+body.phone-mode .hg-photo { height: 90px; }
+.hg-b { display: flex; flex-direction: column; gap: 2px; padding: 8px 10px 10px; font-size: 0.85rem; align-items: flex-start; }
+.hg-b b { font-size: 0.98rem; overflow-wrap: anywhere; }
+.hg-b small { font-weight: 400; color: var(--muted); }
+.hg-new { display: inline-block; white-space: nowrap; font-size: 0.65rem; font-weight: 800; padding: 1px 5px; border-radius: 6px; background: #22c55e; color: #052e16; }
+.hg-rare { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+.hg-rare .hg-photo { height: 84px; }
+.hg-rare b { padding: 6px 10px 0; }
+.hg-rare .muted { padding: 0 10px 8px; font-size: 0.8rem; }
+.hg-detail { background: var(--bg2); border: 1px solid var(--accent); border-radius: 12px; padding: 12px 16px; margin: 10px 0; }
+.hg-detail-h { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.hg-detail h3 { margin: 0; }
+.hg-detail .hg-scroll { max-height: 340px; overflow: auto; }
+.hg-detail td { white-space: nowrap; }
+.hg-detail tr[data-hex], .lk-table tr[data-hex] { cursor: pointer; }
+.hg-scroll { overflow-x: auto; }
+#hg-more { margin: 14px auto; display: block; }
+
+/* ------------------------------------------------------------- look up (Sky Watch) */
+.lk-grid { display: grid; grid-template-columns: minmax(220px, 340px) 1fr; gap: 18px; align-items: start; }
+@media (max-width: 700px) { .lk-grid { grid-template-columns: 1fr; } .lk-dome { max-width: 340px; margin: 0 auto; } }
+.lk-dome { width: 100%; display: block; }
+.lk-sky { fill: #0a1630; stroke: #3b4f74; }
+.lk-ring { fill: none; stroke: #24365a; stroke-width: 0.7; }
+.lk-deg { fill: #7f94b8; font-size: 6px; }
+.lk-card { fill: var(--muted); font-size: 9px; font-weight: 700; text-anchor: middle; }
+.lk-body { font-size: 11px; text-anchor: middle; }
+.lk-p { cursor: pointer; }
+.lk-p circle { fill: var(--accent); }
+.lk-p text { fill: #dbe7fb; font-size: 6.5px; paint-order: stroke; stroke: #0a1630; stroke-width: 1.6px; }
+.lk-hits { display: grid; gap: 8px; }
+.lk-hit { text-align: left; font: inherit; background: rgba(250,204,21,0.1); border-color: #a16207; border-radius: 10px; padding: 8px 12px; }
+.lk-hit .muted { display: block; font-size: 0.84rem; }
+.lk-warn { font-size: 0.86rem; color: #fbbf24; }
+.lk-old { margin: 6px 0; padding-left: 18px; }
+
+/* ------------------------------------------------------------- weather balloons */
+.bal-ico { display: flex; align-items: center; white-space: nowrap; }
+.bal-dot { flex: 0 0 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font-size: 15px; background: rgba(11,18,32,0.75); border: 2px solid var(--c); }
+.bal-lbl { margin-left: 4px; font-size: 11px; font-weight: 600; color: #e2e8f0; text-shadow: 0 0 3px #000, 0 0 3px #000; }
+.bal-t { margin: 6px 0; font-size: 0.86rem; }
+.bal-t td:first-child { color: var(--muted); padding-right: 12px; }
+
+/* ------------------------------------------------------------- web push (Settings) */
+.push-list { margin: 8px 0 0; padding-left: 18px; }
+.push-list li { margin: 4px 0; }
+.push-no { max-width: 640px; }

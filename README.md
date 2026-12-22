@@ -57,11 +57,19 @@ container.
   Moon, planets and deep-sky objects that are above the horizon during darkness, each with where and
   when to look, magnitude, and a naked-eye/binoculars/telescope hint. Sun/Moon/planet positions are
   computed on-device (no external astronomy API)
+- 👀 **Look up** — the aircraft panel tells where to look ("SW · 40° high"), and Sky Watch shows the sky above
+  you with the aircraft in it now and predicts which one is about to cross the **Sun or the Moon** (up to
+  2½ minutes ahead). Optional notifications for that and for aircraft passing overhead. All computed on-device
+- 🏭 **Hangar** (authenticated) — your permanent collection per aircraft type and airline: photo, number of
+  aircraft, visits, first/last seen and the rarest types. Not affected by the history retention
+- 🎈 **Weather balloons** overlay — live radiosondes from [SondeHub](https://sondehub.org) (open data, no key)
+  with altitude, flown track and, once falling, an estimate of the landing spot
 - 📍 **Zones**: circles with a radius in km. Get notified when an aircraft *enters* a zone, and see an
   **estimated time of entry** for approaching aircraft
 - 🔔 **Notifications**: **Pushover**, **Discord webhooks**, **Telegram**, a generic **outbound webhook**
   (JSON POST — works with Home Assistant, n8n, Node-RED…), **MQTT** (publishes each alert's JSON to a
-  broker topic, with optional **Home Assistant auto-discovery** so HA creates the sensor for you; `mqtts://` for TLS) and **browser notifications** — with a
+  broker topic, with optional **Home Assistant auto-discovery** so HA creates the sensor for you; `mqtts://` for TLS), **browser notifications** and **web push** (straight to a phone or computer, also when the app is
+  closed; needs https, and on an iPhone the app on the home screen) — with a
   configurable cooldown and optional **quiet hours** (alerts are still logged &amp; shown in-app, just not
   "loud") so you don't get spammed. Each alert is detailed: type/operator, registration,
   squawk, altitude (with climb/descent), speed, **heading + compass**, route when known, distance, the

@@ -117,6 +117,21 @@ export function initDb() {
       last_seen INTEGER NOT NULL,
       count INTEGER NOT NULL DEFAULT 0
     );
+    -- The Hangar: one permanent row per airframe ever received, so the collection
+    -- outlives the history retention. Like the ledgers above it is NOT pruned or purged.
+    CREATE TABLE IF NOT EXISTS hangar (
+      hex TEXT PRIMARY KEY,
+      registration TEXT,
+      type TEXT,
+      airline TEXT,
+      operator TEXT,
+      category TEXT,
+      callsign TEXT,
+      first_seen INTEGER NOT NULL,
+      last_seen INTEGER NOT NULL,
+      visits INTEGER NOT NULL DEFAULT 1
+    );
+    CREATE INDEX IF NOT EXISTS idx_hangar_type ON hangar(type);
     -- Datalink messages (ACARS / VDL2 / HFDL, incl. decoded CPDLC & ADS-C) from
     -- an optional dumpvdl2 / acarsdec / acars_router feed. Retention-governed
     -- (config.datalink.retentionDays). decoded = JSON {type, lines[]}.
@@ -173,6 +188,16 @@ export function initDb() {
         SELECT LOWER(TRIM(airline)), airline, MIN(first_seen), MAX(last_seen), COUNT(*) FROM sightings
         WHERE airline IS NOT NULL AND airline <> '' GROUP BY LOWER(TRIM(airline));
     `);
+  }
+  // First run of the Hangar: start with what the history still holds.
+  if (db.prepare('SELECT COUNT(*) AS n FROM hangar').get().n === 0) {
+    const last = (col) => `(SELECT x.${col} FROM sightings x WHERE x.hex = s.hex AND x.${col} IS NOT NULL AND x.${col} <> '' ORDER BY x.last_seen DESC LIMIT 1)`;
+    db.exec(`
+      INSERT OR IGNORE INTO hangar (hex, registration, type, airline, operator, category, callsign, first_seen, last_seen, visits)
+        SELECT s.hex, ${last('registration')}, UPPER(${last('type')}), ${last('airline')},
+          (SELECT NULLIF(TRIM(a.operator),'') FROM aircraft_db a WHERE a.hex = s.hex),
+          ${last('category')}, ${last('callsign')}, MIN(s.first_seen), MAX(s.last_seen), COUNT(*)
+        FROM sightings s GROUP BY s.hex`);
   }
   return db;
 }
@@ -575,6 +600,74 @@ export function recordKnownOperator(name, now) {
   return true;
 }
 
+// ---------------------------------------------------------------- the Hangar
+// Remember an airframe. A new visit is counted when it was away for longer than a
+// session gap, the same rule as for sightings.
+export function upsertHangar(ac, now) {
+  prep(
+    `INSERT INTO hangar (hex, registration, type, airline, operator, category, callsign, first_seen, last_seen, visits)
+     VALUES (?,?,?,?,?,?,?,?,?,1)
+     ON CONFLICT(hex) DO UPDATE SET
+       visits = visits + (excluded.last_seen - last_seen >= ${SESSION_GAP_MS}),
+       last_seen = MAX(last_seen, excluded.last_seen),
+       registration = COALESCE(excluded.registration, registration),
+       type = COALESCE(excluded.type, type),
+       -- a bare three-letter code (name not looked up yet) never replaces a full name
+       airline = CASE WHEN excluded.airline IS NULL OR (LENGTH(excluded.airline) <= 3 AND LENGTH(airline) > 3) THEN airline ELSE excluded.airline END,
+       operator = COALESCE(excluded.operator, operator),
+       category = COALESCE(excluded.category, category),
+       callsign = COALESCE(excluded.callsign, callsign)`
+  ).run(ac.hex, ac.registration || null, ac.type ? String(ac.type).trim().toUpperCase() : null, ac.airline || null, ac.operator || null,
+    ac.classification || null, ac.flight || null, ac.firstSeen || now, now);
+}
+
+const HANGAR_CATS = new Set(['airline', 'military', 'private', 'business']);
+// Everything the Hangar page needs for its cards: one entry per type and per airline
+// (or operator, for aircraft without an airline callsign). `photo` is an airframe of
+// that group with a cached photo if there is one, else the one seen last.
+export function hangarOverview({ category = '' } = {}) {
+  const cat = HANGAR_CATS.has(category) ? category : '';
+  const w = cat ? 'AND h.category = ?' : '', arg = cat ? [cat] : [];
+  const group = (key, extra) => prep(
+    `SELECT ${key} AS key, COUNT(*) AS airframes, SUM(h.visits) AS visits, MIN(h.first_seen) AS first, MAX(h.last_seen) AS last,
+        ${extra}
+     FROM hangar h WHERE ${key} IS NOT NULL AND ${key} <> '' ${w} GROUP BY ${key}`);
+  const pickHex = (key) => new Map(prep(
+    `SELECT k, hex, has FROM (SELECT ${key} AS k, h.hex AS hex, (p.thumb IS NOT NULL AND p.thumb <> '') AS has,
+        ROW_NUMBER() OVER (PARTITION BY ${key} ORDER BY (p.thumb IS NOT NULL AND p.thumb <> '') DESC, h.last_seen DESC) AS rn
+       FROM hangar h LEFT JOIN photos p ON p.hex = h.hex WHERE ${key} IS NOT NULL AND ${key} <> '' ${w}) WHERE rn = 1`
+  ).all(...arg).map((r) => [r.k, r]));
+  const T = 'h.type', O = "COALESCE(NULLIF(h.airline,''), h.operator)";
+  const names = new Map(prep(
+    `SELECT type, type_long FROM (SELECT UPPER(type) AS type, type_long, ROW_NUMBER() OVER (PARTITION BY UPPER(type) ORDER BY COUNT(*) DESC, type_long) AS rn
+       FROM aircraft_db WHERE type_long IS NOT NULL AND type_long <> '' AND UPPER(type) IN (SELECT DISTINCT type FROM hangar)
+       GROUP BY UPPER(type), type_long) WHERE rn = 1`
+  ).all().map((r) => [r.type, r.type_long]));
+  const shape = (rows, photos, name) => rows.map((r) => ({ ...r, name: name(r.key), photo: photos.get(r.key)?.hex || null, cached: !!photos.get(r.key)?.has }));
+  const types = shape(group(T, `COUNT(DISTINCT ${O}) AS others`).all(...arg), pickHex(T), (k) => names.get(k) || null);
+  const operators = shape(group(O, 'COUNT(DISTINCT h.type) AS others').all(...arg), pickHex(O), (k) => k);
+  // types only the older all-time ledger remembers (history pruned before the Hangar existed)
+  if (!cat) {
+    const have = new Set(types.map((t) => t.key));
+    for (const k of prep('SELECT type, first_seen, last_seen, count FROM known_types').all()) {
+      if (!have.has(k.type)) types.push({ key: k.type, name: names.get(k.type) || null, airframes: 0, visits: k.count, first: k.first_seen, last: k.last_seen, others: 0, photo: null });
+      else { const t = types.find((x) => x.key === k.type); t.first = Math.min(t.first, k.first_seen); }
+    }
+  }
+  const tot = prep(`SELECT COUNT(*) AS airframes, MIN(h.first_seen) AS since, SUM(h.visits) AS visits FROM hangar h WHERE 1=1 ${w}`).get(...arg);
+  return { totals: { ...tot, types: types.length, operators: operators.length }, types, operators };
+}
+
+// The airframes of one type or one airline/operator, most recent first.
+export function hangarAirframes({ type = '', operator = '', limit = 500 } = {}) {
+  const cond = type ? 'h.type = ?' : "COALESCE(NULLIF(h.airline,''), h.operator) = ?";
+  return prep(
+    `SELECT h.hex, h.registration, h.type, COALESCE(NULLIF(h.airline,''), h.operator) AS operator, h.category, h.callsign,
+        h.first_seen AS first, h.last_seen AS last, h.visits
+     FROM hangar h WHERE ${cond} ORDER BY h.last_seen DESC LIMIT ?`
+  ).all(type || operator, limit);
+}
+
 export function statsSummary(days = 7) {
   const since = Date.now() - days * 86400000;
   const perDay = db
@@ -737,7 +830,7 @@ export function backupDatabaseTo(dest) {
 
 // Which tables belong to each restore category.
 export const RESTORE_TABLE_GROUPS = {
-  history: ['sightings', 'alerts', 'known_types', 'known_operators', 'datalink_msgs'],
+  history: ['sightings', 'alerts', 'known_types', 'known_operators', 'hangar', 'datalink_msgs'],
   tracks: ['tracks'],
   reference: ['aircraft_db', 'photos', 'airport_freqs']
 };

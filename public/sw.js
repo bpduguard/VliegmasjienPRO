@@ -10,6 +10,7 @@ const CACHE = 'vmp-shell-v1';
 const SHELL = [
   './', 'index.html', 'css/style.css', 'css/spoor.css', 'js/modes.js', 'js/app.js', 'js/invaders.js',
   'js/spoor/spoor.js', 'js/spoor/pages.js', 'js/spoor/depot.js', 'js/spoor/labels.js', 'js/spoor/station.js', 'js/spoor/unitday.js', 'js/spoor/replay.js', 'js/spoor/settings.js', 'js/shared/maptools.js',
+  'js/flight/hangar.js', 'js/flight/looklive.js', 'js/flight/balloons.js', 'js/flight/push.js',
   'vendor/leaflet/leaflet.css', 'vendor/leaflet/leaflet.js',
   'vendor/flag-icons/css/flag-icons.min.css',
   'vendor/leaflet-heat/leaflet-heat.js', 'vendor/satellite/satellite.min.js',
@@ -30,6 +31,30 @@ self.addEventListener('activate', (e) => {
       .then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k))))
       .then(() => self.clients.claim())
   );
+});
+
+// Web push (server/webpush.js): show the message, also when no page is open.
+self.addEventListener('push', (e) => {
+  let d = {};
+  try { d = e.data.json(); } catch { /* shown without details */ }
+  e.waitUntil(self.registration.showNotification(d.title || 'VliegmasjienPRO', {
+    body: d.body || '', icon: 'icons/icon-192.png', tag: `${d.kind || ''}:${d.hex || d.train || d.title || ''}`, renotify: true,
+    data: { hex: d.hex || null, train: d.kind === 'train' ? d.train || true : null }
+  }));
+});
+// A tap opens the app (or brings it to the front) at that aircraft or train.
+self.addEventListener('notificationclick', (e) => {
+  e.notification.close();
+  const d = e.notification.data || {};
+  e.waitUntil((async () => {
+    const open = (await self.clients.matchAll({ type: 'window', includeUncontrolled: true }))[0];
+    if (open) {
+      try { await open.focus(); } catch { /* not allowed: the message still arrives */ }
+      open.postMessage({ type: 'vmp:push-open', ...d });
+      return;
+    }
+    await self.clients.openWindow(d.hex ? `./?ac=${encodeURIComponent(d.hex)}` : d.train ? './?mode=spoor' : './');
+  })());
 });
 
 self.addEventListener('fetch', (e) => {

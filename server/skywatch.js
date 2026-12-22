@@ -286,7 +286,7 @@ function bodyTrack(raDecFn, startMs, endMs, latRad, lonRad) {
     if (!up && prevUp) setT = t;
     prevUp = up;
   }
-  return { peak, upFraction: (endMs > startMs) ? upMs / (endMs - startMs) : 0, riseT, setT };
+  return { peak, upFraction: (endMs > startMs) ? Math.min(1, upMs / (endMs - startMs)) : 0, riseT, setT };
 }
 
 function ratingFor(score) {
@@ -449,6 +449,22 @@ export async function skyAssessment(lat, lon, nowMs = Date.now(), nights = 5) {
     nights: nightList,
     objects
   };
+}
+
+// Azimuth/altitude (deg) of the Sun and the Moon as seen from one place. The Moon is
+// near enough that standing on the surface instead of at the Earth's centre lowers it
+// by up to a degree (parallax), twice its own width.
+export function sunAzEl(ms, latDeg, lonDeg) {
+  const { ra, dec } = sunRaDec(jdOf(ms));
+  const p = altAz(ra, dec, ms, latDeg * RAD, lonDeg * RAD);
+  return { az: p.az, el: p.alt };
+}
+export function moonAzEl(ms, latDeg, lonDeg) {
+  const m = moonState(jdOf(ms));
+  const { ra, dec } = eclToRaDec(m.lambda * RAD, m.beta * RAD);
+  const p = altAz(ra, dec, ms, latDeg * RAD, lonDeg * RAD);
+  const el = p.alt * RAD, r = m.dist / 6371;
+  return { az: p.az, el: Math.atan2(r * Math.sin(el) - 1, r * Math.cos(el)) * DEG };
 }
 
 // Exposed for unit tests (astronomy correctness).

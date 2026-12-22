@@ -4,6 +4,7 @@ import { getConfig } from './config.js';
 import { logAlert } from './db.js';
 import { reverseGeocode } from './enrich.js';
 import { publishMqtt } from './mqtt.js';
+import { hasPushDevices, sendPush } from './webpush.js';
 
 const cooldowns = new Map(); // key -> last sent ts
 
@@ -52,7 +53,8 @@ export function noteCooldown(key) {
   if (key) setCooldown(key);
 }
 
-export async function notify({ key, title, message, kind, aircraft, url }) {
+// ttlSec: how long a push service may hold the message for a phone that is off.
+export async function notify({ key, title, message, kind, aircraft, url, ttlSec }) {
   if (key) {
     if (underCooldown(key)) return false;
     setCooldown(key);
@@ -118,6 +120,10 @@ export async function notify({ key, title, message, kind, aircraft, url }) {
     if (cfg.webhookOut?.enabled && cfg.webhookOut.url) {
       jobs.push(sendWebhook(cfg.webhookOut.url, alertPayload));
     }
+    if (hasPushDevices()) {
+      jobs.push(sendPush({ title, body: message, kind, hex: aircraft?.hex || null, train: aircraft?.train || null }, { ttlSec })
+        .catch((e) => console.warn('[push] error:', e.message)));
+    }
     // MQTT is fire-and-forget (non-blocking, no-op unless connected).
     if (cfg.mqtt?.enabled) publishMqtt(alertPayload);
   }
@@ -146,7 +152,7 @@ async function sendPushover(po, title, message, url, urlTitle) {
   }
 }
 
-const KIND_COLORS = { zone: 0x3b82f6, watchlist: 0xf59e0b, military: 0x16a34a, emergency: 0xdc2626, test: 0x8b5cf6, weather: 0x0ea5e9, detection: 0xa855f7 };
+const KIND_COLORS = { zone: 0x3b82f6, watchlist: 0xf59e0b, military: 0x16a34a, emergency: 0xdc2626, test: 0x8b5cf6, weather: 0x0ea5e9, detection: 0xa855f7, sky: 0xfacc15 };
 
 async function sendDiscord(webhookUrl, title, message, kind, aircraft, url, place, coords) {
   try {

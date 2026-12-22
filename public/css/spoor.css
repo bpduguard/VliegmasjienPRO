@@ -390,3 +390,6 @@ details.sp-card.sp-calamity { border-left-color: var(--danger); background: rgba
 .spc-change td { padding-top: 0; font-size: 0.85rem; }
 .spc-tight { color: #f97316; }
 @media (max-width: 760px) { .sp-replay { bottom: calc(34vh + 24px); right: 12px; } #tab-spoor.list-hidden .sp-replay { bottom: 80px; } }
+
+/* the Depot collection per kind of vehicle */
+.spd-kinds { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 8px 20px; margin-bottom: 6px; }
