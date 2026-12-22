@@ -2,6 +2,12 @@
 
 The app version is shown in **Settings** and reported by `GET /api/status`.
 
+## 1.103.1
+- **Train labels no longer lie on top of each other.** Where trains stand close together, such as at a
+  station, the labels move aside with a line to the spot where the train is. When there is no room at all
+  (zoomed far out) a train shows as a coloured dot; zoom in, or click it, to see its label.
+- The arrow for the direction of travel now sits outside the label instead of over the number.
+
 ## 1.103.0
 - **New tab: Depot** (train mode). Every trainset, coach and locomotive seen so far: type, builder, year,
   top speed, number of cars, seats, facilities, its latest runs, and a photo or drawing. Click one that is

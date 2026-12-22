@@ -117,10 +117,25 @@ body[data-mode="spoor"] .brand strong { color: #ffc917; }
 .sp-far .sp-train:not(.sel) .has-logo .sp-num { display: none; }
 .sp-train.sel .sp-pill { outline: 2px solid #fff; outline-offset: 1px; }
 .sp-arrow {
-  position: absolute; left: 50%; top: 50%; width: 0; height: 0; margin: -22px 0 0 -5px;
+  position: absolute; left: calc(50% + var(--dx, 0px)); top: calc(50% + var(--dy, 0px)); width: 0; height: 0; margin: calc(-1 * var(--r, 22px)) 0 0 -5px;
   border-left: 5px solid transparent; border-right: 5px solid transparent; border-bottom: 9px solid var(--c);
-  transform-origin: 5px 22px; filter: drop-shadow(0 0 1px #0b1220);
+  transform-origin: 5px var(--r, 22px); filter: drop-shadow(0 0 1px #0b1220);
 }
+/* a label moved aside for another one (labels.js): a line to a dot where the train is */
+.sp-pill { position: relative; transform: translate(var(--dx, 0px), var(--dy, 0px)); }
+.sp-lead, .sp-at { display: none; position: absolute; left: 50%; top: 50%; }
+.sp-train.moved .sp-lead {
+  display: block; left: calc(50% + var(--fx)); top: calc(50% + var(--fy)); width: var(--len); height: 2px; margin-top: -1px;
+  background: var(--c); box-shadow: 0 0 0 1px rgba(11,18,32,0.7); transform: rotate(var(--turn)); transform-origin: 0 50%; pointer-events: none;
+}
+.sp-train.moved .sp-at, .sp-train.dot .sp-at {
+  display: block; width: 9px; height: 9px; margin: -4.5px 0 0 -4.5px; border-radius: 50%; background: var(--c); border: 1.5px solid #0b1220; box-sizing: border-box; cursor: pointer;
+}
+.sp-train.dot .sp-at { width: 12px; height: 12px; margin: -6px 0 0 -6px; }
+.sp-train.under .sp-at { display: none; }
+.sp-train.dot .sp-pill { visibility: hidden; }
+.sp-train.dot { pointer-events: none; }
+.sp-train.dot .sp-at { pointer-events: auto; }
 
 /* detail panel */
 .sp-detail {
@@ -288,11 +303,13 @@ details.sp-card.sp-calamity { border-left-color: var(--danger); background: rgba
 
 /* operator logo (or its text badge) in markers, list and detail panel */
 .sp-logo { display: inline-flex; align-items: center; justify-content: center; height: 14px; padding: 1px 3px; border-radius: 4px; background: #fff; flex: none; vertical-align: middle; }
-.sp-logo img { display: block; height: 100%; max-width: 30px; object-fit: contain; }
+.sp-logo img { display: block; height: 100%; width: min(30px, calc(12px * var(--ar))); object-fit: contain; }
 .sp-logo.txt { background: var(--ob); color: var(--of); font-size: 9px; font-weight: 800; line-height: 1; letter-spacing: -0.01em; }
 .sp-pill.has-logo { display: flex; align-items: center; gap: 4px; padding: 1px 5px 1px 2px; }
+/* Leaflet sets width: auto on every image in a marker */
+#sp-map .sp-train .sp-logo img { width: min(30px, calc(12px * var(--ar))); }
 .sp-title .sp-logo { height: 20px; }
-.sp-title .sp-logo img { max-width: 56px; }
+.sp-title .sp-logo img { width: min(56px, calc(18px * var(--ar))); }
 .sp-title .sp-logo.txt { font-size: 12px; padding: 1px 6px; }
 
 /* the list can be folded away; the map tools then use the freed space */
